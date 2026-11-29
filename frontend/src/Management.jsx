@@ -5,7 +5,6 @@ import {
   Download,
   Database,
   FilePenLine,
-  Megaphone,
   RefreshCw,
   RotateCcw,
   Search,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { contextRules, keywordGroups } from "./data";
 import MediaRegistry from "./MediaRegistry";
+import ManagementSummary from "./ManagementSummary.jsx";
 import ClassificationMaintenance from "./ClassificationMaintenance";
 import {
   deleteReporterProfile,
@@ -202,7 +202,7 @@ export default function Management({ management, operations, onRefreshOperations
           </div>
         )}
       />
-      <ManagementSummary management={safeManagement} operations={safeOperations} registry={registrySummary} />
+      <ManagementSummary management={safeManagement} operations={safeOperations} registry={registrySummary} StatCard={StatCard} formatMoney={formatMoney} />
       <section className="admin-crud-panel admin-crud-panel-top-tabs">
         <div className="management-tabs admin-tabs-rail">
           {tabs.map(([id, label, Icon]) => (
@@ -228,23 +228,6 @@ export default function Management({ management, operations, onRefreshOperations
         </div>
       </section>
     </main>
-  );
-}
-
-function ManagementSummary({ management = {}, operations = {}, registry }) {
-  const media = asArray(management.media);
-  const reporters = asArray(management.reporters);
-  const ads = asArray(management.ads);
-  const feedback = asArray(operations.feedback);
-  const totalAd = ads.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  return (
-    <section className="management-summary">
-      <StatCard icon={Building2} label="당사 보도 매체" value={`${(registry?.media?.length ?? media.length).toLocaleString("ko-KR")}곳`} />
-      <StatCard icon={Users} label="확인된 작성 기자" value={`${(registry?.reporters?.length ?? reporters.length).toLocaleString("ko-KR")}명`} />
-      <StatCard icon={WalletCards} label="광고비 누적" value={formatMoney(totalAd)} />
-      <StatCard icon={Megaphone} label="문맥 규칙" value={`${keywordGroups.length}개 그룹`} />
-      <StatCard icon={FilePenLine} label="분류 피드백" value={`${feedback.length.toLocaleString("ko-KR")}건`} />
-    </section>
   );
 }
 

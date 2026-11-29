@@ -1,4 +1,5 @@
 import MediaSkeleton from "./MediaSkeleton.jsx";
+import ManagementSummary from "./ManagementSummary.jsx";
 import "./workspace-loading.css";
 
 function Fill({ className = "" }) {
@@ -35,18 +36,18 @@ function ReportLoading() {
   </main>;
 }
 
-export default function WorkspaceLoading({ section }) {
+export default function WorkspaceLoading({ section, management, operations, formatMoney }) {
   if (section === "media") return <MediaLoading/>;
   if (section === "reports") return <ReportLoading/>;
   const stocks = section === "stocks";
   const title = stocks ? "주가·시장" : "운영관리";
   return <main className={`workspace workspace-loading${stocks ? " stock-workspace" : ""}`} data-loading-section={section} aria-busy="true" aria-label={`${title} 준비 중`}>
-    <header className="page-title"><div><h1>{title}</h1></div><div className="page-title-right"><Controls count={2}/></div></header>
+    <header className="page-title"><div><h1>{title}</h1></div><div className="page-title-right workspace-loading-actions"><Controls count={stocks ? 2 : 1}/></div></header>
     {stocks ? <>
       <section className="stock-ticker-band" aria-hidden="true"><div className="stock-company-name"><Fill className="workspace-loading-nameplate"/><Fill className="workspace-loading-heading"/></div><div className="stock-source-grid">{[0, 1, 2].map(index => <div className="workspace-loading-metric" key={index}><Fill className="workspace-loading-heading"/><Fill className="workspace-loading-value"/><Fill className="workspace-loading-heading"/></div>)}</div></section>
       <Controls count={4}/><div className="workspace-loading-stock-plot workspace-loading-plot media-skeleton-fill" aria-hidden="true"/>
     </> : <>
-      <div className="management-summary workspace-loading-summary" aria-hidden="true">{[0, 1, 2, 3, 4].map(index => <div className="workspace-loading-metric" key={index}><Fill className="workspace-loading-heading"/><Fill className="workspace-loading-value"/></div>)}</div>
+      <ManagementSummary management={management} operations={operations} formatMoney={formatMoney} loading/>
       <section className="workspace-loading-registry" aria-hidden="true"><Controls count={6}/><div className="workspace-loading-search"><Fill className="workspace-loading-control"/></div><Rows count={4}/></section>
     </>}
   </main>;

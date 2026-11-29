@@ -126,11 +126,24 @@ test("lazy routes use in-place workspace skeletons rather than a floating loadin
   assert.doesNotMatch(main, /화면 불러오는 중/);
   assert.match(main, /fallback=\{<WorkspaceLoading section=\{activeSection\}/);
   assert.match(main, /needsMediaData \? <WorkspaceLoading section="media"/);
-  for (const className of ["media-page", "media-intel-board", "report-workspace", "report-command-panel", "newspaper-report-body", "management-summary", "stock-ticker-band"]) assert.ok(loading.includes(className));
+  for (const className of ["media-page", "media-intel-board", "report-workspace", "report-command-panel", "newspaper-report-body", "stock-ticker-band"]) assert.ok(loading.includes(className));
   assert.match(loading, /aria-busy="true"/);
   assert.match(loading, /aria-hidden="true"/);
-  assert.doesNotMatch(css, /position:\s*(?:fixed|absolute)/);
+  assert.doesNotMatch(css, /\.workspace-loading\s*\{[^}]*position:\s*(?:fixed|absolute)/);
   assert.doesNotMatch(loading, /setInterval|fetch\(|setTimeout/);
+});
+
+test("management skeleton and ready state share the same metric labels, values and typography", () => {
+  const loading = fs.readFileSync(new URL("../src/WorkspaceLoading.jsx", import.meta.url), "utf8");
+  const management = fs.readFileSync(new URL("../src/Management.jsx", import.meta.url), "utf8");
+  const summary = fs.readFileSync(new URL("../src/ManagementSummary.jsx", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../src/workspace-loading.css", import.meta.url), "utf8");
+  assert.match(loading, /<ManagementSummary management=\{management\} operations=\{operations\} formatMoney=\{formatMoney\} loading/);
+  assert.match(management, /import ManagementSummary from "\.\/ManagementSummary.jsx"/);
+  assert.doesNotMatch(management, /function ManagementSummary\(/);
+  assert.match(summary, /className="management-summary-placeholder">\{value\}/);
+  assert.match(css, /\.stat-card \.management-summary-placeholder \{[^}]*font: inherit/);
+  assert.doesNotMatch(loading + css, /workspace-loading-summary/);
 });
 
 test("active monitoring scope and its clear icon share one bounded control", () => {

@@ -886,7 +886,7 @@ function App() {
         </React.Suspense>
       )}
       {FeatureView && (
-        <React.Suspense fallback={<WorkspaceLoading section={activeSection}/>}>
+        <React.Suspense fallback={<WorkspaceLoading section={activeSection} management={management} operations={operations} formatMoney={formatMoney}/>}>
           <FeatureView
           data={data}
           period={period}

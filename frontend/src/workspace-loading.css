@@ -2,6 +2,8 @@
 .workspace-skeleton-fill { flex: none; min-width: 0; height: 16px; }
 .workspace-loading-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: var(--control-height); }
 .workspace-loading-control { width: 62px; height: var(--control-height); }
+.workspace-loading[data-loading-section="management"] .workspace-loading-actions .workspace-loading-controls { min-height: 32px; }
+.workspace-loading[data-loading-section="management"] .workspace-loading-actions .workspace-loading-control { width: 84px; height: 32px; }
 .workspace-loading-date { width: 150px; height: var(--control-height); }
 .workspace-loading-range { flex-wrap: nowrap; }
 .workspace-loading-section-heading { display: flex; align-items: center; }
@@ -17,8 +19,8 @@
 .workspace-loading-row:nth-child(even) > i:nth-child(2) { width: 67%; }
 .workspace-loading-row .workspace-loading-cell { width: 80%; }
 .workspace-loading-report .newspaper-footer > i { width: 180px; height: 12px; }
-.workspace-loading-summary { justify-content: space-between; }
-.workspace-loading-summary .workspace-loading-metric { display: flex; align-items: center; }
+.stat-card .management-summary-placeholder { position: relative; display: inline-block; color: transparent; font: inherit; }
+.management-summary-placeholder::after { content: ""; position: absolute; inset: 25% 0; border-radius: 4px; background: #e5e9e7; }
 .workspace-loading-registry { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 18px; min-height: 0; }
 .workspace-loading-registry > .workspace-loading-controls { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .workspace-loading-registry > .workspace-loading-controls > i { width: 120px; }
@@ -35,10 +37,6 @@
   .workspace-loading-range .workspace-loading-date { width: auto; flex: 1; }
   .workspace-loading-range .workspace-loading-control { width: 54px; }
   .workspace-loading-row { gap: 12px; grid-template-columns: 36px minmax(0, 1fr) 44px; }
-  .workspace-loading-summary { gap: 16px 24px; }
-  .workspace-loading-summary .workspace-loading-metric { gap: 6px; }
-  .workspace-loading-summary .workspace-loading-heading { width: 80px; }
-  .workspace-loading-summary .workspace-loading-value { width: 40px; }
   .workspace-loading .stock-source-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .workspace-loading .stock-source-grid .workspace-loading-value { width: 100%; }
 }

@@ -53,6 +53,7 @@ try {
       await skeleton.waitFor();
       await page.evaluate(() => document.fonts.ready);
       const before = await skeleton.locator('h1').boundingBox();
+      const beforeSummary = section === 'management' ? await skeleton.locator('.management-summary').boundingBox() : null;
       const body = await skeleton.boundingBox();
       assert.ok(body.y >= masthead.y + masthead.height - 1, 'route skeleton is detached from the content region');
       assert.equal(await page.locator('main.workspace:visible').count(), 1, 'multiple route bodies are visible');
@@ -76,6 +77,8 @@ try {
       if (section === "media") await main.locator('.media-intel-board[aria-busy="false"]').waitFor();
       await page.evaluate(() => document.fonts.ready);
       const after = await main.locator('h1').boundingBox();
+      const afterSummary = section === 'management' ? await main.locator('.management-summary').boundingBox() : null;
+      if (beforeSummary) assert.deepEqual(afterSummary, beforeSummary, 'management metrics moved or resized when the route became ready');
       assert.ok(Math.abs(after.x - before.x) <= 1 && Math.abs(after.y - before.y) <= 1, `loading title moves on resolution: ${JSON.stringify({ width, section, before, after })}`);
       assert.deepEqual(await page.locator('.newsroom-global-actions time').boundingBox(), headerControls);
       await page.screenshot({ path: path.join(out, `${width}-${section}-ready.png`), animations: 'disabled' });
@@ -87,7 +90,7 @@ try {
       await page.locator(`[data-section="${section}"]`).click();
       await main.locator('h1').waitFor();
       assert.equal(await page.evaluate(() => window.__loadingFlashes), 0, 'returning to a loaded route unnecessarily replaced content with a skeleton');
-      result.rounds.push({ width, height, section, before, after });
+      result.rounds.push({ width, height, section, before, after, beforeSummary, afterSummary });
       await context.close();
     }
   }
