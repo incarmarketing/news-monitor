@@ -45,7 +45,7 @@ const articles = [...commission, ...brand,
 ];
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
-const report = { screenshots: [], errors: [], writes: [], traversedArticles: 0, rangeReads: 0 };
+const report = { screenshots: [], layouts: [], errors: [], writes: [], traversedArticles: 0, rangeReads: 0 };
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   await context.route(/\/supabase\.json(?:\?.*)?$/, route => route.fulfill({ json: { url: "https://qa-media.invalid", anon_key: "fixture-not-a-key" } }));
@@ -93,10 +93,27 @@ try {
   assert.equal(await commissionBoundary.count(), 1);
   assert.equal(await commissionBoundary.getAttribute('data-article-count'), '1');
   assert.match(await commissionBoundary.locator('h3 a').getAttribute('href'), /\/105$/);
-  assert.match(await commissionBoundary.locator('h3').innerText(), /부담 본격화$/);
+  assert.match(await commissionBoundary.locator('.media-issue-headline').innerText(), /부담 본격화$/);
   await chooseOption(page, issueSort, "related");
   await chooseOption(page, issueSort, "latest");
   const snapshot = async name => { await page.screenshot({ path: path.join(out, `${name}.png`), animations: "disabled" }); report.screenshots.push(name); };
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [390, 844], [320, 740]]) {
+    await page.setViewportSize({ width, height });
+    const layouts = await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.map(node => {
+      const rect = element => element.getBoundingClientRect();
+      const row = rect(node), headline = node.querySelector('.media-issue-headline');
+      const cells = [...node.children].map(rect);
+      const title = rect(headline), style = getComputedStyle(headline);
+      return { height:row.height, width:row.width, scroll:node.scrollWidth, client:node.clientWidth, titleWidth:title.width, titleHeight:title.height, whiteSpace:style.whiteSpace, ellipsis:style.textOverflow, clipped:headline.scrollWidth > headline.clientWidth, centered:cells.every(cell => Math.abs(cell.y + cell.height / 2 - row.y - row.height / 2) < 2), disjoint:cells.every((cell, index) => !index || cell.x >= cells[index - 1].right - 1) };
+    }));
+    assert.ok(layouts.every(row => row.height <= 57 && row.client + 1 >= row.scroll && row.centered && row.disjoint), `issue controls wrapped, overlapped or changed row height at ${width}px`);
+    assert.ok(layouts.every(row => row.whiteSpace === 'nowrap' && row.ellipsis === 'ellipsis' && row.titleHeight <= 29 && row.titleWidth >= 24), `headlines did not remain a visible single ellipsis line at ${width}px`);
+    assert.ok(layouts.some(row => row.clipped), 'long headlines did not exercise ellipsis');
+    const name = `issues-${width}`;
+    await page.locator('.media-issues').screenshot({ path:path.join(out, `${name}.png`), animations:'disabled' });
+    report.screenshots.push(name); report.layouts.push({ viewportWidth:width, ...layouts[0] });
+  }
+  await page.setViewportSize({ width:1440, height:900 });
   await snapshot("desktop-closed");
   const trigger = page.locator('.media-issue-entry[data-article-count="72"]').getByRole("button", { name: /관련 기사 보기$/ });
   await trigger.scrollIntoViewIfNeeded();
