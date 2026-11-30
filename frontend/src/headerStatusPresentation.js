@@ -13,6 +13,14 @@ export function digitalClockGlyphs(timeLabel) {
   return [...value].map(character => ({ character, segments: clockSegments[character] || "" }));
 }
 
+export function currentKstClock(timestamp = Date.now()) {
+  const date = new Date(timestamp);
+  const parts = Object.fromEntries(clockFormatter.formatToParts(date).map(part => [part.type, part.value]));
+  const dateLabel = `${parts.month}.${parts.day}`;
+  const timeLabel = `${parts.hour}:${parts.minute}`;
+  return { dateLabel, timeLabel, dateTime: date.toISOString(), title: `현재 한국 시각 ${parts.year}.${dateLabel} ${timeLabel}` };
+}
+
 export function headerDataStatus(operations = {}) {
   const live = operations.status === "live" && operations.source === "supabase"
     && !operations.degraded && !operations.statusReadFailed && !operations.dataLoadWarnings?.length;

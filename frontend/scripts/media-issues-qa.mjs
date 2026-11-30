@@ -23,6 +23,11 @@ const articles = [...commission, ...brand,
   make(92, "인카금융서비스 전직 설계사 보험사기 등록취소 제재", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own" }),
   make(93, "금융위원회, 금융소비자 보호 법령 개정 추진", { category: "policy", tone: "caution" }),
   make(94, "삼성화재, 자동차보험 전산 시스템 개편", { category: "competitor", tone: "neutral" }),
+  make(100, "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own", summary: `${brand[0].title} 한국기업평판연구소 발표` }),
+  make(101, "보험설계사 주도 조직적 보험사기…9억원 챙긴 일당 검거", { category: "policy" }),
+  make(102, "보험설계사 주도 조직적 보험사기…15억원 챙긴 일당 검거", { category: "policy" }),
+  make(103, "[10월 GA 생보사 실적 M/S] 한국보험금융…한화생명 15.9%로 1위 탈환", { category: "industry", tone: "neutral" }),
+  make(104, "[10월 GA 생보사 실적 M/S] 유퍼스트…한화생명 20%대 1위 탈환", { category: "industry", tone: "neutral" }),
 ];
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
@@ -56,7 +61,13 @@ try {
   assert.equal(await page.locator(".media-issue-entry h3").filter({ hasText: /브랜드평판|GA 평판/ }).count(), 1, "one ranking announcement occupied several issue slots");
   const issueSort = page.getByRole("combobox", { name: "주요 보도 이슈 정렬" });
   await chooseOption(page, issueSort, "oldest");
-  assert.match(await page.locator('.media-issue-entry h3 a').first().getAttribute('href'), /\/94$/, 'issue sort ignored candidates beyond the initial six');
+  assert.match(await page.locator('.media-issue-entry h3 a').first().getAttribute('href'), /\/104$/, 'issue sort ignored candidates beyond the initial six');
+  for (const id of [100, 101, 102, 103, 104]) {
+    const entry = page.locator('.media-issue-entry').filter({ has: page.locator(`h3 a[href$="/${id}"]`) });
+    assert.equal(await entry.getAttribute('data-article-count'), '1', `unrelated event ${id} was absorbed by a broad topic`);
+  }
+  while (await page.getByRole('button', { name: '더 보기', exact: true }).count()) await page.getByRole('button', { name: '더 보기', exact: true }).click();
+  assert.equal(await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.articleCount), 0)), articles.length, 'group construction discarded articles');
   await chooseOption(page, issueSort, "latest");
   await page.getByRole('button', { name: '더 보기', exact: true }).click();
   assert.ok(await page.locator('.media-issue-entry').count() > 6, 'remaining issues were not reachable');

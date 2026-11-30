@@ -80,8 +80,10 @@ import MonitoringWorkbench from "./MonitoringWorkbench.jsx";
 import { monitoringCategoryCounts, monitoringCategoryKey } from "./monitoringPresentation.js";
 import NewsroomChart from "./NewsroomChart.jsx";
 import { refreshFailureMessage } from "./refreshPresentation.js";
-import { digitalClockGlyphs, headerDataStatus } from "./headerStatusPresentation.js";
+import { headerDataStatus } from "./headerStatusPresentation.js";
+import NewsroomClock from "./NewsroomClock.jsx";
 import { coalesceMediaEvents } from "./mediaIssueModel.js";
+import { issueEventEvidence, sameIssueEvent } from "./issueEventModel.js";
 import { mapCooperatively } from "./cooperativeWork.js";
 import AppSelect from "./AppSelect.jsx";
 import WorkspaceLoading from "./WorkspaceLoading.jsx";
@@ -1099,14 +1101,10 @@ function Overview({ data, articles, allArticles = [], notifications, setActiveSe
 function NewsroomDataStatus({ operations }) {
   const status = headerDataStatus(operations);
   const StatusIcon = status.state === "ok" ? Check : status.state === "error" ? AlertTriangle : Clock3;
+  const detail = `${status.label} · ${status.timeTitle}`;
   return <p className="newsroom-data-status" role="group" aria-label="기사 데이터 상태">
-    <time className="newsroom-digital-clock" dateTime={status.dateTime} title={status.timeTitle} aria-label={`기사 데이터 기준 시각 ${status.timeTitle}`}>
-      <span className="newsroom-clock-date" aria-hidden="true">{status.dateLabel}</span>
-      <span className="newsroom-clock-digits" aria-hidden="true"><span className="sr-only">{status.timeLabel}</span>{digitalClockGlyphs(status.timeLabel).map((glyph, index) => glyph.character === ":"
-        ? <span className="newsroom-clock-colon" key={index}><i/><i/></span>
-        : <span className="newsroom-clock-digit" data-digit={glyph.character} key={index}>{[..."abcdefg"].map(segment => <i key={segment} data-segment={segment} data-lit={glyph.segments.includes(segment)}/>)}</span>)}</span>
-    </time>
-    <span className="newsroom-connection-status" data-state={status.state} role="img" aria-label={status.label} title={status.label}><Server aria-hidden="true"/><StatusIcon className="newsroom-connection-mark" aria-hidden="true"/></span>
+    <NewsroomClock />
+    <span className="newsroom-connection-status" data-state={status.state} role="img" aria-label={detail} title={detail}><Server aria-hidden="true"/><StatusIcon className="newsroom-connection-mark" aria-hidden="true"/></span>
   </p>;
 }
 
@@ -2451,19 +2449,11 @@ function riskArticleDedupeKey(article = {}) {
 function buildRiskArticleGroups(articles = []) {
   const groups = [];
   articles.forEach((article, index) => {
-    const seed = articleGroupSeed(article);
-    const signature = riskIssueSignature(article);
-    const target = groups.find((group) => (
-      (signature && group.signature === signature)
-      || areRelatedArticleSeeds(seed, group.seed)
-      || areRiskRelatedArticleSeeds(seed, group.seed)
-    ));
+    const target = groups.find(group => group.members.every(member => articleBelongsToSameIssue(article, member)));
     if (target) {
       target.members.push(article);
-      target.seed = mergeGroupSeed(target.seed, seed);
-      target.signature = target.signature || signature;
     } else {
-      groups.push({ seed, signature, members: [article], index });
+      groups.push({ members: [article], index });
     }
   });
 
@@ -2471,9 +2461,7 @@ function buildRiskArticleGroups(articles = []) {
     .map((group) => {
       const sortedMembers = [...group.members].sort(compareArticleImportance);
       const representative = sortedMembers[0] || {};
-      const members = dedupeIssueMembers(
-        sortedMembers.filter((member) => articleBelongsToSameIssue(representative, member)),
-      );
+      const members = dedupeIssueMembers(sortedMembers);
       if (!members.length && representative.title) members.push(representative);
       const sources = unique(members.map((item) => item.source).filter(Boolean));
       return {
@@ -2489,30 +2477,6 @@ function buildRiskArticleGroups(articles = []) {
       if ((b.relatedCount || 1) !== (a.relatedCount || 1)) return (b.relatedCount || 1) - (a.relatedCount || 1);
       return compareArticleImportance(a, b);
     });
-}
-
-function riskIssueSignature(article = {}) {
-  const text = normalizeKeywordText(`${article.title || ""} ${article.summary || ""} ${article.description || ""} ${article.keyword || ""}`);
-  if (/전세사기/.test(text) && /청년/.test(text) && /지원|상환|학자금/.test(text)) return "risk:jeonse-youth-support";
-  if (/보험설계사/.test(text) && /개인정보|처리자|판매 주체|판매주체/.test(text)) return "risk:planner-privacy-controller";
-  if (/인카금융스캔들|보험 꺾기|보험꺾기|불법 사채|불법사채/.test(text)) return "risk:incar-scandal-illegal-sales";
-  if (/인카금융/.test(text) && /관리 부실|관리부실|대리점|가로챈/.test(text)) return "risk:incar-agency-control";
-  if (/사칭|고객 db|고객db|db 수집|디비 수집/.test(text) && /금융|저축은행|보험/.test(text)) return "risk:impersonation-customer-db";
-  if (/개인정보|고객정보|정보유출|해킹/.test(text) && /보험|ga|설계사|대리점/.test(text)) return "risk:insurance-privacy-security";
-  return "";
-}
-
-function areRiskRelatedArticleSeeds(a, b) {
-  const overlap = tokenOverlapRatio(a.tokenSet, b.tokenSet);
-  if (overlap >= 0.56) return true;
-  const importantA = new Set((a.tokens || []).filter(isRiskGroupingToken));
-  const importantB = new Set((b.tokens || []).filter(isRiskGroupingToken));
-  const importantOverlap = tokenOverlapRatio(importantA, importantB);
-  return importantOverlap >= 0.5 && sharedLongToken(a.tokens, b.tokens);
-}
-
-function isRiskGroupingToken(token = "") {
-  return /전세사기|피해|청년|지원|학자금|상환|개인정보|처리자|보험설계사|판매주체|인카금융|스캔들|보험꺾기|사채|사칭|고객db|대리점|관리부실|해킹|정보유출/.test(token);
 }
 
 function buildRiskGroupSummaryLines(articles = []) {
@@ -3608,75 +3572,9 @@ function filterRelatedArticlesForRepresentative(row = {}) {
 
 function articleBelongsToSameIssue(representative = {}, candidate = {}) {
   if (!representative || !candidate) return false;
-  const ownSanctionRep = isOwnSupervisorySanctionArticle(representative);
-  const ownSanctionCandidate = isOwnSupervisorySanctionArticle(candidate);
-  if (ownSanctionRep || ownSanctionCandidate) {
-    return ownSanctionRep && ownSanctionCandidate;
-  }
-  const repTopic = articleTopicSignature(representative);
-  const candidateTopic = articleTopicSignature(candidate);
-  if (repTopic || candidateTopic) {
-    if (repTopic && candidateTopic) {
-      if (repTopic !== candidateTopic) return false;
-      if (requiresStrictSameIssueEvidence(repTopic)) {
-        const repSeed = articleGroupSeed(representative);
-        const candidateSeed = articleGroupSeed(candidate);
-        return sharedTokenCount(repSeed.distinctiveTokens, candidateSeed.distinctiveTokens) >= 1
-          || titleHasSharedNamedEntity(representative, candidate);
-      }
-      return true;
-    }
-    if (repTopic?.startsWith("브랜드평판-") || candidateTopic?.startsWith("브랜드평판-")) return false;
-  }
   const repSeed = articleGroupSeed(representative);
   const candidateSeed = articleGroupSeed(candidate);
   return areRelatedArticleSeeds(repSeed, candidateSeed);
-}
-
-function requiresStrictSameIssueEvidence(topic = "") {
-  return [
-    "event:insurance-fraud-regulatory-general",
-    "event:insurance-fraud-ai-medical-claim",
-    "event:insurance-fraud-hospital-claims",
-  ].includes(String(topic || ""));
-}
-
-function titleHasSharedNamedEntity(a = {}, b = {}) {
-  const aText = normalizeGroupTitle(`${a.title || ""} ${a.summary || ""} ${a.source || ""}`);
-  const bText = normalizeGroupTitle(`${b.title || ""} ${b.summary || ""} ${b.source || ""}`);
-  const entities = [
-    "인카금융서비스", "인카금융", "글로벌금융판매", "지에이코리아", "메가", "한화생명", "한화손해보험",
-    "삼성생명", "삼성화재", "db손해보험", "DB손해보험", "kb손해보험", "KB손해보험", "롯데손해보험",
-    "금융감독원", "금감원", "금융위원회", "금융위", "경찰청", "요양병원", "교통사고",
-  ].map(normalizeGroupTitle);
-  return entities.some((entity) => entity && aText.includes(entity) && bText.includes(entity));
-}
-
-function isOwnSupervisorySanctionArticle(article = {}) {
-  const raw = article.raw && typeof article.raw === "object" ? article.raw : {};
-  const text = [
-    article.title,
-    article.description,
-    article.summary,
-    article.content,
-    article.body,
-    raw.title,
-    raw.description,
-    raw.summary,
-    raw.content,
-    raw.body,
-  ].map((value) => String(value || "")).join(" ");
-  const own = /(?:\uC778\uCE74\uAE08\uC735\uC11C\uBE44\uC2A4|\uC778\uCE74\uAE08\uC735)/i;
-  const agent = /(?:\uC804\uC9C1\s*)?\uC124\uACC4\uC0AC/i;
-  const regulator = /(?:\uAE08\uAC10\uC6D0|\uAE08\uC735\uAC10\uB3C5\uC6D0|\uAE08\uC735\uB2F9\uAD6D)/i;
-  const sanction = /(?:\uC81C\uC7AC|\uCC98\uBD84|\uB4F1\uB85D\s*\uCDE8\uC18C|\uC5C5\uBB34\s*\uC815\uC9C0)/i;
-  const fraud = /(?:\uBCF4\uD5D8\uC0AC\uAE30|\uACE0\uC758\s*\uAD50\uD1B5\uC0AC\uACE0|\uBCF4\uD5D8\uAE08|\uD3B8\uCDE8|\uD5C8\uC704\s*\uC785\uC6D0|\uB0B4\uBD80\uD1B5\uC81C|\uAD00\uB9AC\s*\uAD6C\uBA4D)/i;
-  return (
-    (regulator.test(text) && own.test(text) && agent.test(text) && sanction.test(text))
-    || (own.test(text) && agent.test(text) && sanction.test(text))
-    || (own.test(text) && fraud.test(text))
-    || (fraud.test(text) && own.test(text) && agent.test(text))
-  );
 }
 
 function patchCorrectedArticles(rows = [], article = {}, correction = {}) {
@@ -6917,7 +6815,6 @@ function addRelatedArticleGroup(groups, bucketIndex, article, index) {
   const target = findRelatedArticleGroup(groups, bucketIndex, bucketKeys, seed);
   if (target) {
     target.group.members.push(article);
-    target.group.seed = mergeGroupSeed(target.group.seed, seed);
     addGroupToBuckets(bucketIndex, target.index, bucketKeys);
   } else {
     groups.push({ seed, members: [article], index });
@@ -6928,7 +6825,7 @@ function addRelatedArticleGroup(groups, bucketIndex, article, index) {
 function finishRelatedArticleGroup(group) {
   const sortedMembers = [...group.members].sort(compareArticleImportance);
   const representative = sortedMembers[0] || {};
-  const members = dedupeIssueMembers(sortedMembers.filter(member => articleBelongsToSameIssue(representative, member)));
+  const members = dedupeIssueMembers(sortedMembers);
   if (!members.length && representative.title) members.push(representative);
   const sources = unique(members.map(item => item.source).filter(Boolean));
   return {
@@ -6957,8 +6854,8 @@ function articleGroupSeed(article) {
     const distinctiveTokens = tokens.filter(isDistinctiveRelatedToken);
     return {
       canonical,
+      event: issueEventEvidence(article),
       topic,
-      ownSanction: isOwnSupervisorySanctionArticle(article),
       tokens,
       distinctiveTokens,
       titleKey: relatedTitleKey(canonical, tokens),
@@ -6968,48 +6865,8 @@ function articleGroupSeed(article) {
   });
 }
 
-function mergeGroupSeed(current, next) {
-  return {
-    canonical: current.canonical || "",
-    topic: current.topic || "",
-    ownSanction: Boolean(current.ownSanction || next?.ownSanction),
-    tokens: current.tokens || [],
-    distinctiveTokens: current.distinctiveTokens || [],
-    titleKey: current.titleKey || "",
-    tokenSet: new Set(current.tokens || []),
-    distinctiveTokenSet: new Set(current.distinctiveTokens || []),
-  };
-}
-
 function areRelatedArticleSeeds(a, b) {
-  if (!a.canonical || !b.canonical) return false;
-  if (a.ownSanction || b.ownSanction) return Boolean(a.ownSanction && b.ownSanction);
-  const sharedCount = sharedTokenCount(a.tokens, b.tokens);
-  const sharedDistinctive = sharedTokenCount(a.distinctiveTokens, b.distinctiveTokens);
-  if (a.topic && b.topic && a.topic === b.topic && isStrongEventTopic(a.topic)) return true;
-  if (a.topic && b.topic && a.topic === b.topic && (sharedDistinctive >= 1 || sharedCount >= 3)) return true;
-  if (a.titleKey && b.titleKey && a.titleKey === b.titleKey && sharedDistinctive >= 2) return true;
-  const shorter = a.canonical.length < b.canonical.length ? a.canonical : b.canonical;
-  const longer = a.canonical.length < b.canonical.length ? b.canonical : a.canonical;
-  if (shorter.length >= 28 && longer.includes(shorter) && sharedDistinctive >= 2) return true;
-  if (a.canonical.length >= 36 && b.canonical.length >= 36 && a.canonical.slice(0, 36) === b.canonical.slice(0, 36) && sharedDistinctive >= 2) return true;
-  if (Math.min(a.distinctiveTokenSet?.size || 0, b.distinctiveTokenSet?.size || 0) < 2) return false;
-  const overlap = tokenOverlapRatio(a.tokenSet, b.tokenSet);
-  const distinctiveOverlap = tokenOverlapRatio(a.distinctiveTokenSet, b.distinctiveTokenSet);
-  return overlap >= 0.82 && distinctiveOverlap >= 0.62 && sharedDistinctive >= 2 && sharedLongToken(a.distinctiveTokens, b.distinctiveTokens);
-}
-
-function isStrongEventTopic(topic = "") {
-  return [
-    "event:incar-theheaven-masters",
-    "event:own-ga-agent-fraud-sanction",
-    "event:ga-agent-fraud-sanction",
-    "event:ga-1200-commission-rule",
-    "event:insurance-fraud-traffic-prevention-campaign",
-    "event:insurance-fraud-ai-medical-claim",
-    "event:insurance-fraud-hospital-claims",
-    "event:insurance-fraud-regulatory-general",
-  ].includes(String(topic || ""));
+  return sameIssueEvent(a.event, b.event);
 }
 
 function findRelatedArticleGroup(groups, bucketIndex, bucketKeys, seed) {
@@ -7019,7 +6876,8 @@ function findRelatedArticleGroup(groups, bucketIndex, bucketKeys, seed) {
   });
   for (const index of candidateIndexes) {
     const group = groups[index];
-    if (group && areRelatedArticleSeeds(seed, group.seed)) return { group, index };
+    if (group && areRelatedArticleSeeds(seed, group.seed)
+      && group.members.every(member => areRelatedArticleSeeds(seed, articleGroupSeed(member)))) return { group, index };
   }
   return null;
 }
@@ -7120,11 +6978,6 @@ function tokenOverlapRatio(aSet, bSet) {
 function sharedLongToken(aTokens, bTokens) {
   const bSet = new Set(bTokens);
   return aTokens.some((token) => token.length >= 5 && bSet.has(token));
-}
-
-function sharedTokenCount(aTokens = [], bTokens = []) {
-  const bSet = new Set(bTokens);
-  return unique(aTokens).filter((token) => bSet.has(token)).length;
 }
 
 function compareArticleImportance(a, b) {

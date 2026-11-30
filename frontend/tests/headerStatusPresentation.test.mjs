@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { digitalClockGlyphs, headerDataStatus } from "../src/headerStatusPresentation.js";
+import { currentKstClock, digitalClockGlyphs, headerDataStatus } from "../src/headerStatusPresentation.js";
+
+test("wall clock uses current KST independently from an older article snapshot", () => {
+  const first = currentKstClock(Date.parse("2026-11-30T01:59:59Z"));
+  const next = currentKstClock(Date.parse("2026-11-30T02:00:00Z"));
+  assert.equal(first.timeLabel, "10:59");
+  assert.equal(next.timeLabel, "11:00");
+  assert.equal(next.dateLabel, "11.30");
+  assert.match(next.title, /현재 한국 시각/);
+  assert.equal(currentKstClock(Date.parse("2026-11-30T15:00:00Z")).dateLabel, "12.01");
+  assert.equal(currentKstClock(Date.parse("2026-11-30T15:00:00Z")).timeLabel, "00:00");
+});
 
 test("digital clock uses the correct seven-segment pattern for every numeral", () => {
   const expected = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
@@ -36,7 +47,7 @@ test("cached content remains unverified while the initial live read is pending",
   assert.equal(headerDataStatus({ ...live, coreCheckPending: true }).state, "pending");
 });
 
-test("digital clock shows the data timestamp in KST, not the current wall time", () => {
+test("data status retains the snapshot timestamp separately from the live wall clock", () => {
   const status = headerDataStatus(live);
   assert.equal(status.dateLabel, "11.27");
   assert.equal(status.timeLabel, "16:37");

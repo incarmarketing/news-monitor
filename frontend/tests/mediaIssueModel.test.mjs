@@ -129,3 +129,37 @@ test("adverse stories mentioning a ranking remain separate even in an old mixed 
     assert.equal(risk.title, output.find(item => !item.eventKey).relatedArticles[0].title);
   }
 });
+
+test("a non-ranking sanction article can never inherit the ranking cluster or its label", () => {
+  const anchor = brand(1);
+  const sanction = row(2, { title: "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]", tone: "부정", summary: "금융감독원 검사와 제재" });
+  const output = coalesceMediaEvents([{ ...group(sanction, anchor), eventKey: "ga-brand:stale", eventLabel: "브랜드평판" }]);
+  assert.equal(output.length, 2);
+  const risk = output.find(issue => issue.relatedArticles.includes(sanction));
+  assert.equal(risk.title, sanction.title);
+  assert.equal(risk.eventKey, undefined);
+  assert.deepEqual(risk.relatedArticles, [sanction]);
+  const ranking = output.find(issue => issue.eventKey);
+  assert.equal(ranking.title, anchor.title);
+  assert.equal(ranking.tone, anchor.tone);
+});
+
+test("repairing an old mixed bundle preserves every article and only merges evidenced events", () => {
+  const ranking = brand(1), sanction = row(2, { title: "인카금융서비스 제재 전운…설계사 피해 최소화 한목소리" });
+  const education = row(3, { title: "금감원, 간호조무사 보험사기 예방교육 추진" });
+  const fraud = row(4, { title: "보험설계사 주도 보험사기…9억원 챙긴 일당 검거" });
+  const input = group(ranking, sanction, education, fraud);
+  const before = JSON.stringify(input);
+  const output = coalesceMediaEvents([input]);
+  assert.equal(output.length, 4);
+  assert.equal(output.flatMap(issue => issue.relatedArticles).length, 4);
+  assert.ok(output.every(issue => issue.relatedArticles.some(row => row.title === issue.title)));
+  assert.equal(JSON.stringify(input), before);
+});
+
+test("conflicting ranks cannot coalesce even when both explicitly name the same issuer", () => {
+  const first = brand(1), conflict = brand(2, { title: brand(2).title.replace("에이플러스에셋", "한화생명금융서비스") });
+  const output = coalesceMediaEvents([group(first, conflict)]);
+  assert.equal(output.length, 2);
+  assert.notEqual(output[0].eventKey, output[1].eventKey);
+});

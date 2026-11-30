@@ -92,8 +92,9 @@ test("header has a home entry and no redundant search or inline status banner", 
   assert.match(css, /\.work-notice \{ position: fixed/);
 });
 
-test("data status and update time belong beside the global collection control", () => {
+test("live clock and data status belong beside the global collection control", () => {
   const main = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const clock = fs.readFileSync(new URL("../src/NewsroomClock.jsx", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   const homeCss = fs.readFileSync(new URL("../src/dashboard-workbench.css", import.meta.url), "utf8");
   const actions = main.slice(main.indexOf('<div className="newsroom-global-actions"'), main.indexOf('<MemoizedOverview'));
@@ -103,10 +104,13 @@ test("data status and update time belong beside the global collection control", 
   assert.match(css, /\.newsroom-data-status > span, \.newsroom-data-status time \{[^}]*height: 44px/);
   assert.match(css, /\.newsroom-connection-status \{[^}]*width: 44px/);
   assert.match(css, /\.newsroom-data-status time \{ width: 160px/);
-  assert.match(main, /role="img" aria-label=\{status.label\} title=\{status.label\}><Server aria-hidden="true"\/>/);
+  assert.match(main, /role="img" aria-label=\{detail\} title=\{detail\}><Server aria-hidden="true"\/>/);
   assert.match(main, /<StatusIcon className="newsroom-connection-mark"/);
   assert.match(css, /\.newsroom-clock-digit \{[^}]*width: 16px; height: 28px/);
-  assert.match(main, /digitalClockGlyphs\(status.timeLabel\)/);
+  assert.match(main, /<NewsroomClock \/>/);
+  assert.match(clock, /digitalClockGlyphs\(clock.timeLabel\)/);
+  assert.match(clock, /visibilitychange/);
+  assert.doesNotMatch(clock, /operations|fetch\(|loadOperational/);
   assert.doesNotMatch(css + main, /newsroom-status-light/);
   assert.doesNotMatch(main.slice(main.indexOf('function NewsroomDataStatus'), main.indexOf('function DashboardEditorialHeader')), /<button/);
 });

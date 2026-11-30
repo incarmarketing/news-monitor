@@ -121,6 +121,14 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
         run: node frontend/scripts/return-stability-qa.mjs
 
+      - name: Verify live clock ticks without polling and resumes at the current time
+        env:
+          DESIGN_QA_URL: ${{ github.event.inputs.url || 'https://incarmarketing.github.io/news-monitor/dashboard.html' }}
+          DESIGN_QA_OUT: .qa/design/live-clock
+          PLAYWRIGHT_MODULE_PATH: ${{ github.workspace }}/.qa/playwright-runtime/node_modules/playwright
+          PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+        run: node frontend/scripts/live-clock-qa.mjs
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v6

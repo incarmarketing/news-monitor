@@ -1,5 +1,6 @@
 import { collapsePortalArticleAliases } from "./articleAliases.js";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
+import { issueEventEvidence, sameIssueEvent } from "./issueEventModel.js";
 
 export function mediaArticleUrl(article = {}) {
   try {
@@ -118,28 +119,24 @@ export function brandEventEvidence(article = {}) {
 
 export function coalesceMediaEvents(groups = []) {
   const partitions = [];
+  const rebuild = (group, members) => {
+    const representative = members.find(row => mediaArticleKey(row) === mediaArticleKey(group)) || members[0];
+    const sources = [...new Set(members.map(member => resolvePublisher(member)))];
+    return { ...representative, eventKey: undefined, eventLabel: undefined, relatedArticles: members,
+      relatedCount: members.length, clusterSize: members.length, relatedSourceCount: sources.length, relatedSources: sources };
+  };
   for (const group of groups) {
     const original = group.relatedArticles?.length ? group.relatedArticles : [group];
-    const members = original.filter(member => !isSeparateBrandRisk(member));
-    original.filter(isSeparateBrandRisk).forEach(member => partitions.push({ group: { ...member, relatedArticles: [member] } }));
-    if (!members.length) continue;
-    const evidence = members.map(brandEventEvidence);
-    const bases = [...new Set(evidence.filter(Boolean).map(item => item.base))];
-    if (!bases.length) { partitions.push({ group: members.length === original.length ? group : { ...group, relatedArticles: members } }); continue; }
-    for (const base of bases) {
-      const relatedArticles = members.filter((_, index) => evidence[index]?.base === base || (bases.length === 1 && !evidence[index]));
-      const matching = evidence.filter(item => item?.base === base);
-      const issuers = [...new Set(matching.map(item => item.issuer).filter(Boolean))];
-      if (issuers.length > 1) {
-        for (const issuer of issuers) partitions.push({ group: { ...group, relatedArticles: members.filter((_, index) => evidence[index]?.base === base && evidence[index].issuer === issuer) }, evidence: matching.filter(item => item.issuer === issuer) });
-        const unknown = relatedArticles.filter(member => !brandEventEvidence(member)?.issuer);
-        if (unknown.length) partitions.push({ group: { ...group, relatedArticles: unknown } });
-      } else partitions.push({ group: { ...group, relatedArticles }, evidence: matching });
+    const other = [];
+    for (const member of original) {
+      const evidence = brandEventEvidence(member);
+      if (evidence) { partitions.push({ group: rebuild(group, [member]), evidence: [evidence] }); continue; }
+      const seed = issueEventEvidence(member);
+      const match = other.find(items => items.every(item => sameIssueEvent(item.seed, seed)));
+      if (match) match.push({ member, seed });
+      else other.push([{ member, seed }]);
     }
-    if (bases.length > 1) {
-      const unknown = members.filter((_, index) => !evidence[index]);
-      if (unknown.length) partitions.push({ group: { ...group, relatedArticles: unknown } });
-    }
+    for (const items of other) partitions.push({ group: rebuild(group, items.map(item => item.member)) });
   }
   const anchors = new Map();
   for (const partition of partitions) for (const item of partition.evidence || []) {
@@ -168,11 +165,18 @@ export function coalesceMediaEvents(groups = []) {
     }
     if (!issuer || !evidence.length) { output.push(partition.group); continue; }
     const eventKey = `${evidence[0].base}:${issuer}`;
-    const previous = merged.get(eventKey);
-    if (previous) previous.relatedArticles.push(...partition.group.relatedArticles);
+    const candidates = merged.get(eventKey) || [];
+    const previous = candidates.find(candidate => candidate.evidence.every(a => evidence.every(b => a.ranks.every((rank, index) => !rank || !b.ranks[index] || rank === b.ranks[index]))));
+    if (previous) {
+      previous.group.relatedArticles.push(...partition.group.relatedArticles);
+      previous.evidence.push(...evidence);
+      const identity = { eventKey: previous.group.eventKey, eventLabel: previous.group.eventLabel };
+      Object.assign(previous.group, rebuild(previous.group, previous.group.relatedArticles), identity);
+    }
     else {
-      const group = { ...partition.group, relatedArticles: [...partition.group.relatedArticles], eventKey, eventLabel: evidence[0].label };
-      merged.set(eventKey, group); output.push(group);
+      const group = { ...partition.group, relatedArticles: [...partition.group.relatedArticles],
+        eventKey: candidates.length ? `${eventKey}:${mediaArticleKey(partition.group)}` : eventKey, eventLabel: evidence[0].label };
+      candidates.push({ group, evidence: [...evidence] }); merged.set(eventKey, candidates); output.push(group);
     }
   }
   return output;
