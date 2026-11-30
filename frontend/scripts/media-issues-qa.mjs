@@ -20,16 +20,28 @@ const brand = [
 const articles = [...commission, ...brand,
   make(90, "인카금융서비스, 보험설계사 교육센터 신규 개소", { category: "own", tone: "positive", own_mentioned: true }),
   make(91, "인카금융서비스, 아이지넷과 마이데이터 업무협약 체결", { category: "own", tone: "positive", own_mentioned: true }),
-  make(92, "인카금융서비스 전직 설계사 보험사기 등록취소 제재", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own" }),
-  make(93, "금융위원회, 금융소비자 보호 법령 개정 추진", { category: "policy", tone: "caution" }),
+  make(92, "인카금융서비스 전직 설계사 보험사기 등록취소 제재", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own", classification_evidence: "인카금융서비스 전직 설계사에게 등록취소 제재가 내려졌다." }),
+  make(93, "금융위원회, 보험판매 수수료 법령 개정 추진", { category: "policy", tone: "caution" }),
   make(94, "삼성화재, 자동차보험 전산 시스템 개편", { category: "competitor", tone: "neutral" }),
-  make(100, "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own", summary: `${brand[0].title} 한국기업평판연구소 발표` }),
+  make(100, "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]", { category: "own", tone: "negative", own_mentioned: true, negative_target: "own", classification_evidence: "인카금융서비스의 위반행위에 대한 제재가 논의됐다.", summary: `${brand[0].title} 한국기업평판연구소 발표` }),
   make(101, "보험설계사 주도 조직적 보험사기…9억원 챙긴 일당 검거", { category: "policy" }),
   make(102, "보험설계사 주도 조직적 보험사기…15억원 챙긴 일당 검거", { category: "policy" }),
   make(103, "[10월 GA 생보사 실적 M/S] 한국보험금융…한화생명 15.9%로 1위 탈환", { category: "industry", tone: "neutral" }),
   make(104, "[10월 GA 생보사 실적 M/S] 유퍼스트…한화생명 20%대 1위 탈환", { category: "industry", tone: "neutral" }),
   make(105, "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...", { source: "뉴스투데이", pub_date: new Date(Math.floor((now.getTime() - 105 * 60000) / 60000) * 60000).toISOString() }),
   make(106, "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화 - 뉴스투데이", { source: "뉴스투데이", link: "https://news.google.com/rss/articles/commission-boundary", pub_date: new Date(Math.floor((now.getTime() - 105 * 60000) / 60000) * 60000 - 19000).toISOString() }),
+  ...[
+    "인카금융서비스, 재해복구 모의훈련 완료",
+    "인카금융서비스, 소비자보호 상담센터 신설",
+    "인카금융서비스, 장기근속 설계사 포상",
+    "인카금융서비스, 신입설계사 입문교육 확대",
+    "인카금융서비스, 모바일 전자청약 기능 출시",
+    "인카금융서비스, 독거노인 난방비 기부",
+    "인카금융서비스, 지방권 영업 거점 신설",
+    "인카금융서비스, 정보보호 정기평가 완료",
+  ].map((title, index) => make(120 + index, title, { category: "own", tone: index % 2 ? "neutral" : "positive", own_mentioned: true })),
+  make(110, "삼성화재, 고객 감사 신상품 이벤트", { category: "industry", tone: "neutral", pub_date: now.toISOString() }),
+  make(111, "금감원, 주식 빚투와 장외파생상품 가이드라인 점검", { category: "policy", tone: "caution", pub_date: now.toISOString() }),
 ];
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
@@ -62,23 +74,27 @@ try {
   assert.equal(await page.locator('.media-issue-footer,.media-issue-count').count(), 0);
   assert.equal(await page.locator(".media-issue-entry h3").filter({ hasText: /브랜드평판|GA 평판/ }).count(), 1, "one ranking announcement occupied several issue slots");
   const issueSort = page.getByRole("combobox", { name: "주요 보도 이슈 정렬" });
-  await chooseOption(page, issueSort, "oldest");
-  assert.match(await page.locator('.media-issue-entry h3 a').first().getAttribute('href'), /\/105$/, 'issue sort ignored candidates beyond the initial six');
-  for (const id of [100, 101, 102, 103, 104]) {
-    const entry = page.locator('.media-issue-entry').filter({ has: page.locator(`h3 a[href$="/${id}"]`) });
-    assert.equal(await entry.getAttribute('data-article-count'), '1', `unrelated event ${id} was absorbed by a broad topic`);
-  }
   while (await page.getByRole('button', { name: '더 보기', exact: true }).count()) await page.getByRole('button', { name: '더 보기', exact: true }).click();
-  assert.equal(await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.articleCount), 0)), articles.length - 1, 'group construction discarded articles or double-counted a portal copy');
+  const issuePool = await page.locator('.media-issue-entry h3 a').evaluateAll(nodes => nodes.map(node => node.href).sort());
+  assert.equal(issuePool.length, 12, 'major issues expanded into the entire monitoring feed');
+  for (const id of [94, 101, 102, 103, 104, 110, 111]) assert.ok(!issuePool.some(href => href.endsWith(`/${id}`)), `non-major article ${id} entered the selected issue pool`);
+  assert.ok((await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.articleCount), 0))) < articles.length - 1);
+  for (const sort of ['related', 'risk', 'latest']) {
+    await chooseOption(page, issueSort, sort);
+    assert.equal(await page.locator('.media-issue-entry').count(), 6, 'sorting did not retain the initial six-row presentation');
+    if (sort === 'risk') assert.equal(await page.locator('.media-issue-kicker [data-tone]').first().getAttribute('data-tone'), '부정');
+    while (await page.getByRole('button', { name: '더 보기', exact: true }).count()) await page.getByRole('button', { name: '더 보기', exact: true }).click();
+    assert.deepEqual(await page.locator('.media-issue-entry h3 a').evaluateAll(nodes => nodes.map(node => node.href).sort()), issuePool, `sort ${sort} changed the selected issues`);
+    const publishers = await page.locator('.media-issue-publisher').allTextContents();
+    assert.equal(publishers.length, 12);
+    assert.ok(publishers.every(name => name.trim() && !/외 \d+곳|google|\.com|\.kr/i.test(name)), 'publisher labels disappeared or used aggregate counts and domains');
+  }
   const commissionBoundary = page.locator('.media-issue-entry').filter({ hasText: '[GA 수수료 대전환②]' });
   assert.equal(await commissionBoundary.count(), 1);
   assert.equal(await commissionBoundary.getAttribute('data-article-count'), '1');
   assert.match(await commissionBoundary.locator('h3 a').getAttribute('href'), /\/105$/);
   assert.match(await commissionBoundary.locator('h3').innerText(), /부담 본격화$/);
-  await chooseOption(page, issueSort, "latest");
-  await page.getByRole('button', { name: '더 보기', exact: true }).click();
-  assert.ok(await page.locator('.media-issue-entry').count() > 6, 'remaining issues were not reachable');
-  await chooseOption(page, issueSort, "oldest");
+  await chooseOption(page, issueSort, "related");
   await chooseOption(page, issueSort, "latest");
   const snapshot = async name => { await page.screenshot({ path: path.join(out, `${name}.png`), animations: "disabled" }); report.screenshots.push(name); };
   await snapshot("desktop-closed");
@@ -137,6 +153,9 @@ try {
     await snapshot(`drawer-${width}`);
   }
   await drawer.getByRole("button", { name: "관련 기사 닫기" }).click();
+  const mobileMeta = await page.locator('.media-issue-meta').evaluateAll(nodes => nodes.map(node => ({ width:node.clientWidth, scroll:node.scrollWidth, publisher:node.querySelector('.media-issue-publisher')?.getBoundingClientRect().width })));
+  assert.ok(mobileMeta.every(row => row.width + 1 >= row.scroll && row.publisher >= 24), 'publisher metadata was hidden or overflowed on mobile');
+  await snapshot('mobile-closed');
   await page.setViewportSize({ width: 1440, height: 900 });
   await trigger.click();
   await drawer.waitFor();

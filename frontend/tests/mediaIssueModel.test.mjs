@@ -1,10 +1,50 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { brandEventEvidence, coalesceMediaEvents, mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuesMeta, sortMediaIssues } from "../src/mediaIssueModel.js";
+import { brandEventEvidence, coalesceMediaEvents, isCompanyRelevantMediaArticle, mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuePublisher, mediaIssuesMeta, sortMediaIssues } from "../src/mediaIssueModel.js";
 
 const row = (id, extra = {}) => ({ title: `보험 보도 ${id}`, source: "보험저널", link: `https://example.com/news/${id}`, date: "2026-11-11", time: `${String(id % 24).padStart(2, "0")}:30`, ...extra });
 const brand = (id, extra = {}) => row(id, { title: "독립 보험대리점 브랜드평판 2026년 11월…1위 인카금융서비스, 2위 에이플러스에셋, 3위 프라임에셋", summary: "한국기업평판연구소가 발표했다.", ...extra });
 const group = (...rows) => ({ ...rows[0], relatedArticles: rows });
+
+test("major media issues require company coverage or material sales and insurance policy context", () => {
+  const include = [
+    row(1, { title: "인카금융서비스, 3분기 누적 매출 사상 최대", category: "당사", tone: "긍정" }),
+    row(2, { title: "우수인증설계사 인터뷰", ownMentioned: true, category: "당사", tone: "긍정" }),
+    row(3, { title: "GA 1200%룰 시행 수수료 제도 개편", category: "정책/규제", tone: "주의" }),
+    row(4, { title: "금감원, 보험금 제3자 청구 제도 점검", category: "정책/규제", tone: "중립" }),
+    row(5, { title: "[GA 수수료 대전환] 내년 하반기 이연 수당 부담", category: "GA", tone: "주의" }),
+  ];
+  const exclude = [
+    row(6, { title: "삼성화재 자동차보험 전산 시스템 개편", category: "보험사", tone: "중립" }),
+    row(7, { title: "한화생명 고객 감사 이벤트와 신상품 출시", category: "보험사", tone: "중립" }),
+    row(8, { title: "금감원, 주식 빚투와 장외파생상품 증거금 가이드라인 점검", category: "정책/규제", tone: "주의" }),
+    row(9, { title: "[10월 GA 생보사 M/S] 푸본현대생명 점유율 1위", category: "GA", tone: "중립" }),
+    row(10, { title: "일반 금융 뉴스", keyword: "인카금융서비스", category: "당사", ownMentioned: false }),
+    row(11, { title: "인카금융서비스 기사", category: "당사", tone: "제외" }),
+  ];
+  include.forEach(article => assert.equal(isCompanyRelevantMediaArticle(article), true, article.title));
+  exclude.forEach(article => assert.equal(isCompanyRelevantMediaArticle(article), false, article.title));
+});
+
+test("all issue sort modes reorder the same selected pool rather than admitting newer unrelated news", () => {
+  const company = row(1, { title: "인카금융서비스, 실적 성장", tone: "긍정", relevanceScore: 900 });
+  const risk = row(2, { title: "인카금융서비스 내부통제 제재", tone: "부정", relevanceScore: 800 });
+  const unrelated = row(3, { title: "삼성화재 자동차보험 이벤트", date: "2026-11-30", category: "보험사", tone: "중립" });
+  const selected = [company, risk, unrelated].filter(isCompanyRelevantMediaArticle);
+  for (const sort of ["latest", "related", "risk"]) {
+    assert.deepEqual(new Set(sortMediaIssues(selected, sort)), new Set([company, risk]));
+  }
+  assert.equal(sortMediaIssues(selected, "related")[0], company);
+  assert.equal(sortMediaIssues(selected, "risk")[0], risk);
+  assert.equal(sortMediaIssues(selected, "latest")[0], risk);
+});
+
+test("risk ordering retains a negative member and publisher labels use the actual representative outlet", () => {
+  const bundle = { ...group(row(1, { tone: "중립" }), row(2, { tone: "부정" })), source: "보험저널 외 3곳", representativeSource: "보험저널" };
+  assert.equal(sortMediaIssues([row(3, { tone: "주의" }), bundle], "risk")[0], bundle);
+  assert.equal(mediaIssuePublisher(bundle), "보험저널");
+  assert.equal(mediaIssuePublisher(row(4, { source: "중앙이코노미뉴스" })), "중앙이코노미뉴스");
+});
 
 test("latest issue order uses the newest verified member, not the representative's older timestamp", () => {
   const older = row(1, { date: "2026-11-01" }), latest = row(2, { date: "2026-11-30" });

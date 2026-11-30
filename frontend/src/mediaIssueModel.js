@@ -1,6 +1,32 @@
 import { collapsePortalArticleAliases } from "./articleAliases.js";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { issueEventEvidence, sameIssueEvent } from "./issueEventModel.js";
+import { isDashboardPriorityArticle } from "./dashboardRisk.js";
+
+const OWN_NAME = /인카금융서비스|인카금융/i;
+const CHANNEL_SUBJECT = /\bGA\b|보험\s*대리점|법인보험대리점|보험\s*설계사|모집질서|판매\s*수수료|정착지원금|보험\s*판매|1200\s*%/i;
+const POLICY_ACTION = /정책|규제|법안|법령|보험업법|시행|제도|개편|개정|의무|감독|검사|제재|과징금|과태료|영업정지|등록취소|내부통제|불완전판매|부당승환|근로자성|대전환|분급|이연\s*수당/i;
+const INSURANCE_AUTHORITY = /금융위원회|금융위|금융감독원|금감원|보험협회|보험대리점협회/;
+const INSURANCE_POLICY_SUBJECT = /보험\s*(?:소비자|계약|판매|상품|모집)|보험금|보험료|실손|불완전판매|부당승환/;
+
+export function isCompanyRelevantMediaArticle(article = {}) {
+  if (["exclude", "제외"].includes(article.tone) || ["exclude", "제외"].includes(article.category)) return false;
+  if (!isDashboardPriorityArticle(article)) return false;
+  const raw = article.raw && typeof article.raw === "object" ? article.raw : {};
+  const own = article.aiContext?.ownMentioned ?? article.ownMentioned ?? article.own_mentioned;
+  if (own === true || OWN_NAME.test(article.title || "")) return true;
+  const text = [article.title, article.description, article.summary, raw.title, raw.description, raw.content, raw.body]
+    .filter(Boolean).join(" ").replace(/<[^>]+>/g, " ");
+  if (own !== false && OWN_NAME.test(text)) return true;
+  // Industry coverage belongs here only when it affects the company's sales
+  // or regulatory environment, not merely because it is insurance news.
+  return POLICY_ACTION.test(text) && (CHANNEL_SUBJECT.test(text)
+    || (INSURANCE_AUTHORITY.test(text) && INSURANCE_POLICY_SUBJECT.test(text)));
+}
+
+export function mediaIssuePublisher(issue = {}) {
+  return resolvePublisher({ ...issue, source: issue.representativeSource || issue.source });
+}
 
 export function mediaArticleUrl(article = {}) {
   try {
@@ -68,9 +94,12 @@ export function mediaIssueLatestDate(issue = {}) {
 
 export function sortMediaIssues(issues = [], sort = "latest") {
   const tones = { negative: 3, "부정": 3, caution: 2, "주의": 2, neutral: 1, "중립": 1, positive: 0, "긍정": 0 };
-  return issues.map(issue => ({ issue, latest: mediaIssueLatestDate(issue), risk: tones[issue.tone] ?? 1, key: issue.eventKey || mediaArticleKey(issue) }))
+  return issues.map(issue => ({ issue, latest: mediaIssueLatestDate(issue),
+    risk: Math.max(tones[issue.tone] ?? 1, ...(issue.relatedArticles || []).map(row => tones[row.tone] ?? 1)),
+    relevance: Number(issue.relevanceScore) || 0, key: issue.eventKey || mediaArticleKey(issue) }))
     .sort((a, b) => {
       if (sort === "risk" && a.risk !== b.risk) return b.risk - a.risk;
+      if (sort === "related" && a.relevance !== b.relevance) return b.relevance - a.relevance;
       const unknownA = a.latest === "날짜 미확인", unknownB = b.latest === "날짜 미확인";
       if (unknownA !== unknownB) return unknownA ? 1 : -1;
       const date = a.latest.localeCompare(b.latest);

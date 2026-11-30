@@ -62,7 +62,7 @@ async function getCachedMediaAnalysis(input) {
     issueRows: [],
   };
   onProgress?.(baseValue);
-  const issueRows = await buildMediaAnalysisIssuesAsync(articles, "custom", { signal, allIssues: true });
+  const issueRows = await buildMediaAnalysisIssuesAsync(articles, "custom", { signal });
   const value = {
     ...baseValue,
     issueRows,
@@ -252,7 +252,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
           </div>
         </div>
         <div className="media-issues">
-          <Panel title="주요 보도 이슈" icon={Newspaper} meta={<AppSelect aria-label="주요 보도 이슈 정렬" value={issueSort} onChange={event => setIssueSort(event.target.value)}><option value="latest">최신순</option><option value="risk">리스크순</option><option value="oldest">오래된순</option></AppSelect>}>
+          <Panel title="주요 보도 이슈" icon={Newspaper} meta={<AppSelect aria-label="주요 보도 이슈 정렬" value={issueSort} onChange={event => setIssueSort(event.target.value)}><option value="latest">최신순</option><option value="related">관련순</option><option value="risk">리스크순</option></AppSelect>}>
             <div className="media-issue-content">
             <MediaIssueDigest active={active} issues={issueRows} sort={issueSort} scopeKey={`${effectiveRange.start}:${effectiveRange.end}`} loading={visibleLoading || visibleIssuesLoading} error={blockingError} />
             </div>

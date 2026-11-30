@@ -82,7 +82,7 @@ import NewsroomChart from "./NewsroomChart.jsx";
 import { refreshFailureMessage } from "./refreshPresentation.js";
 import { headerDataStatus } from "./headerStatusPresentation.js";
 import NewsroomClock from "./NewsroomClock.jsx";
-import { coalesceMediaEvents } from "./mediaIssueModel.js";
+import { coalesceMediaEvents, isCompanyRelevantMediaArticle } from "./mediaIssueModel.js";
 import { issueEventEvidence, sameIssueEvent } from "./issueEventModel.js";
 import { mapCooperatively } from "./cooperativeWork.js";
 import AppSelect from "./AppSelect.jsx";
@@ -4390,17 +4390,24 @@ function isInsurancePolicyMajorIssueArticle(article = {}) {
 function buildMediaAnalysisIssues(articles = [], period = "monthly") {
   const scoped = articles
     .filter((article) => article?.title && article.tone !== "제외")
-    .filter((article) => !isPortalSource(article.source));
+    .filter((article) => !isPortalSource(article.source))
+    .filter(isMajorIssueCandidate)
+    .filter(isCompanyRelevantMediaArticle);
   const grouped = coalesceMediaEvents(buildRelatedArticleGroups(scoped));
   const issues = grouped
-    .map((group) => normalizeMediaIssueGroup(group, period))
+    .map((group) => {
+      const issue = normalizeMediaIssueGroup(group, period);
+      return { ...issue, relevanceScore: mediaIssueScore(issue, period) };
+    })
     .filter((issue) => issue.title)
     .sort((a, b) => mediaIssueScore(b, period) - mediaIssueScore(a, period) || articleTimeValue(b) - articleTimeValue(a));
   return selectBalancedMediaIssues(issues, period, 12);
 }
 
-async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", { signal, allIssues = false } = {}) {
-  const scoped = articles.filter(article => article?.title && article.tone !== "제외" && !isPortalSource(article.source));
+async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", { signal } = {}) {
+  const scoped = articles.filter(article => article?.title && article.tone !== "제외" && !isPortalSource(article.source))
+    .filter(isMajorIssueCandidate)
+    .filter(isCompanyRelevantMediaArticle);
   const groups = [];
   const bucketIndex = new Map();
   await mapCooperatively(scoped, (article, index) => {
@@ -4412,11 +4419,11 @@ async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", 
   const issues = (await mapCooperatively(grouped, group => {
     const issue = normalizeMediaIssueGroup(group, period);
     mediaIssueScore(issue, period);
-    return issue;
+    return { ...issue, relevanceScore: mediaIssueScore(issue, period) };
   }, { signal }))
     .filter(issue => issue.title)
     .sort((a, b) => mediaIssueScore(b, period) - mediaIssueScore(a, period) || articleTimeValue(b) - articleTimeValue(a));
-  return allIssues ? issues : selectBalancedMediaIssues(issues, period, 12);
+  return selectBalancedMediaIssues(issues, period, 12);
 }
 
 function selectBalancedMediaIssues(issues = [], period = "monthly", limit = 12) {

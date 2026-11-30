@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Layers, Search, X
 import AppSelect from "./AppSelect.jsx";
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
-import { mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuesMeta, sortMediaIssues } from "./mediaIssueModel.js";
+import { mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuePublisher, mediaIssuesMeta, sortMediaIssues } from "./mediaIssueModel.js";
 import "./media-issues.css";
 
 export default function MediaIssueDigest({ issues = [], loading = false, error = "", active = true, sort = "latest", scopeKey = "" }) {
@@ -28,9 +28,10 @@ export default function MediaIssueDigest({ issues = [], loading = false, error =
         const href = mediaArticleUrl(issue);
         const headline = displayHeadline(issue);
         const date = mediaIssueLatestDate(issue);
+        const publisher = mediaIssuePublisher(issue);
         return <article className="media-issue-entry" data-article-count={rows.length} key={issue.eventKey || mediaArticleKey(issue)}>
           <span className="media-issue-number">{String(index + 1).padStart(2, "0")}</span>
-          <div className="media-issue-kicker"><span data-tone={issue.tone || "중립"}>{issue.tone || "중립"}</span><span>{issue.category || "이슈"}</span><time dateTime={date === "날짜 미확인" ? undefined : date.replace(" ", "T")} title={`최근 보도: ${date}`}>{date === "날짜 미확인" ? date : date.slice(5).replace("-", ".")}</time></div>
+          <div className="media-issue-kicker"><span data-tone={issue.tone || "중립"}>{issue.tone || "중립"}</span><span>{issue.category || "이슈"}</span><div className="media-issue-meta"><span className="media-issue-publisher" title={`대표 기사 언론사: ${publisher}`}>{publisher}</span><span aria-hidden="true">·</span><time dateTime={date === "날짜 미확인" ? undefined : date.replace(" ", "T")} title={`최근 보도: ${date}`}>{date !== mediaArticleDate(issue) && date !== "날짜 미확인" ? "최근 " : ""}{date === "날짜 미확인" ? date : date.slice(5).replace("-", ".")}</time></div></div>
           <h3>{href ? <a href={href} target="_blank" rel="noopener noreferrer" title={headline}>{headline}</a> : headline}</h3>
           <div className="media-issue-actions">
             {rows.length > 1 && <button type="button" aria-label={`${headline} 관련 기사 보기`} title="관련 기사 보기" onClick={event => { opener.current = event.currentTarget; setSelection({ issue, rows }); }}><Layers size={18}/></button>}
