@@ -4,7 +4,7 @@ import { monitoringCsv } from "./monitoringPresentation.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import MediaIssueDigest from "./MediaIssueDigest.jsx";
-import { mediaIssuesMeta } from "./mediaIssueModel.js";
+import AppSelect from "./AppSelect.jsx";
 
 let mediaHelpers = {};
 
@@ -62,7 +62,7 @@ async function getCachedMediaAnalysis(input) {
     issueRows: [],
   };
   onProgress?.(baseValue);
-  const issueRows = (await buildMediaAnalysisIssuesAsync(articles, "custom", { signal })).slice(0, 6);
+  const issueRows = await buildMediaAnalysisIssuesAsync(articles, "custom", { signal, allIssues: true });
   const value = {
     ...baseValue,
     issueRows,
@@ -82,6 +82,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
   const [rollingDays, setRollingDays] = useState(30);
   const [rangeNotice, setRangeNotice] = useState("");
   const [detailTab, setDetailTab] = useState("keywords");
+  const [issueSort, setIssueSort] = useState("latest");
   const [rangeRead, setRangeRead] = useState({ status: "loading", articles: [], loadedAt: 0 });
   const [retry, setRetry] = useState(0);
   const [analysisRead, setAnalysisRead] = useState({ status: "loading", key: "" });
@@ -238,7 +239,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
         <div className="media-main-trend">
           <section className="panel media-trend-panel">
             <header className="media-trend-heading"><h2>일별 논조 흐름</h2><span>{visibleLoading ? <MediaSkeleton kind="count" /> : blockingError ? "조회 실패" : `${displayedArticles.length.toLocaleString("ko-KR")}건`}</span><small className="tone-axis-note media-refresh-status" role="status" aria-label="언론동향 갱신 상태">{retained && analysisError ? <>갱신 실패 · 이전 집계 유지<button type="button" onClick={retryRange}>다시 조회</button></> : retained && (loadingRange || issuesLoading) ? "최신 기사 갱신 중" : "논조별 개별 눈금 · 기사 수(건)"}</small></header>
-            {visibleLoading ? <MediaSkeleton kind="trend" /> : blockingError ? <div className="media-trend-message" role="alert"><p>{blockingError}</p><button type="button" className="ghost-button" onClick={retryRange}>다시 조회</button></div> : <ToneTrend rows={dailyTrend} />}
+            {visibleLoading ? <MediaSkeleton kind="trend" /> : blockingError ? <div className="media-trend-message" role="alert"><p>{blockingError}</p><button type="button" className="ghost-button" onClick={retryRange}>다시 조회</button></div> : <ToneTrend active={active} rows={dailyTrend} />}
           </section>
         </div>
         <div className="media-keywords">
@@ -251,9 +252,9 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
           </div>
         </div>
         <div className="media-issues">
-          <Panel title="주요 보도 이슈" icon={Newspaper} meta={visibleLoading || visibleIssuesLoading ? "" : blockingError ? "조회 실패" : mediaIssuesMeta(issueRows)}>
+          <Panel title="주요 보도 이슈" icon={Newspaper} meta={<AppSelect aria-label="주요 보도 이슈 정렬" value={issueSort} onChange={event => setIssueSort(event.target.value)}><option value="latest">최신순</option><option value="risk">리스크순</option><option value="oldest">오래된순</option></AppSelect>}>
             <div className="media-issue-content">
-            <MediaIssueDigest active={active} issues={issueRows} loading={visibleLoading || visibleIssuesLoading} error={blockingError} />
+            <MediaIssueDigest active={active} issues={issueRows} sort={issueSort} scopeKey={`${effectiveRange.start}:${effectiveRange.end}`} loading={visibleLoading || visibleIssuesLoading} error={blockingError} />
             </div>
           </Panel>
         </div>

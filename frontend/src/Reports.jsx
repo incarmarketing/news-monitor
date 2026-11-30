@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useWorkspaceScroll, useWorkspaceState } from "./workspaceState.js";
 import { ArrowUpRight, CalendarDays, Download, LoaderCircle } from "lucide-react";
 import { periodData } from "./data";
 import { A4BarList, A4PressRows } from "./reportComponents";
@@ -51,6 +52,7 @@ function isOwnSponsoredSportsBrandArticle(...args) { return callHelper("isOwnSpo
 export default function Reports({ data, period, setPeriod, articles, allArticles = [], scraps, onOpenMonitoring, operations, helpers = {} }) {
   reportHelpers = helpers;
   const stageRef=useRef(null);
+  useWorkspaceScroll("reports", stageRef);
   const [pdfBusy,setPdfBusy]=useState(false);
   const [pdfError,setPdfError]=useState("");
   const savePdf=async()=>{
@@ -69,7 +71,7 @@ export default function Reports({ data, period, setPeriod, articles, allArticles
     [reportSourceArticles, helpers]
   );
   const monthOptions = useMemo(() => availableReportMonths(reportSourceArticles), [reportSourceArticles]);
-  const [reportMonth, setReportMonth] = useState("");
+  const [reportMonth, setReportMonth] = useWorkspaceState("reports.month", "");
   useEffect(() => {
     if (period !== "monthly") return;
     if (!monthOptions.length) {
@@ -211,7 +213,7 @@ function A4ReportSheet({
   scraps = [],
   onOpenMonitoring,
 }) {
-  const [breakdownTab, setBreakdownTab] = useState("categories");
+  const [breakdownTab, setBreakdownTab] = useWorkspaceState("reports.breakdown", "categories");
   const summary = data.summary || {};
   const scope = reportScope || data.periodScope || buildReportPeriodScope(articles, period, data.scope);
   const stats = useMemo(() => buildA4ReportStats(summary, articles, { isOwnArticle }), [summary, articles]);
@@ -246,7 +248,7 @@ function A4ReportSheet({
           <div className="newspaper-panel-heading">
             <b>{period === "daily" ? "우선 확인 기사" : purpose.issueTitle}</b>
           </div>
-          <div className="newspaper-article-index">
+          <div className="newspaper-article-index" data-workspace-scroll="articles">
             <A4PriorityArticleCards groups={issueGroups} period={period} />
           </div>
         </div>
@@ -257,7 +259,7 @@ function A4ReportSheet({
               <button type="button" role="tab" aria-selected={breakdownTab === "categories"} onClick={() => setBreakdownTab("categories")}>분류별 기사량</button>
               <button type="button" role="tab" aria-selected={breakdownTab === "publishers"} onClick={() => setBreakdownTab("publishers")}>언론사 보도량</button>
             </div>
-            {breakdownTab === "categories" ? <A4BarList rows={categoryRows} /> : <A4PressRows rows={pressRows} onOpenMonitoring={onOpenMonitoring} />}
+            <div className="report-breakdown-scroll" data-workspace-scroll="breakdown">{breakdownTab === "categories" ? <A4BarList rows={categoryRows} /> : <A4PressRows rows={pressRows} onOpenMonitoring={onOpenMonitoring} />}</div>
             {breakdownTab === "categories" && <div className="report-category-total"><span>표시 분류 합계</span><strong>{categoryRows.reduce((sum, row) => sum + Number(row.value || 0), 0).toLocaleString("ko-KR")}건</strong></div>}
             <div className="print-only">{breakdownTab === "categories" ? <><h3>{purpose.pressTitle}</h3><A4PressRows rows={pressRows} onOpenMonitoring={onOpenMonitoring} /></> : <><h3>{purpose.categoryTitle}</h3><A4BarList rows={categoryRows} /></>}</div>
           </section>

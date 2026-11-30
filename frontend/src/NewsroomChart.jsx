@@ -2,14 +2,14 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { chartGeometry, chartLabelIndexes, chartPointLabel } from "./chartPresentation.js";
 import { dashboardSeries } from "./dashboardPresentation.js";
 
-export default function NewsroomChart({ rows = [], series = dashboardSeries, compact = false, ariaLabel = "기사량 추이" }) {
+export default function NewsroomChart({ rows = [], series = dashboardSeries, compact = false, ariaLabel = "기사량 추이", active: visible = true }) {
   const container = useRef(null);
   const tooltipId = useId();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [active, setActive] = useState(null);
   useLayoutEffect(() => {
     const element = container.current;
-    if (!element) return undefined;
+    if (!element || !visible) return undefined;
     const measure = () => {
       const width = Math.round(element.clientWidth);
       const height = Math.round(element.clientHeight);
@@ -19,7 +19,7 @@ export default function NewsroomChart({ rows = [], series = dashboardSeries, com
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
   useEffect(() => setActive(null), [rows, series]);
   const { width, height } = size;
   if (!width || !height) return <div className="newsroom-chart" ref={container} aria-busy="true" />;

@@ -1,31 +1,44 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Layers, Search, X } from "lucide-react";
 import AppSelect from "./AppSelect.jsx";
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
-import { mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssuePage } from "./mediaIssueModel.js";
+import { mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuesMeta, sortMediaIssues } from "./mediaIssueModel.js";
 import "./media-issues.css";
 
-export default function MediaIssueDigest({ issues = [], loading = false, error = "", active = true }) {
+export default function MediaIssueDigest({ issues = [], loading = false, error = "", active = true, sort = "latest", scopeKey = "" }) {
   const [selection, setSelection] = useState(null);
+  const [visible, setVisible] = useState(6);
   const opener = useRef(null);
   const fallback = useRef(null);
+  const ordered = useMemo(() => sortMediaIssues(issues, sort), [issues, sort]);
+  const description = useMemo(() => mediaIssuesMeta(issues), [issues]);
   useEffect(() => { if (!active) setSelection(null); }, [active]);
+  useEffect(() => {
+    setVisible(6);
+    setSelection(null);
+    const scroller = fallback.current?.closest(".media-issue-content");
+    if (scroller) scroller.scrollTop = 0;
+  }, [sort, scopeKey]);
   return <div className="media-issue-view" ref={fallback} tabIndex={-1}>
-    {loading ? <MediaSkeleton kind="issues" /> : error ? <p className="empty-list-note" role="status">선택 기간 조회를 완료하지 못했습니다.</p> : !issues.length ? <p className="empty-list-note">선택 기간에 표시할 주요 이슈가 없습니다.</p> : <div className="media-issue-digest">
-      {issues.map((issue, index) => {
+    {loading ? <MediaSkeleton kind="issues" /> : error ? <p className="empty-list-note" role="status">선택 기간 조회를 완료하지 못했습니다.</p> : !issues.length ? <p className="empty-list-note">선택 기간에 표시할 주요 이슈가 없습니다.</p> : <div className="media-issue-digest" aria-label={description}>
+      {ordered.slice(0, visible).map((issue, index) => {
         const rows = mediaIssueArticles(issue);
         const href = mediaArticleUrl(issue);
         const headline = displayHeadline(issue);
+        const date = mediaIssueLatestDate(issue);
         return <article className="media-issue-entry" data-article-count={rows.length} key={issue.eventKey || mediaArticleKey(issue)}>
-          <div className="media-issue-kicker"><span className="media-issue-number">{String(index + 1).padStart(2, "0")}</span><span data-tone={issue.tone || "중립"}>{issue.tone || "중립"}</span><span>{issue.category || "이슈"}</span></div>
+          <span className="media-issue-number">{String(index + 1).padStart(2, "0")}</span>
+          <div className="media-issue-kicker"><span data-tone={issue.tone || "중립"}>{issue.tone || "중립"}</span><span>{issue.category || "이슈"}</span><time dateTime={date === "날짜 미확인" ? undefined : date.replace(" ", "T")} title={`최근 보도: ${date}`}>{date === "날짜 미확인" ? date : date.slice(5).replace("-", ".")}</time></div>
           <h3>{href ? <a href={href} target="_blank" rel="noopener noreferrer" title={headline}>{headline}</a> : headline}</h3>
-          <div className="media-issue-footer"><span>{resolvePublisher({ ...issue, source: issue.representativeSource || issue.source })} · {mediaArticleDate(issue)}</span>
-            {rows.length > 1 ? <button type="button" aria-label={`${headline} 기사 ${rows.length}건 보기`} onClick={event => { opener.current = event.currentTarget; setSelection({ issue, rows }); }}>기사 {rows.length.toLocaleString("ko-KR")}건<ChevronRight size={16} /></button> : <span className="media-issue-count">기사 {rows.length}건</span>}
+          <div className="media-issue-actions">
+            {rows.length > 1 && <button type="button" aria-label={`${headline} 관련 기사 보기`} title="관련 기사 보기" onClick={event => { opener.current = event.currentTarget; setSelection({ issue, rows }); }}><Layers size={18}/></button>}
+            {href && <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${headline} 원문 열기`} title="원문 열기"><ArrowUpRight size={18}/></a>}
           </div>
         </article>;
       })}
+      <div className="media-issues-pagination">{ordered.length > visible && <button type="button" className="media-issues-more" onClick={() => setVisible(count => count + 6)}><ChevronDown size={18}/>더 보기</button>}</div>
     </div>}
     {selection && <RelatedArticlesDrawer {...selection} onClose={() => setSelection(null)} opener={opener} fallback={fallback} />}
   </div>;

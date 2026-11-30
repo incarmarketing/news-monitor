@@ -5,6 +5,7 @@ import { formatDashboardCompositionShare } from "./dashboardRisk.js";
 import { dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
 import slackMarkUrl from "./assets/slack-mark.png";
 import AppSelect from "./AppSelect.jsx";
+import OverflowHeadline from "./OverflowHeadline.jsx";
 
 export function DashboardDialog({ title, onClose, children, className = "" }) {
   const ref = useRef(null);
@@ -36,7 +37,7 @@ export function DashboardOperationsStrip({ watchHealth, notificationHealth, repo
   </section>;
 }
 
-export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel }) {
+export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel, active = true }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const latest = rows.at(-1) || {};
   const previous = rows.at(-2) || {};
@@ -46,7 +47,7 @@ export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel 
     <header className="desk-section-heading"><h2>최근 7일 기사 흐름</h2><span>오늘 {total.toLocaleString("ko-KR")}건</span><button type="button" onClick={() => setDetailsOpen(true)} title="분류별 건수와 전일 대비 현황">현황<ChevronRight /></button></header>
     <div className="desk-small-multiples">{dashboardSeries.map(item => <section key={item.key} aria-label={`${item.label} 기사 흐름`}>
       <h3><i style={{ background: item.color }} />{item.label}<strong>{Number(latest[item.key] || 0).toLocaleString("ko-KR")}<small>건</small></strong></h3>
-      <div className="desk-chart">{rows.length ? <Chart rows={rows} series={[item]} compact ariaLabel={`${item.label} 최근 7일 기사 수`} /> : <p className="desk-empty">집계 데이터가 없습니다.</p>}</div>
+      <div className="desk-chart">{rows.length ? <Chart active={active} rows={rows} series={[item]} compact ariaLabel={`${item.label} 최근 7일 기사 수`} /> : <p className="desk-empty">집계 데이터가 없습니다.</p>}</div>
     </section>)}</div>
     {detailsOpen && <DashboardDialog title={`${latest.dateLabel || "오늘"} 분류별 현황`} onClose={() => setDetailsOpen(false)}>
       <table className="desk-delta-table"><thead><tr><th>구분</th><th>오늘</th><th>비중</th><th>전일 대비</th></tr></thead><tbody>{dashboardSeries.map((item) => {
@@ -58,7 +59,7 @@ export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel 
   </section>;
 }
 
-export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonitoring, categoryLabel, riskScore, loading = false }) {
+export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonitoring, categoryLabel, riskScore, loading = false, active = true }) {
   return <section className="desk-priority" aria-label="우선 이슈" aria-busy={loading}>
     <header className="desk-section-heading"><h2>우선 확인 기사</h2><div className="desk-priority-legend" aria-label="논조 범례"><span data-tone="부정">부정</span><span data-tone="주의">주의</span></div><AppSelect aria-label="우선 이슈 정렬 및 보기" value={sort} onChange={(event) => onSort(event.target.value)}>
       <option value="risk">리스크순</option><option value="latest">최신순</option><option value="own">당사언급순</option><option value="spread">관련기사순</option>
@@ -70,7 +71,7 @@ export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonit
       <b className="desk-story-rank">{String(index + 1).padStart(2, "0")}</b>
       <span className="desk-story-category">{categoryLabel(issue.category)}</span>
       <span className="desk-tone" title={`리스크 ${riskScore(issue)}점`}>{issue.tone || "중립"}</span>
-      <h3><Action issue={issue} onOpenMonitoring={onOpenMonitoring}>{headline}</Action></h3>
+      <OverflowHeadline active={active} headline={headline}><Action issue={issue} onOpenMonitoring={onOpenMonitoring}>{headline}</Action></OverflowHeadline>
       <span className="desk-story-publisher">{resolvePublisher(issue)}</span>
       <Action issue={issue} onOpenMonitoring={onOpenMonitoring}><ArrowUpRight aria-hidden="true" /><span className="sr-only">{headline} 원문 열기</span></Action>
     </article>;

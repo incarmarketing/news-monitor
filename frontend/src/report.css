@@ -91,7 +91,8 @@
   .newspaper-data-section:first-child { display: flex; flex-direction: column; }
   .newspaper-data-section .newsroom-content-tabs { flex-shrink: 0; min-height: 42px; padding: 0; margin-bottom: 14px; }
   .newspaper-data-section .newsroom-content-tabs button { font-size: 17px; padding-bottom: 8px; }
-  .newspaper-data-section:first-child > :is(.a4-bar-list, .a4-press-rows) { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; align-content: start; }
+  .report-breakdown-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+  .report-breakdown-scroll > :is(.a4-bar-list, .a4-press-rows) { align-content: start; }
   .a4-bar-list, .a4-press-rows { gap: 14px; }
   .a4-bar-list > div, .a4-press-rows > button { grid-template-columns: 96px minmax(0, 1fr) 48px; }
   .a4-bar-list span, .a4-press-rows span, .a4-bar-list em, .a4-press-rows em { font-size: 17px; }

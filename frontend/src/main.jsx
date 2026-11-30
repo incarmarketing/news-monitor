@@ -88,6 +88,7 @@ import WorkspaceLoading from "./WorkspaceLoading.jsx";
 import { filterRegulatorArticles } from "./regulatorFilters.js";
 import { toneChartSeries, tonePanelStats } from "./toneTrendModel.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
+import { useWorkspaceState, useWorkspaceScroll } from "./workspaceState.js";
 
 const loadManagement = () => import("./Management");
 const loadMediaAnalysis = () => import("./MediaAnalysis");
@@ -855,6 +856,7 @@ function App() {
         {workFailed ? <AlertTriangle aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}<p>{workLabel}</p><button type="button" onClick={() => setWorkNoticeDismissed(true)} title="알림 닫기" aria-label="작업 알림 닫기"><X /></button>
       </div>}
       <MemoizedOverview
+        active={activeSection === "overview"}
         loading={!dashboardSnapshot.ready}
         data={realtimeData}
         articles={realtimeArticles}
@@ -1013,7 +1015,7 @@ function LoginDialog({ open, onClose, onLoggedIn }) {
 
 const MemoizedOverview = React.memo(Overview);
 
-function Overview({ data, articles, allArticles = [], notifications, setActiveSection, onOpenMonitoring, operations, workflowHealth, loading = false }) {
+function Overview({ data, articles, allArticles = [], notifications, setActiveSection, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
   const { summary } = data;
   const [issueSort, setIssueSort] = useState("risk");
   const [slackHistoryOpen, setSlackHistoryOpen] = useState(false);
@@ -1080,9 +1082,9 @@ function Overview({ data, articles, allArticles = [], notifications, setActiveSe
         <button type="button" onClick={() => setActiveSection("reports")}>리포트</button>
       </nav>
 
-      <DashboardPriorityTable rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
+      <DashboardPriorityTable active={active} rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
       <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setSlackHistoryOpen(true)} />
-      <DashboardAnalysis rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} categoryLabel={displayDashboardCategory} />
+      <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} categoryLabel={displayDashboardCategory} />
       {riskHistoryOpen && <DashboardDialog title="최근 7일 전체 리스크" onClose={() => setRiskHistoryOpen(false)}><DashboardLeadSparkline rows={momentumRows} /></DashboardDialog>}
       {slackHistoryOpen && (
         <NotificationHistoryDialog
@@ -1238,11 +1240,11 @@ function formatDashboardChartDate(value = "") {
   return match ? `${Number(match[1])}/${Number(match[2])}` : value;
 }
 
-function DashboardClippingPanel({ candidates = [], scraps = [], onScrapSaved }) {
-  const [visible, setVisible] = useState(6);
+function DashboardClippingPanel({ candidates = [], scraps = [], onScrapSaved, category = "all" }) {
+  const [visible, setVisible] = useWorkspaceState(`clipping.visible.${category}`, 6);
   const [evidence, setEvidence] = useState(null);
   return (
-    <section className="clipping-candidate-panel">
+    <section className="clipping-candidate-panel" data-workspace-scroll="articles">
       <div className="clipping-candidate-list">
         {candidates.length ? candidates.slice(0, visible).map((article, index) => {
           const scrapped = isArticleScrapped(article, scraps);
@@ -1720,12 +1722,14 @@ function MonitoringArticleDetails({ article, onFeedbackSaved }) {
 }
 
 function Regulators({ articles = [], operations, isWorking, onRefreshOperations }) {
-  const [queryInput, setQueryInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [keyword, setKeyword] = useState("all");
-  const [source, setSource] = useState("all");
-  const [tone, setTone] = useState("all");
-  const [visible, setVisible] = useState(60);
+  const root = useRef(null);
+  useWorkspaceScroll("regulators", root);
+  const [queryInput, setQueryInput] = useWorkspaceState("regulators.queryInput", "");
+  const [query, setQuery] = useWorkspaceState("regulators.query", "");
+  const [keyword, setKeyword] = useWorkspaceState("regulators.keyword", "all");
+  const [source, setSource] = useWorkspaceState("regulators.source", "all");
+  const [tone, setTone] = useWorkspaceState("regulators.tone", "all");
+  const [visible, setVisible] = useWorkspaceState("regulators.visible", 60);
   const [selected, setSelected] = useState(() => new Set());
   const safeArticles = Array.isArray(articles) ? articles : [];
   const deferredArticles = useDeferredValue(safeArticles);
@@ -1735,9 +1739,12 @@ function Regulators({ articles = [], operations, isWorking, onRefreshOperations 
   const tones = useMemo(() => sortToneLabels(regulatorRows.map((article) => String(article.tone || "").trim())).slice(0, 8), [regulatorRows]);
   const facetRows = useMemo(() => filterRegulatorArticles(regulatorRows, { query, source, tone }), [query, regulatorRows, source, tone]);
   const filteredRows = useMemo(() => filterRegulatorArticles(facetRows, { keyword }), [facetRows, keyword]);
+  const filterKey = JSON.stringify([keyword, query, source, tone]);
+  const previousFilters = useRef(filterKey);
   useEffect(() => {
-    setVisible(60);
-  }, [keyword, query, regulatorRows, source, tone]);
+    if (previousFilters.current !== filterKey) setVisible(60);
+    previousFilters.current = filterKey;
+  }, [filterKey]);
   const visibleRows = useMemo(() => filteredRows.slice(0, visible), [filteredRows, visible]);
   const selectedRows = useMemo(
     () => filteredRows.filter((article) => selected.has(articleSelectionKey(article))),
@@ -1773,7 +1780,7 @@ function Regulators({ articles = [], operations, isWorking, onRefreshOperations 
   };
 
   return (
-    <main className="workspace regulator-workspace">
+    <main ref={root} className="workspace regulator-workspace">
       <PageTitle
         eyebrow={`보도자료 ${filteredRows.length}건`}
         title="금융당국"
@@ -1852,7 +1859,7 @@ function RegulatorDirectionPanel({ rows = [], activeKeyword = "all", onKeywordCh
 
 function RegulatorReleaseFeed({ rows = [], selected, onToggle }) {
   return (
-    <div className="regulator-table-scroll"><table className="regulator-release-list"><colgroup><col style={{ width: 50 }} /><col style={{ width: 180 }} /><col style={{ width: 220 }} /><col /><col style={{ width: 76 }} /></colgroup>
+    <div className="regulator-table-scroll" data-workspace-scroll="articles"><table className="regulator-release-list"><colgroup><col style={{ width: 50 }} /><col style={{ width: 180 }} /><col style={{ width: 220 }} /><col /><col style={{ width: 76 }} /></colgroup>
       <thead><tr><th><span className="sr-only">선택</span></th><th>발표일</th><th>기관·분류</th><th>보도자료 제목</th><th>원문</th></tr></thead><tbody>
       {rows.map((row) => {
         const key = articleSelectionKey(row);
@@ -1885,8 +1892,10 @@ function RegulatorReleaseFeed({ rows = [], selected, onToggle }) {
 }
 
 function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitoring, onScrapSaved }) {
-  const [category, setCategory] = useState("all");
-  const [sort, setSort] = useState("recommended");
+  const root = useRef(null);
+  useWorkspaceScroll("clipping", root);
+  const [category, setCategory] = useWorkspaceState("clipping.category", "all");
+  const [sort, setSort] = useWorkspaceState("clipping.sort", "recommended");
   const sourceArticles = allArticles.length ? allArticles : articles;
   const candidates = useMemo(
     () => priorityDisplayRows(buildClippingCandidates(sourceArticles, scraps, 16), sourceArticles),
@@ -1901,7 +1910,7 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
   }, [candidates, category, sort]);
 
   return (
-    <main className="workspace clipping-page">
+    <main ref={root} className="workspace clipping-page">
       <PageTitle
         eyebrow={`후보 ${candidates.length}건 · 스크랩 ${scraps.length}건`}
         title="클리핑"
@@ -1943,6 +1952,7 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
         </div>
         <DashboardClippingPanel
           key={category}
+          category={category}
           candidates={filteredCandidates}
           scraps={scraps}
           onScrapSaved={onScrapSaved}
@@ -4137,15 +4147,15 @@ function CategoryChart({ rows, tall = false, mini = false, verticalBars = false,
   );
 }
 
-function ToneTrend({ rows = [], compact = false }) {
-  if (compact) return <div className="chart-box report-trend"><NewsroomChart rows={rows} series={toneChartSeries} compact ariaLabel="일별 논조별 기사 수" /></div>;
+function ToneTrend({ rows = [], compact = false, active = true }) {
+  if (compact) return <div className="chart-box report-trend"><NewsroomChart active={active} rows={rows} series={toneChartSeries} compact ariaLabel="일별 논조별 기사 수" /></div>;
   return (
     <div className="chart-box tall tone-trend tone-small-multiples">
       {toneChartSeries.map(item => {
         const stats = tonePanelStats(rows, item.key);
         return <section key={item.key} className="tone-panel" data-tone={item.key}>
           <header><h3><i style={{ background: item.color }} />{item.label}</h3><span><strong>{stats.total.toLocaleString("ko-KR")}건</strong><small>{stats.days}일 발생</small></span></header>
-          <NewsroomChart rows={rows} series={item.series} ariaLabel={`일별 ${item.label} 기사 수 · 개별 눈금`} />
+          <NewsroomChart active={active} rows={rows} series={item.series} ariaLabel={`일별 ${item.label} 기사 수 · 개별 눈금`} />
         </section>;
       })}
     </div>
@@ -4491,7 +4501,7 @@ function buildMediaAnalysisIssues(articles = [], period = "monthly") {
   return selectBalancedMediaIssues(issues, period, 12);
 }
 
-async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", { signal } = {}) {
+async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", { signal, allIssues = false } = {}) {
   const scoped = articles.filter(article => article?.title && article.tone !== "제외" && !isPortalSource(article.source));
   const groups = [];
   const bucketIndex = new Map();
@@ -4508,7 +4518,7 @@ async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", 
   }, { signal }))
     .filter(issue => issue.title)
     .sort((a, b) => mediaIssueScore(b, period) - mediaIssueScore(a, period) || articleTimeValue(b) - articleTimeValue(a));
-  return selectBalancedMediaIssues(issues, period, 12);
+  return allIssues ? issues : selectBalancedMediaIssues(issues, period, 12);
 }
 
 function selectBalancedMediaIssues(issues = [], period = "monthly", limit = 12) {

@@ -1,10 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { brandEventEvidence, coalesceMediaEvents, mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssuePage, mediaIssuesMeta } from "../src/mediaIssueModel.js";
+import { brandEventEvidence, coalesceMediaEvents, mediaArticleDate, mediaArticleKey, mediaArticleUrl, mediaIssueArticles, mediaIssueLatestDate, mediaIssuePage, mediaIssuesMeta, sortMediaIssues } from "../src/mediaIssueModel.js";
 
 const row = (id, extra = {}) => ({ title: `보험 보도 ${id}`, source: "보험저널", link: `https://example.com/news/${id}`, date: "2026-11-11", time: `${String(id % 24).padStart(2, "0")}:30`, ...extra });
 const brand = (id, extra = {}) => row(id, { title: "독립 보험대리점 브랜드평판 2026년 11월…1위 인카금융서비스, 2위 에이플러스에셋, 3위 프라임에셋", summary: "한국기업평판연구소가 발표했다.", ...extra });
 const group = (...rows) => ({ ...rows[0], relatedArticles: rows });
+
+test("latest issue order uses the newest verified member, not the representative's older timestamp", () => {
+  const older = row(1, { date: "2026-11-01" }), latest = row(2, { date: "2026-11-30" });
+  const middle = row(3, { date: "2026-11-20" });
+  const bundle = group(older, latest);
+  assert.equal(mediaIssueLatestDate(bundle), "2026-11-30 02:30");
+  assert.deepEqual(sortMediaIssues([middle, bundle]), [bundle, middle]);
+  assert.deepEqual(sortMediaIssues([bundle, middle], "oldest"), [middle, bundle]);
+});
+
+test("risk sort follows displayed sentiment rather than a legacy positive article score", () => {
+  const positive = row(1, { tone: "긍정", score: 999 }), caution = row(2, { tone: "주의", score: 3 });
+  const negative = row(3, { tone: "부정", score: 0 });
+  assert.deepEqual(sortMediaIssues([positive, caution, negative], "risk"), [negative, caution, positive]);
+});
+
+test("issue sorting is deterministic, keeps undated issues last, and never mutates the input", () => {
+  const unknown = row(4, { date: "", time: "" });
+  const a = row(1, { time: "09:00" }), b = row(2, { time: "09:00" });
+  const rows = [unknown, b, a], before = JSON.stringify(rows);
+  for (const sort of ["latest", "oldest", "risk"]) {
+    assert.deepEqual(sortMediaIssues(rows, sort), [a, b, unknown]);
+    assert.deepEqual(sortMediaIssues([b, unknown, a], sort), [a, b, unknown]);
+  }
+  assert.equal(JSON.stringify(rows), before);
+});
 
 test("all 72 related articles are reachable in ten-row pages without mutating input", () => {
   const rows = Array.from({ length: 72 }, (_, i) => row(i));

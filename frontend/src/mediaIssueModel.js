@@ -60,6 +60,23 @@ export function mediaIssuesMeta(issues = []) {
   return `이슈 ${issues.length}개 · 기사 ${keys.size.toLocaleString("ko-KR")}건`;
 }
 
+export function mediaIssueLatestDate(issue = {}) {
+  const members = Array.isArray(issue.relatedArticles) ? issue.relatedArticles.filter(row => row?.title) : [];
+  return [issue, ...members].map(mediaArticleDate).filter(value => value !== "날짜 미확인").sort().at(-1) || "날짜 미확인";
+}
+
+export function sortMediaIssues(issues = [], sort = "latest") {
+  const tones = { negative: 3, "부정": 3, caution: 2, "주의": 2, neutral: 1, "중립": 1, positive: 0, "긍정": 0 };
+  return issues.map(issue => ({ issue, latest: mediaIssueLatestDate(issue), risk: tones[issue.tone] ?? 1, key: issue.eventKey || mediaArticleKey(issue) }))
+    .sort((a, b) => {
+      if (sort === "risk" && a.risk !== b.risk) return b.risk - a.risk;
+      const unknownA = a.latest === "날짜 미확인", unknownB = b.latest === "날짜 미확인";
+      if (unknownA !== unknownB) return unknownA ? 1 : -1;
+      const date = a.latest.localeCompare(b.latest);
+      return (sort === "oldest" ? date : -date) || a.key.localeCompare(b.key);
+    }).map(row => row.issue);
+}
+
 const names = [
   ["인카금융서비스", "인카금융서비스|인카금융|인카"], ["에이플러스에셋", "에이플러스에셋|에이플러스"],
   ["프라임에셋", "프라임에셋"], ["한화생명금융서비스", "한화생명금융서비스"],
