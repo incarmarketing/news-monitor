@@ -88,7 +88,11 @@ test('article range is read-only, paginated and filters Korean publication dates
   assert.match(r.calls[0].url, /pub_date.is.null,report_date.gte.2026-09-14/);
   assert.match(r.calls[0].url, /tone=neq.exclude/);
   assert.match(r.calls[0].url, /limit=1&offset=10/);
-  assert.doesNotMatch(r.calls[0].url, /\braw\b|reporters/);
+  const fields = new URL(r.calls[0].url).searchParams.get('select').split(',');
+  assert.ok(fields.includes('articleAliases:raw->articleAliases'));
+  assert.ok(!fields.includes('raw') && !fields.includes('*'));
+  assert.match(r.calls[0].url, /raw->>_duplicate_of=is.null/);
+  assert.doesNotMatch(r.calls[0].url, /reporters/);
 });
 
 test('article range rejects invalid dates and unapproved origins without database calls', async () => {

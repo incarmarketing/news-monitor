@@ -150,8 +150,8 @@ PEER_LIST_PATTERN = re.compile(
 
 PERFORMANCE_DISCLOSURE_TITLE_PATTERN = re.compile(
     r"(?:매출|영업\s*이익|순이익|실적|설계사).{0,60}"
-    r"(?:역대\s*최대|최대\s*실적|증가|급증|성장|개선|회복|돌파)|"
-    r"(?:역대\s*최대|최대\s*실적|호실적).{0,60}"
+    r"(?:역대\s*최대|사상\s*최대|최대치|최대\s*실적|증가|급증|성장|개선|회복|돌파)|"
+    r"(?:역대\s*최대|사상\s*최대|최대치|최대\s*실적|호실적).{0,60}"
     r"(?:매출|영업\s*이익|순이익|실적|설계사)",
     re.I,
 )
@@ -217,7 +217,7 @@ def source_sentences(article: dict[str, Any]) -> list[str]:
     sentences: list[str] = []
     seen: set[str] = set()
     for value in source_values(article, preserve_lines=True):
-        for sentence in re.split(r"(?<=[.!?。！？])\s+|[\r\n]+", value):
+        for sentence in re.split(r"(?<=[.!?。！？])(?:\s+|(?=[가-힣\[]))|[\r\n]+", value):
             cleaned = _clean_text(sentence)
             if cleaned and cleaned not in seen:
                 seen.add(cleaned)
@@ -293,11 +293,37 @@ def _infer_own_role(article: dict[str, Any], *, own_mentioned: bool | None = Non
     return "primary" if _own_is_primary_subject(article) else "secondary"
 
 
+def financial_performance_tone(article: dict[str, Any]) -> str | None:
+    title = _title(article)
+    own = OWN_PATTERN.search(title)
+    if not own or not re.search(r"매출|영업\s*이익|영업익|순이익|순익|실적", title):
+        return None
+    # Financial changes before the company name can belong to a competing GA.
+    before = re.sub(r"^(?:\[[^\]]+\]\s*)+", "", title[:own.start()]).strip()
+    if before and not re.fullmatch(r"(?:상장\s*GA|규제\s*재편\s*속)\s*", before, re.I):
+        return None
+    if any(pattern.search(title) for _event, _key, pattern in EVENT_PATTERNS):
+        return None
+    if re.search(r"M/S|점유율|생보사\s*실적|생보\s*실적", title, re.I):
+        return None
+    if re.search(r"(?:매출|이익|이익률|영업익|순익|실적).{0,35}(?:감소|급감|하락|악화|적자|둔화|후퇴|역성장|↓|마이너스)", title):
+        return "caution"
+    if PERFORMANCE_DISCLOSURE_TITLE_PATTERN.search(title) or any(
+        OWN_PATTERN.search(lead) and PERFORMANCE_DISCLOSURE_TITLE_PATTERN.search(lead)
+        for lead in _source_leads(article)
+    ):
+        return "positive"
+    return None
+
+
 def _positive_document_override(article: dict[str, Any]) -> tuple[str, str] | None:
     title = _title(article)
     text = source_text(article)
     if not OWN_PATTERN.search(text):
         return None
+    earnings_tone = financial_performance_tone(article)
+    if earnings_tone:
+        return "industry_news", earnings_tone
     if ROUTINE_STATISTICS_PATTERN.search(text) and not POSITIVE_RISK_EXCEPTION_PATTERN.search(title):
         return "routine_statistics", "neutral"
     if any(OWN_PATTERN.search(sentence) and _is_improving_sales_quality(sentence)
@@ -420,10 +446,10 @@ def _is_improving_sales_quality(sentence: str) -> bool:
     if not metric:
         return False
     # Do not let '개선' hide an actual incident, penalty, or worsening rate.
-    if re.search(r"피해|사기|제재|처분|과태료|과징금|적발|위반|기소|구속|소송|급증|악화", sentence):
+    if re.search(r"피해|사기|제재|처분|과태료|과징금|적발|위반|기소|구속|소송|급증|악화|허위|조작|은폐", sentence):
         return False
     tail = sentence[metric.end():metric.end() + 100]
-    return bool(re.search(r"(?<![\d.])0(?:\.0+)?\s*%|감소|하락|낮아|낮은|낮게|최저|개선", tail))
+    return bool(re.search(r"(?<![\d.])0(?:\.0+)?\s*%|감소|하락|낮아|낮은|낮게|낮추|낮췄|줄였|줄여|축소|최저|개선", tail))
 
 
 def _is_historical_one_off_performance_disclosure(
@@ -453,6 +479,11 @@ def _is_direct_binding(sentence: str, event_match: re.Match[str], *, is_title: b
         return False
     if NEGATION_PATTERN.search(sentence):
         return False
+    if re.fullmatch(r"불완전\s*판매|부당\s*승환", event_match.group()):
+        # A sales-quality rate or interview topic is not evidence that misconduct occurred.
+        occurrence = re.search(r"피해|발생|적발|위반|혐의|의혹|조사\s*착수|수사|연루|허위|강요|불법|제재|과태료|과징금|급증|증가|악화|높아|높은|반복|문제|질타", sentence)
+        if not occurrence:
+            return False
 
     for own_match in own_matches:
         distance = min(
@@ -561,6 +592,9 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
     if positive_override:
         document_type, tone = positive_override
         matched_rule_keys = [f"guardrail_{document_type}"]
+        earnings_tone = financial_performance_tone(article)
+        if earnings_tone:
+            matched_rule_keys.append("guardrail_financial_performance")
         if any(OWN_PATTERN.search(sentence) and _is_improving_sales_quality(sentence)
                for sentence in sentences):
             matched_rule_keys.append("guardrail_sales_quality_improvement")
@@ -571,6 +605,7 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
             document_type=document_type,
             confidence=0.995,
             suggested_tone=tone,
+            evidence=title[:500] if earnings_tone else "",
             decision="positive_or_routine_guardrail",
             matched_rule_keys=matched_rule_keys,
         )

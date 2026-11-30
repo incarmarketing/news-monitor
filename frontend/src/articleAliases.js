@@ -2,6 +2,7 @@ import { displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publish
 
 const TRUNCATED = /(?:\.{3}|…)\s*$/;
 const MIN_PREFIX_LENGTH = 24;
+const LONG_EXACT_TITLE_LENGTH = 32;
 const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -22,7 +23,7 @@ function publicationTimestamp(row) {
   return Number.isFinite(stamp) ? stamp : null;
 }
 
-const nearbyTime = (a, b) => a === null || b === null || Math.abs(a - b) < 60000;
+const nearbyTime = (a, b, exact = false) => a === null || b === null || Math.abs(a - b) < (exact ? 30 * 60000 : 60000);
 
 export function collapsePortalArticleAliases(rows) {
   const groups = new Map();
@@ -40,6 +41,27 @@ export function collapsePortalArticleAliases(rows) {
   const replacements = new Map();
   const removed = new Set();
   for (const entries of groups.values()) {
+    if (entries.every(entry => isPublisherPortal(entry.row.link))) {
+      const variants = new Map();
+      for (const entry of entries) {
+        if (entry.truncated || entry.minute === null) continue;
+        const key = JSON.stringify([entry.minute, entry.normalized]);
+        if (!variants.has(key)) variants.set(key, []);
+        variants.get(key).push(entry);
+      }
+      for (const group of variants.values()) {
+        const canonical = [...group].sort((a, b) => a.row.link < b.row.link ? -1 : a.row.link > b.row.link ? 1 : 0)[0];
+        const aliases = new Map();
+        for (const { row } of group) {
+          for (const alias of [...(row.articleAliases || []), ...(row.link === canonical.row.link ? [] : [{ articleHash: row.articleHash || row.id || '', link: row.link }])]) {
+            aliases.set(`${alias.articleHash || ''}:${alias.link || ''}`, alias);
+          }
+          if (row.link !== canonical.row.link) removed.add(row);
+        }
+        if (group.length > 1) replacements.set(canonical.row, { ...canonical.row, articleAliases: [...aliases.values()] });
+      }
+      continue;
+    }
     const exact = new Map();
     const timed = new Map();
     for (const entry of entries.filter(item => !isPublisherPortal(item.row.link))) {
@@ -55,7 +77,8 @@ export function collapsePortalArticleAliases(rows) {
     }
     const matches = new Map();
     for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
-      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => nearbyTime(portal.stamp, original.stamp)));
+      // Complete, long headlines plus one unique publisher original can survive delayed RSS indexing.
+      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => nearbyTime(portal.stamp, original.stamp, portal.normalized.length >= LONG_EXACT_TITLE_LENGTH)));
       if (portal.minute !== null && portal.prefix.length >= MIN_PREFIX_LENGTH) {
         // Minute-rounded publisher times can straddle an RSS timestamp's minute boundary.
         for (const minute of [portal.minute - 1, portal.minute, portal.minute + 1]) {

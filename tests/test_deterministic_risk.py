@@ -392,6 +392,46 @@ class DeterministicRiskPrecisionTests(unittest.TestCase):
         self.assertTrue(result["alert_eligible"])
         self.assertEqual(result["risk_event_type"], "sanction")
 
+    def test_record_earnings_and_lowered_misconduct_rate_are_positive_not_negative(self) -> None:
+        article = {
+            "title": "인카금융서비스, 3분기 만에 작년 실적 97%… 누적 매출 9878억",
+            "description": "인카금융서비스의 3분기 매출과 영업이익은 역대 최대 실적을 기록했다.",
+            "body": "인카금융서비스는 내부통제관리부문을 중심으로 불완전판매율을 0.003%까지 낮추며 판매 품질을 개선했다.",
+        }
+        result = deterministic_risk.classify(article)
+        self.assertFalse(result["alert_eligible"])
+        self.assertEqual(result["suggested_tone"], "positive")
+        self.assertIn("guardrail_sales_quality_improvement", result["matched_rule_keys"])
+
+    def test_profit_decline_is_caution_but_actual_confirmed_sanction_still_negative(self) -> None:
+        article = {"title": "인카금융서비스, 누적 매출 9878억 최대…분기 순익은 1%↓"}
+        result = deterministic_risk.classify(article)
+        self.assertFalse(result["alert_eligible"])
+        self.assertEqual(result["suggested_tone"], "caution")
+        article["body"] = "금융위원회는 인카금융서비스의 부당승환계약에 과태료를 부과하고 지난달 기관경고를 확정했다."
+        result = deterministic_risk.classify(article)
+        self.assertTrue(result["alert_eligible"])
+        self.assertEqual(result["suggested_tone"], "negative")
+
+    def test_falsified_low_misconduct_rate_is_not_a_quality_improvement(self) -> None:
+        result = deterministic_risk.classify({
+            "title": "인카금융서비스 판매 관리 점검",
+            "body": "인카금융서비스는 허위 서류로 불완전판매율을 0.003%까지 낮춰 보고한 위반 사실이 적발됐다.",
+        })
+        self.assertTrue(result["alert_eligible"])
+
+    def test_earnings_direction_belongs_to_named_subject_not_a_peer_or_product_rank(self) -> None:
+        for title in (
+            "한금서, 순익 급감에도 GA 1위 수성…인카금융 맹추격",
+            "주요 GA 8월 실적, 전월比 1.9%↓…인카금융서비스 설계사 증가폭 최대",
+            "인카금융서비스 7월 생보사 실적 M/S…푸본현대생명 5계단 뛰어 1위",
+        ):
+            with self.subTest(title=title):
+                self.assertIsNone(deterministic_risk.financial_performance_tone({"title": title}))
+        self.assertEqual(deterministic_risk.financial_performance_tone({
+            "title": "[더벨][보험경영분석] 인카금융, 매출 고성장 속 이익률 후퇴"
+        }), "caution")
+
 
 if __name__ == "__main__":
     unittest.main()

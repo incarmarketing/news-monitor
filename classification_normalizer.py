@@ -11,6 +11,7 @@ import re
 from collections import Counter
 
 import analyzer
+import article_body
 import deterministic_risk
 
 
@@ -118,6 +119,11 @@ def is_non_insurance_financial_legal_noise(article: dict) -> bool:
 
 def normalize_article(article: dict, *, inplace: bool = False) -> dict:
     row = article if inplace else dict(article)
+    if (row.get("_classification_from_canonical_db") is True
+            and str(row.get("classification_ruleset_version") or "").startswith(analyzer.CLASSIFICATION_RULESET_BASE_VERSION + ":")
+            and row.get("category") in {"own", "competitor", "industry", "regulation", "sponsorship", "other"}
+            and row.get("tone") in {"positive", "neutral", "caution", "negative"}):
+        return row
     if not row.get("_feedback_applied") and deterministic_risk.security_capacity_evidence(row):
         context = analyzer.apply_context_safety_guardrails(row, row.get("_ai_context"))
         row["classification_provider"] = context["provider"]
@@ -138,6 +144,19 @@ def normalize_article(article: dict, *, inplace: bool = False) -> dict:
         row["negative_target"] = "none"
         row["clipping_recommended"] = False
         row["clipping_reason"] = ""
+        return row
+    if not row.get("_feedback_applied") and deterministic_risk.financial_performance_tone(row):
+        # Thin DB projections must not erase verified negative classifications merely
+        # because their source body was intentionally omitted from the projection.
+        if ((row.get("tone") or row.get("_tone")) == "negative" and row.get("classification_evidence")
+                and not article_body.verified_source_evidence(row)
+                and not any(row.get(key) or (row.get("raw") or {}).get(key) for key in ("description", "body", "content"))):
+            return row
+        context = analyzer.apply_context_safety_guardrails(row, row.get("_ai_context"))
+        row.update(category=context["category"], _category=context["category"], tone=context["tone"],
+                   _tone=context["tone"], own_mentioned=context["own_mentioned"], negative_target=context["negative_target"],
+                   classification_provider=context["provider"], classification_reason=context.get("reason", ""),
+                   classification_evidence=context.get("evidence", ""), _ai_context=context)
         return row
     if analyzer.is_routine_ga_channel_performance_article(row):
         category = analyzer.routine_ga_channel_performance_category(row)

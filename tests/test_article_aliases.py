@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import article_aliases
+import analyzer
+import classification_normalizer
 import news_collector
 import publish_report
 import supabase_store
@@ -16,6 +18,56 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_archived_portal_copies_use_reviewed_db_identity_and_tone(self):
+        canonical = {**ORIGINAL, "title": FULL_TITLE, "category": "own", "tone": "negative", "own_mentioned": True,
+                     "negative_target": "own", "classification_evidence": "원문에 제재 사실 확인", "articleAliases": [{"articleHash": "portal", "link": PORTAL["link"]}],
+                     "classification_ruleset_version": analyzer.classification_ruleset_version()}
+        index = publish_report.canonical_article_index([canonical])
+        articles = publish_report.apply_canonical_articles([{**PORTAL, "_tone": "neutral", "_ai_context": {"tone": "neutral"}}, ORIGINAL], index)
+        self.assertEqual(len(articles), 1)
+        self.assertEqual(articles[0]["link"], ORIGINAL["link"])
+        self.assertEqual(articles[0]["_tone"], "negative")
+        self.assertEqual(articles[0]["_ai_context"]["tone"], "negative")
+        self.assertEqual(classification_normalizer.normalize_article(articles[0])["tone"], "negative")
+        self.assertEqual(len(publish_report.apply_canonical_articles([ORIGINAL, PORTAL], {})), 2)
+
+    def test_a_thin_earnings_projection_does_not_erase_a_verified_sanction(self):
+        row = {"title": "인카금융서비스, 누적 매출 최대…분기 순익은 1%↓", "category": "own", "tone": "negative", "classification_evidence": "원문에 기관경고 확정 사실 확인"}
+        self.assertEqual(classification_normalizer.normalize_article(row)["tone"], "negative")
+
+    def test_consistency_overrides_paginate_without_loading_full_raw_article_bodies(self):
+        page = [ORIGINAL] * 500
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", side_effect=[SimpleNamespace(json=lambda: page), SimpleNamespace(json=lambda: [])]) as request:
+            self.assertEqual(len(supabase_store.load_article_consistency_overrides()), 500)
+        self.assertEqual(request.call_count, 2)
+        self.assertIn("&offset=500", request.call_args.args[1])
+        self.assertNotIn(",raw,", request.call_args.args[1])
+        self.assertIn("&raw->>_duplicate_of=is.null", request.call_args.args[1])
+
+    def test_delayed_exact_headline_requires_unique_publisher_original(self):
+        title = "인카금융서비스, 3분기 누적 매출 9878억원…역대 최대 실적"
+        original = {**ORIGINAL, "title": title}
+        portal = {**PORTAL, "title": title, "pub_date": "2026-11-29T15:18:39Z"}
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([portal, original])), 1)
+        for extra in ({**original, "link": original["link"] + "2"},):
+            self.assertEqual(len(article_aliases.collapse_portal_article_aliases([portal, original, extra])), 3)
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([original, {**portal, "source": "보험매일"}])), 2)
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [original])) as request:
+            self.assertEqual(supabase_store.resolve_stored_article_aliases([portal])[0]["link"], original["link"])
+        self.assertIn("title.eq.", request.call_args.args[1])
+
+    def test_full_publisher_headline_needs_two_matching_metadata_signals(self):
+        title = FULL_TITLE
+        document = f'<meta property="og:title" content="{title}"><h1>{title}</h1>'
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document, ORIGINAL["link"]), title)
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document.split("<h1>")[0], ORIGINAL["link"]), "")
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document, PORTAL["link"]), "")
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document, "https://www.insjournal.co.kr/article"), "")
+
+    def test_incomplete_lookup_never_guesses_a_canonical_article(self):
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [ORIGINAL] * 400)):
+            self.assertEqual(supabase_store.resolve_stored_article_aliases([PORTAL]), [PORTAL])
+
     def test_commission_story_rounding_across_a_minute_boundary(self):
         original = {**ORIGINAL, "source": "뉴스투데이", "report_date": "2026-11-25", "title": "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...", "pub_date": "2026-11-24T21:42:00Z", "link": "https://www.news2day.co.kr/article/20261124500202"}
         full = "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화"
@@ -82,6 +134,8 @@ class ArticleAliasTests(unittest.TestCase):
 
     def test_regenerated_portal_urls_with_identical_full_headlines_collapse(self):
         self.assertEqual(len(news_collector.deduplicate([PORTAL, {**PORTAL, "link": PORTAL["link"] + "2"}])), 1)
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([PORTAL, {**PORTAL, "link": PORTAL["link"] + "2"}])), 1)
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([PORTAL, {**PORTAL, "pub_date": "2026-11-29T15:01:00Z", "link": PORTAL["link"] + "2"}])), 2)
 
     def test_image_cannot_replace_a_valid_portal_article(self):
         image = {**ORIGINAL, "link": "https://www.fntimes.com/photo.jpg"}
@@ -131,6 +185,17 @@ class ArticleAliasTests(unittest.TestCase):
         self.assertEqual(saved["raw"]["_canonical_article_hash"], "original")
         self.assertNotIn("articleAliases", saved)
         self.assertNotIn("_portal_link", saved)
+
+    def test_short_rss_copy_cannot_replace_current_original_classification(self):
+        original = {**ORIGINAL, "category": "own", "tone": "positive", "alert_eligible": False,
+                    "classification_ruleset_version": analyzer.classification_ruleset_version(),
+                    "stored_context": {"category": "own", "tone": "positive", "alert_eligible": False}}
+        incoming = {**PORTAL, "category": "own", "tone": "caution", "raw": {}}
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [original])):
+            result = supabase_store.resolve_stored_article_aliases([incoming])[0]
+        self.assertEqual(result["tone"], "positive")
+        self.assertFalse(result["alert_eligible"])
+        self.assertEqual(result["raw"]["_ai_context"]["tone"], "positive")
 
     def test_scheduled_report_reader_counts_portal_copy_only_once(self):
         response = SimpleNamespace(json=lambda: [PORTAL, ORIGINAL])

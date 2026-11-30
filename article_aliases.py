@@ -8,11 +8,13 @@ import unicodedata
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
 
 import publisher_identity
 from article_quality import is_non_article_result
 
 MIN_PREFIX_LENGTH = 24
+LONG_EXACT_TITLE_LENGTH = 32
 TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
 
@@ -30,6 +32,55 @@ def article_link_aliases(row: dict) -> list[dict]:
             if alias not in aliases:
                 aliases.append(alias)
     return aliases
+
+
+class _HeadlineMetadata(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.titles = []
+        self.tag = ""
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "meta" and (attrs.get("property") == "og:title" or attrs.get("name") == "twitter:title"):
+            self.titles.append(attrs.get("content") or "")
+        if tag in {"title", "h1"}:
+            self.tag, self.parts = tag, []
+
+    def handle_data(self, data):
+        if self.tag:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == self.tag:
+            self.titles.append(" ".join(self.parts))
+            self.tag, self.parts = "", []
+
+
+def verified_full_headline(row: dict, document: str, source_url: str) -> str:
+    current = publisher_identity.display_headline(row)
+    if not TRUNCATED.search(current) or publisher_identity.is_portal(source_url):
+        return ""
+    expected = publisher_identity.resolve_publisher(row)["name"]
+    if publisher_identity.domain_name(source_url) != expected:
+        return ""
+    prefix = "".join(character for character in unicodedata.normalize("NFKC", TRUNCATED.sub("", current)).lower() if character.isalnum())
+    if len(prefix) < MIN_PREFIX_LENGTH:
+        return ""
+    page = _HeadlineMetadata()
+    page.feed(document[:2_000_000])
+    counts = defaultdict(int)
+    candidates = {}
+    for value in page.titles:
+        title = publisher_identity.display_headline({**row, "title": value})
+        normalized = " ".join(unicodedata.normalize("NFKC", title).split())
+        compact = "".join(character for character in normalized.lower() if character.isalnum())
+        if not TRUNCATED.search(title) and compact.startswith(prefix) and len(normalized) <= 500:
+            counts[normalized] += 1
+            candidates[normalized] = title
+    verified = [candidates[key] for key, count in counts.items() if count >= 2]
+    return verified[0] if len(verified) == 1 else ""
 
 
 def publication_timestamp(row: dict) -> datetime | None:
@@ -51,8 +102,9 @@ def publication_minute(row: dict) -> datetime | None:
     return stamp.replace(second=0, microsecond=0) if stamp else None
 
 
-def _nearby_time(a: dict, b: dict) -> bool:
-    return a["stamp"] is None or b["stamp"] is None or abs((a["stamp"] - b["stamp"]).total_seconds()) < 60
+def _nearby_time(a: dict, b: dict, *, exact: bool = False) -> bool:
+    limit = 1800 if exact else 60
+    return a["stamp"] is None or b["stamp"] is None or abs((a["stamp"] - b["stamp"]).total_seconds()) < limit
 
 
 def _entry(row: dict, index: int) -> dict | None:
@@ -90,6 +142,15 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
     for entries in groups.values():
         # A DB row and a newly collected copy of the same original URL are one candidate.
         originals = {entry["link"]: entry for entry in entries if not publisher_identity.is_portal(entry["link"])}
+        if not originals:
+            portal_groups = defaultdict(list)
+            for entry in entries:
+                if not entry["truncated"] and entry["minute"] is not None:
+                    portal_groups[(entry["minute"], entry["normalized"])].append(entry)
+            for variants in portal_groups.values():
+                canonical = min(variants, key=lambda item: item["link"])
+                targets.update({item["index"]: canonical["index"] for item in variants if item["link"] != canonical["link"]})
+            continue
         exact, timed = defaultdict(set), defaultdict(set)
         for link, entry in originals.items():
             if not entry["truncated"]:
@@ -99,7 +160,7 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
         matches = defaultdict(list)
         for portal in (entry for entry in entries if publisher_identity.is_portal(entry["link"])):
             candidates = set() if portal["truncated"] else {link for link in exact[portal["normalized"]]
-                if _nearby_time(portal, originals[link])}
+                if _nearby_time(portal, originals[link], exact=len(portal["normalized"]) >= LONG_EXACT_TITLE_LENGTH)}
             if portal["minute"] is not None and len(portal["prefix"]) >= MIN_PREFIX_LENGTH:
                 for delta in (-1, 0, 1):
                     for link in timed[(portal["minute"] + timedelta(minutes=delta), not portal["truncated"], portal["prefix"][:MIN_PREFIX_LENGTH])]:

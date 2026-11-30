@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v8-source-evidence-2026-10-14-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v9-source-earnings-2026-11-30-r1"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1206,9 +1206,16 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
     quality_decision = deterministic_risk.classify(article)
     if (not article.get("_feedback_applied") and not quality_decision["alert_eligible"]
             and "guardrail_sales_quality_improvement" in quality_decision["matched_rule_keys"]):
-        result.update(tone="neutral", negative_target="none", clipping_recommended=False,
+        result.update(tone=quality_decision["suggested_tone"], negative_target="none", clipping_recommended=False,
                       clipping_reason="", provider="rules:sales-quality-statistics-v1",
                       reason="불완전판매비율 0%·감소·최저권은 판매품질 개선 지표이며 피해 발생과 구분합니다.")
+
+    earnings_tone = deterministic_risk.financial_performance_tone(article)
+    if not article.get("_feedback_applied") and earnings_tone and not quality_decision["alert_eligible"]:
+        result.update(category="own", tone=earnings_tone, own_mentioned=True, negative_target="none",
+                      clipping_recommended=earnings_tone == "positive", provider="rules:earnings-context-v1",
+                      evidence=original_article_title(article)[:500], confidence=0.995,
+                      reason="당사 실적 성장 중심 보도" if earnings_tone == "positive" else "당사 실적의 수익성 감소·악화 지표를 함께 다룬 보도")
 
     if result["tone"] == "positive" and result["category"] != "own":
         result["tone"] = "neutral"
@@ -2389,6 +2396,9 @@ def analyze_tone(article: dict) -> str:
         return "neutral"
     if is_own_direct_negative_article(article):
         return "negative"
+    earnings_tone = deterministic_risk.financial_performance_tone(article)
+    if earnings_tone:
+        return earnings_tone
     if "guardrail_sales_quality_improvement" in deterministic_risk.classify(article)["matched_rule_keys"]:
         return "neutral"
     if is_own_sales_performance_positive_article(article):
@@ -2596,6 +2606,8 @@ def is_own_sales_performance_positive_article(article: dict) -> bool:
         return False
     if classify_own_role(article) != "primary":
         return False
+    if deterministic_risk.financial_performance_tone(article) == "positive":
+        return not deterministic_risk.classify(article)["alert_eligible"]
     text = article_summary_text(article)
     compact = re.sub(r"\s+", "", text)
 

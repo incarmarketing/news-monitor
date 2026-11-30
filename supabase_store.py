@@ -1359,6 +1359,12 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
     try:
         existing = []
         slots = sorted(slots)
+        exact_slots = {}
+        for row in rows:
+            title = publisher_identity.display_headline(row)
+            stamp = publication_minute(row)
+            if stamp and publisher_identity.is_portal(row.get("link")) and len(title) >= 32 and not TRUNCATED.search(title):
+                exact_slots.setdefault((publisher_identity.resolve_publisher(row)["name"], stamp), set()).add(title)
         earliest = min(stamp for _, stamp in slots).astimezone(KST).date() - timedelta(days=1)
         for offset in range(0, len(slots), 20):
             filters = [
@@ -1367,10 +1373,23 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
                  f",pub_date.lt.{(stamp + timedelta(minutes=2)).isoformat()})")
                 for source, stamp in slots[offset:offset + 20]
             ]
-            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases"
+            filters.extend(
+                (f"and(source.eq.{json.dumps(source, ensure_ascii=False)},title.eq.{json.dumps(title, ensure_ascii=False)}"
+                 f",pub_date.gte.{(stamp - timedelta(minutes=30)).isoformat()}"
+                 f",pub_date.lt.{(stamp + timedelta(minutes=31)).isoformat()})")
+                for source, stamp in slots[offset:offset + 20]
+                for title in exact_slots.get((source, stamp), ())
+            )
+            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases,"
+                              "category,tone,own_mentioned,negative_target,classification_evidence,classification_reason,classification_provider,"
+                              "classification_confidence,classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
+                              "classification_decision_path,clipping_recommended,clipping_reason,risk_level,"
+                              "stored_context:raw->_ai_context,stored_feedback:raw->_feedback_applied,stored_source_scope:raw->_source_evidence_scope"
                               + f"&report_date=gte.{earliest.isoformat()}&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400").json()
             if not isinstance(payload, list):
                 raise ValueError("invalid_article_alias_lookup")
+            if len(payload) >= 400:
+                raise ValueError("article_alias_lookup_limit_reached")
             existing.extend(payload)
         combined = [*existing, *rows]
         targets = portal_alias_targets(combined)
@@ -1391,10 +1410,26 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             raw = dict(row.get("raw") or {})
             raw.update({"articleAliases": aliases, "_canonical_article_hash": original.get("article_hash") or article_hash(original)})
             updated = {**row, "link": original["link"], "title": title, "articleAliases": aliases, "_portal_link": row["link"]}
+            if original.get("pub_date"):
+                updated["pub_date"] = original["pub_date"]
+            if (original.get("stored_feedback") is True
+                    or original.get("classification_ruleset_version") == analyzer.classification_ruleset_version()):
+                # A short RSS copy cannot replace a reviewed publisher classification.
+                for key in ARTICLE_COLUMNS:
+                    if key in original and key not in {"article_hash", "title", "link", "source", "pub_date", "report_date", "discovered_at"}:
+                        updated[key] = original[key]
+                raw.update(_category=original.get("category"), category=original.get("category"),
+                           _tone=original.get("tone"), tone=original.get("tone"))
+                if original.get("stored_context"):
+                    raw["_ai_context"] = original["stored_context"]
+                if original.get("stored_feedback") is True:
+                    raw["_feedback_applied"] = True
+                proof = original.get("stored_source_scope")
+                if proof and article_body.verified_source_evidence({**updated, "_source_evidence_scope": proof}):
+                    raw["_source_evidence_scope"] = proof
             if original.get("discovered_at"):
                 updated["discovered_at"] = original["discovered_at"]
-            if "raw" in row:
-                updated["raw"] = raw
+            updated["raw"] = raw
             if "article_hash" in row:
                 updated["article_hash"] = original.get("article_hash") or article_hash(original)
             resolved.append(updated)
@@ -1518,7 +1553,7 @@ def load_dashboard_articles(
         date_filter = f"&report_date=gte.{quote(start_date, safe='-')}" if start_date else ""
         select = (
             f"news_articles?select={select_fields}"
-            f"{date_filter}&order=report_date.desc,score.desc"
+            f"{date_filter}&raw->>_duplicate_of=is.null&order=report_date.desc,score.desc"
         )
         for offset in range(0, limit, page_size):
             response = request("GET", f"{select}&limit={page_size}&offset={offset}")
@@ -1536,13 +1571,13 @@ def load_dashboard_articles(
         "negative_target,classification_evidence,classification_reason,cluster_size,status"
     )
     try:
-        rows = load_pages(f"{base_fields},discovered_at")
+        rows = load_pages(f"{base_fields},discovered_at,articleAliases:raw->articleAliases")
     except requests.HTTPError as error:
         detail = str(error)
         if "discovered_at" not in detail:
             raise
         print("Supabase news_articles discovered_at column missing; dashboard article load retried without it.")
-        rows = load_pages(base_fields)
+        rows = load_pages(f"{base_fields},articleAliases:raw->articleAliases")
     if rows:
         save_own_media_relations(rows)
     return rows
@@ -1560,6 +1595,29 @@ def load_dashboard_report_runs(limit: int = 1000) -> list[dict]:
         ),
     )
     return response.json()
+
+
+def load_article_consistency_overrides() -> list[dict]:
+    """Load reviewed identities and classifications once per static publication."""
+    if not is_enabled():
+        return []
+    fields = (
+        "article_hash,title,link,source,category,tone,own_mentioned,negative_target,"
+        "classification_evidence,classification_reason,classification_provider,"
+        "classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
+        "articleAliases:raw->articleAliases,_source_evidence_scope:raw->_source_evidence_scope"
+    )
+    rows = []
+    for offset in range(0, 5000, 500):
+        page = request("GET", f"news_articles?select={fields}&raw->>_duplicate_of=is.null"
+                       "&or=(raw->articleAliases.not.is.null,classification_ruleset_version.like.classification-contract-v9*)"
+                       f"&order=id.asc&limit=500&offset={offset}").json()
+        if not isinstance(page, list):
+            raise ValueError("invalid_article_consistency_overrides")
+        rows.extend(page)
+        if len(page) < 500:
+            return rows
+    raise ValueError("article_consistency_override_limit_reached")
 
 
 def load_report_run_archives(limit: int = 60) -> list[dict]:
@@ -1592,6 +1650,7 @@ def load_articles_for_report_slot(report_date: str, report_slot: str, limit: int
                 f"select={select_fields}"
                 f"&report_date=eq.{quote(report_date, safe='')}"
                 f"&report_slot=eq.{quote(str(report_slot).zfill(2), safe='')}"
+                "&raw->>_duplicate_of=is.null"
                 f"&order=score.desc&limit={limit}"
             ),
         )

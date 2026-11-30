@@ -24,7 +24,7 @@ import supabase_store
 import publisher_identity
 import article_body
 from article_quality import is_non_article_result, is_media_url
-from article_aliases import collapse_portal_article_aliases, portal_duplicate_key
+from article_aliases import collapse_portal_article_aliases, portal_duplicate_key, verified_full_headline
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -978,6 +978,9 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
                 source_url = article["_original_url"]
 
         publisher_identity.enrich_from_html(article, source_html, source_url)
+        full_headline = verified_full_headline(article, source_html, source_url)
+        if full_headline:
+            article["title"] = full_headline
         extraction = article_body.extract_article_body(source_html)
         body = extraction["body"]
         if not body:

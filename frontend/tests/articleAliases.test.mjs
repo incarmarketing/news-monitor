@@ -6,6 +6,15 @@ const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있
 const original = { articleHash:'original', title:'"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 ...', source:'녹색경제신문', date:'2026-11-25', pubDate:'2026-11-25T07:40:00Z', link:'https://www.greened.kr/news/articleView.html?idxno=355569' };
 const portal = { ...original, articleHash:'portal', title:`${headline} - 녹색경제신문`, pubDate:'2026-11-25T07:40:22Z', link:'https://news.google.com/rss/articles/copy?oc=5' };
 
+test('long complete titles tolerate delayed RSS but never another publisher or an ambiguous original', () => {
+  const canonical = { ...original, title:headline };
+  const delayed = { ...portal, pubDate:'2026-11-25T07:58:39Z' };
+  assert.equal(collapsePortalArticleAliases([canonical, delayed]).length, 1);
+  assert.equal(collapsePortalArticleAliases([canonical, { ...delayed, source:'보험매일' }]).length, 2);
+  assert.equal(collapsePortalArticleAliases([canonical, delayed, { ...canonical, link:canonical.link+'2' }]).length, 3);
+  assert.equal(collapsePortalArticleAliases([canonical, { ...delayed, pubDate:'2026-11-25T08:10:00Z' }]).length, 2);
+});
+
 test('the GA commission story is one original despite a 19-second minute-boundary difference', () => {
   const original = { articleHash:'commission-original', title:'[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...', source:'뉴스투데이', date:'2026-11-25', pubDate:'2026-11-24T21:42:00Z', link:'https://www.news2day.co.kr/article/20261124500202' };
   const fullTitle = '[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화';
@@ -81,4 +90,14 @@ test('image assets cannot become the canonical article URL', () => {
     assert.equal(rows[0].link, portal.link);
     assert.equal(rows[0].articleAliases, undefined);
   }
+});
+
+test('regenerated portal URLs collapse only with complete same-minute publisher headlines', () => {
+  const second = { ...portal, articleHash:'portal2', link:portal.link+'2' };
+  const result = collapsePortalArticleAliases([second, portal]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].link, portal.link);
+  assert.equal(result[0].articleAliases[0].articleHash, 'portal2');
+  assert.equal(collapsePortalArticleAliases([portal, { ...second, pubDate:'2026-11-25T07:41:00Z' }]).length, 2);
+  assert.equal(collapsePortalArticleAliases([portal, { ...second, title:original.title }]).length, 2);
 });

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import archiver
+import analyzer
 import ai_briefing
 import classification_normalizer
 import dashboard_builder
@@ -15,7 +16,7 @@ import period_report
 import stock_collector
 import supabase_store
 from article_quality import is_non_article_result
-from article_aliases import collapse_portal_article_aliases
+from article_aliases import article_link_aliases, collapse_portal_article_aliases
 
 BASE_DIR = Path(__file__).parent
 LOG_DIR = BASE_DIR / "logs"
@@ -32,7 +33,43 @@ def latest_report() -> Path:
     return files[0]
 
 
-def render_archive_report(payload: dict) -> tuple[str, str | None, str]:
+def canonical_article_index(rows: list[dict]) -> dict[str, dict]:
+    index = {}
+    for row in rows:
+        for identity in [row.get("article_hash"), row.get("link"),
+                         *(value for alias in article_link_aliases(row) for value in (alias["articleHash"], alias["link"]))]:
+            if identity:
+                index[str(identity)] = row
+    return index
+
+
+def apply_canonical_articles(articles: list[dict], index: dict[str, dict]) -> list[dict]:
+    result, seen = [], set()
+    for article in articles:
+        canonical = index.get(str(article.get("article_hash") or "")) or index.get(str(article.get("link") or ""))
+        if canonical:
+            key = canonical["article_hash"]
+            if key in seen:
+                continue
+            seen.add(key)
+            article = {**article, **canonical, "_category": canonical["category"], "_tone": canonical["tone"]}
+            # Cached contexts belong to the archived capture, not the reviewed DB row.
+            article.pop("_ai_context", None)
+            article.pop("ai_context", None)
+            if isinstance(article.get("raw"), dict):
+                article["raw"] = {key:value for key,value in article["raw"].items() if key not in {"_ai_context", "ai_context"}}
+            article["_classification_from_canonical_db"] = True
+            article["_ai_context"] = analyzer.normalized_ai_context(article, {
+                "category": canonical["category"], "tone": canonical["tone"],
+                "own_mentioned": canonical.get("own_mentioned"), "negative_target": canonical.get("negative_target"),
+                "evidence": canonical.get("classification_evidence", ""), "reason": canonical.get("classification_reason", ""),
+                "provider": canonical.get("classification_provider", ""),
+            })
+        result.append(article)
+    return result
+
+
+def render_archive_report(payload: dict, canonical_index: dict | None = None) -> tuple[str, str | None, str]:
     timestamp = parse_archive_timestamp(payload.get("timestamp"))
     report_name = f"briefing_{timestamp.strftime('%Y%m%d_%H%M')}.html"
     stable_name = stable_daily_report_name(payload)
@@ -41,6 +78,8 @@ def render_archive_report(payload: dict) -> tuple[str, str | None, str]:
         article for article in payload.get("articles", [])
         if not is_non_article_result(article)
     ]))
+    if canonical_index:
+        articles = apply_canonical_articles(articles, canonical_index)
     metrics = classification_normalizer.recompute_metrics(payload.get("metrics", {}), articles)
     previous_day = archiver.load_day(timestamp.date() - timedelta(days=1))
     html_body = ai_briefing.build_html_report(
@@ -64,12 +103,12 @@ def parse_archive_timestamp(value: object) -> datetime:
         return datetime.now()
 
 
-def latest_archive_report() -> tuple[str, str | None, str] | None:
+def latest_archive_report(canonical_index: dict | None = None) -> tuple[str, str | None, str] | None:
     archives = archiver.load_all_archives()
     if not archives:
         return None
 
-    return render_archive_report(archives[-1])
+    return render_archive_report(archives[-1], canonical_index)
 
 
 def stable_daily_report_name(payload: dict) -> str | None:
@@ -85,14 +124,19 @@ def publish() -> Path:
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
 
     index_target = PUBLIC_DIR / "index.html"
-    archive = latest_archive_report()
+    try:
+        canonical_index = canonical_article_index(supabase_store.load_article_consistency_overrides())
+    except Exception as exc:
+        print(f"Reviewed article overrides unavailable; using original archive data: {type(exc).__name__}")
+        canonical_index = {}
+    archive = latest_archive_report(canonical_index)
     try:
         source = latest_report()
     except FileNotFoundError:
         source = None
 
     if archive:
-        publish_all_daily_slots()
+        publish_all_daily_slots(canonical_index)
         report_name, stable_name, html_body = archive
         archive_target = REPORTS_DIR / report_name
         archive_target.write_text(html_body, encoding="utf-8")
@@ -110,7 +154,7 @@ def publish() -> Path:
         archive_target = REPORTS_DIR / source.name
         shutil.copy2(source, archive_target)
         shutil.copy2(source, index_target)
-        publish_supabase_daily_slots(set())
+        publish_supabase_daily_slots(set(), canonical_index)
         print(f"Published latest report: {source.name}")
         print(f"Static index: {index_target}")
         print(f"Static archive: {archive_target}")
@@ -127,7 +171,7 @@ def publish() -> Path:
 """,
             encoding="utf-8",
         )
-        publish_supabase_daily_slots(set())
+        publish_supabase_daily_slots(set(), canonical_index)
         print("No daily briefing found. Published fallback index.")
 
     publish_assets()
@@ -158,10 +202,10 @@ def publish_stock_market_data() -> None:
         print(f"Stock market data publish skipped: {exc}")
 
 
-def publish_all_daily_slots() -> None:
+def publish_all_daily_slots(canonical_index: dict | None = None) -> None:
     published: set[str] = set()
     for payload in archiver.load_all_archives():
-        report_name, stable_name, html_body = render_archive_report(payload)
+        report_name, stable_name, html_body = render_archive_report(payload, canonical_index)
         archive_target = REPORTS_DIR / report_name
         archive_target.write_text(html_body, encoding="utf-8")
         if stable_name:
@@ -170,15 +214,15 @@ def publish_all_daily_slots() -> None:
             stable_target.write_text(html_body, encoding="utf-8")
             published.add(stable_name)
             print(f"Static daily slot: {stable_target}")
-    publish_supabase_daily_slots(published)
+    publish_supabase_daily_slots(published, canonical_index)
 
 
-def publish_supabase_daily_slots(published: set[str]) -> None:
+def publish_supabase_daily_slots(published: set[str], canonical_index: dict | None = None) -> None:
     for payload in load_supabase_daily_archives():
         stable_name = stable_daily_report_name(payload)
         if not stable_name or stable_name in published:
             continue
-        report_name, stable_name, html_body = render_archive_report(payload)
+        report_name, stable_name, html_body = render_archive_report(payload, canonical_index)
         archive_target = REPORTS_DIR / report_name
         stable_target = REPORTS_DIR / stable_name
         archive_target.write_text(html_body, encoding="utf-8")

@@ -73,6 +73,7 @@ const DASHBOARD_ARTICLE_SELECT = [
   "risk_level",
   "status",
   "cluster_size",
+  "articleAliases:raw->articleAliases",
 ].join(",");
 
 Deno.serve(async (req) => {
@@ -229,7 +230,7 @@ async function handleArticleRange(payload: Record<string, unknown>) {
   // Watch runs update report_date; historical searches must use publication time.
   const dates = `or=(and(pub_date.gte.${start},pub_date.lt.${end}),and(pub_date.is.null,report_date.gte.${payload.start_date},report_date.lte.${payload.end_date}))`;
   const result = await supabaseRest(
-    `news_articles?select=${DASHBOARD_ARTICLE_SELECT}&tone=neq.exclude&${dates}&order=pub_date.desc.nullslast,article_hash.asc&limit=${limit}&offset=${offset}`,
+    `news_articles?select=${DASHBOARD_ARTICLE_SELECT}&raw->>_duplicate_of=is.null&tone=neq.exclude&${dates}&order=pub_date.desc.nullslast,article_hash.asc&limit=${limit}&offset=${offset}`,
     { method: "GET" },
   );
   if (!result.ok || !Array.isArray(result.data)) return jsonResponse({ error: "article_range_unavailable" }, 502);
@@ -244,7 +245,7 @@ async function handleSnapshot(payload: Record<string, unknown>, authenticated = 
     .slice(0, 10);
   const requests: Record<string, Promise<{ ok: boolean; status: number; data: unknown }>> = {
     articles: supabaseRest(
-      `news_articles?select=${DASHBOARD_ARTICLE_SELECT}&report_date=gte.${startDate}&order=report_date.desc,score.desc&limit=${articleLimit}`,
+      `news_articles?select=${DASHBOARD_ARTICLE_SELECT}&raw->>_duplicate_of=is.null&report_date=gte.${startDate}&order=report_date.desc,score.desc&limit=${articleLimit}`,
       { method: "GET" },
     ),
     notifications: supabaseRest(
