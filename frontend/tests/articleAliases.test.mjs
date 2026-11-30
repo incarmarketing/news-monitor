@@ -6,6 +6,27 @@ const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있
 const original = { articleHash:'original', title:'"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 ...', source:'녹색경제신문', date:'2026-11-25', pubDate:'2026-11-25T07:40:00Z', link:'https://www.greened.kr/news/articleView.html?idxno=355569' };
 const portal = { ...original, articleHash:'portal', title:`${headline} - 녹색경제신문`, pubDate:'2026-11-25T07:40:22Z', link:'https://news.google.com/rss/articles/copy?oc=5' };
 
+test('the GA commission story is one original despite a 19-second minute-boundary difference', () => {
+  const original = { articleHash:'commission-original', title:'[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...', source:'뉴스투데이', date:'2026-11-25', pubDate:'2026-11-24T21:42:00Z', link:'https://www.news2day.co.kr/article/20261124500202' };
+  const fullTitle = '[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화';
+  const portal = { ...original, articleHash:'commission-portal', title:`${fullTitle} - 뉴스투데이`, pubDate:'2026-11-24T21:41:41Z', link:'https://news.google.com/rss/articles/commission' };
+  const result = collapsePortalArticleAliases([portal, original]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].link, original.link);
+  assert.equal(result[0].title, fullTitle);
+  assert.equal(result[0].articleAliases[0].articleHash, portal.articleHash);
+  assert.deepEqual(collapsePortalArticleAliases(result), result);
+  assert.equal(collapsePortalArticleAliases([original, { ...portal, title:portal.title.replace('②', '①') }]).length, 2);
+  for (const pubDate of ['2026-11-24T21:41:00Z', '2026-11-24T21:43:00Z']) assert.equal(collapsePortalArticleAliases([original, { ...portal, pubDate }]).length, 2);
+});
+
+test('nearby seconds never resolve ambiguous publisher IDs or different series episodes', () => {
+  const boundary = { ...portal, pubDate:'2026-11-25T07:39:41Z' };
+  assert.equal(collapsePortalArticleAliases([original, boundary]).length, 1);
+  assert.equal(collapsePortalArticleAliases([original, boundary, { ...original, link:original.link+'2', pubDate:'2026-11-25T07:39:59Z' }]).length, 3);
+  assert.equal(collapsePortalArticleAliases([original, { ...boundary, source:'보험매일' }]).length, 2);
+});
+
 test('verified long truncated title, same publisher and minute resolves to the full headline and original URL', () => {
   const rows = collapsePortalArticleAliases([portal, original]);
   assert.equal(rows.length, 1);

@@ -16,6 +16,26 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_commission_story_rounding_across_a_minute_boundary(self):
+        original = {**ORIGINAL, "source": "뉴스투데이", "report_date": "2026-11-25", "title": "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...", "pub_date": "2026-11-24T21:42:00Z", "link": "https://www.news2day.co.kr/article/20261124500202"}
+        full = "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화"
+        portal = {**PORTAL, "source": "뉴스투데이", "report_date": "2026-11-25", "title": full + " - 뉴스투데이", "pub_date": "2026-11-24T21:41:41Z"}
+        rows = article_aliases.collapse_portal_article_aliases([original, portal])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["link"], original["link"])
+        self.assertEqual(rows[0]["title"], full)
+        self.assertEqual(len(news_collector.deduplicate([original, portal])), 1)
+        for stamp in ("2026-11-24T21:41:00Z", "2026-11-24T21:43:00Z"):
+            self.assertEqual(len(article_aliases.collapse_portal_article_aliases([original, {**portal, "pub_date": stamp}])), 2)
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([original, {**portal, "title": portal["title"].replace("②", "①")}])), 2)
+        response = SimpleNamespace(json=lambda: [original])
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=response) as request:
+            saved = supabase_store.resolve_stored_article_aliases([portal])
+        self.assertEqual(saved[0]["link"], original["link"])
+        self.assertEqual(saved[0]["article_hash"], original["article_hash"])
+        self.assertIn("pub_date.gte.2026-11-24T21:40:00", request.call_args.args[1])
+        self.assertIn("pub_date.lt.2026-11-24T21:43:00", request.call_args.args[1])
+
     def test_actual_29_character_case_prefers_original_and_full_headline(self):
         before = copy.deepcopy([PORTAL, ORIGINAL])
         rows = article_aliases.collapse_portal_article_aliases(before)

@@ -1361,8 +1361,12 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         slots = sorted(slots)
         earliest = min(stamp for _, stamp in slots).astimezone(KST).date() - timedelta(days=1)
         for offset in range(0, len(slots), 20):
-            filters = [f"and(source.eq.{json.dumps(source, ensure_ascii=False)},pub_date.gte.{stamp.isoformat()},pub_date.lt.{(stamp + timedelta(minutes=1)).isoformat()})"
-                       for source, stamp in slots[offset:offset + 20]]
+            filters = [
+                (f"and(source.eq.{json.dumps(source, ensure_ascii=False)}"
+                 f",pub_date.gte.{(stamp - timedelta(minutes=1)).isoformat()}"
+                 f",pub_date.lt.{(stamp + timedelta(minutes=2)).isoformat()})")
+                for source, stamp in slots[offset:offset + 20]
+            ]
             payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases"
                               + f"&report_date=gte.{earliest.isoformat()}&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400").json()
             if not isinstance(payload, list):

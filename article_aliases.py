@@ -32,7 +32,7 @@ def article_link_aliases(row: dict) -> list[dict]:
     return aliases
 
 
-def publication_minute(row: dict) -> datetime | None:
+def publication_timestamp(row: dict) -> datetime | None:
     value = str(row.get("pubDate") or row.get("pub_date") or "").strip()
     try:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -43,7 +43,16 @@ def publication_minute(row: dict) -> datetime | None:
             return None
     if stamp.tzinfo is None:
         return None
-    return stamp.astimezone(timezone.utc).replace(second=0, microsecond=0)
+    return stamp.astimezone(timezone.utc)
+
+
+def publication_minute(row: dict) -> datetime | None:
+    stamp = publication_timestamp(row)
+    return stamp.replace(second=0, microsecond=0) if stamp else None
+
+
+def _nearby_time(a: dict, b: dict) -> bool:
+    return a["stamp"] is None or b["stamp"] is None or abs((a["stamp"] - b["stamp"]).total_seconds()) < 60
 
 
 def _entry(row: dict, index: int) -> dict | None:
@@ -61,7 +70,7 @@ def _entry(row: dict, index: int) -> dict | None:
         return None
     prefix = "".join(character for character in unicodedata.normalize("NFKC", TRUNCATED.sub("", title)).lower() if character.isalnum())
     return {"index": index, "source": source, "day": day, "title": title, "normalized": normalized, "prefix": prefix,
-            "truncated": bool(TRUNCATED.search(title)), "minute": stamp, "link": link}
+            "truncated": bool(TRUNCATED.search(title)), "minute": stamp, "stamp": publication_timestamp(row), "link": link}
 
 
 def portal_duplicate_key(row: dict) -> tuple | None:
@@ -90,13 +99,16 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
         matches = defaultdict(list)
         for portal in (entry for entry in entries if publisher_identity.is_portal(entry["link"])):
             candidates = set() if portal["truncated"] else {link for link in exact[portal["normalized"]]
-                if portal["minute"] is None or originals[link]["minute"] is None or portal["minute"] == originals[link]["minute"]}
+                if _nearby_time(portal, originals[link])}
             if portal["minute"] is not None and len(portal["prefix"]) >= MIN_PREFIX_LENGTH:
-                for link in timed[(portal["minute"], not portal["truncated"], portal["prefix"][:MIN_PREFIX_LENGTH])]:
-                    original = originals[link]
-                    shorter, longer = (portal, original) if portal["truncated"] else (original, portal)
-                    if longer["prefix"].startswith(shorter["prefix"]):
-                        candidates.add(link)
+                for delta in (-1, 0, 1):
+                    for link in timed[(portal["minute"] + timedelta(minutes=delta), not portal["truncated"], portal["prefix"][:MIN_PREFIX_LENGTH])]:
+                        original = originals[link]
+                        shorter, longer = (portal, original) if portal["truncated"] else (original, portal)
+                        if _nearby_time(portal, original) and longer["prefix"].startswith(shorter["prefix"]):
+                            candidates.add(link)
+                        if len(candidates) > 1:
+                            break
                     if len(candidates) > 1:
                         break
             if len(candidates) == 1:

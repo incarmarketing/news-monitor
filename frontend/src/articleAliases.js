@@ -15,12 +15,14 @@ function isArticleLink(value) {
   }
 }
 
-function publicationMinute(row) {
+function publicationTimestamp(row) {
   const value = String(row.pubDate || row.pub_date || "");
   if (!/(?:T|\s)\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return null;
   const stamp = Date.parse(value);
-  return Number.isFinite(stamp) ? Math.floor(stamp / 60000) : null;
+  return Number.isFinite(stamp) ? stamp : null;
 }
+
+const nearbyTime = (a, b) => a === null || b === null || Math.abs(a - b) < 60000;
 
 export function collapsePortalArticleAliases(rows) {
   const groups = new Map();
@@ -28,7 +30,8 @@ export function collapsePortalArticleAliases(rows) {
     if (!row.source || row.source === UNKNOWN_PUBLISHER || isPublisherPortal(row.source)
       || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || "") || !isArticleLink(row.link)) continue;
     const title = displayHeadline(row);
-    const entry = { row, title, normalized: normalize(title), prefix: prefix(title), truncated: TRUNCATED.test(title), minute: publicationMinute(row) };
+    const stamp = publicationTimestamp(row);
+    const entry = { row, title, normalized: normalize(title), prefix: prefix(title), truncated: TRUNCATED.test(title), stamp, minute: stamp === null ? null : Math.floor(stamp / 60000) };
     if (entry.normalized.length < 20) continue;
     const key = JSON.stringify([row.date, row.source]);
     if (!groups.has(key)) groups.set(key, []);
@@ -52,12 +55,16 @@ export function collapsePortalArticleAliases(rows) {
     }
     const matches = new Map();
     for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
-      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => portal.minute === null || original.minute === null || portal.minute === original.minute));
+      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => nearbyTime(portal.stamp, original.stamp)));
       if (portal.minute !== null && portal.prefix.length >= MIN_PREFIX_LENGTH) {
-        for (const original of timed.get(`${portal.minute}:${Number(!portal.truncated)}:${portal.prefix.slice(0, MIN_PREFIX_LENGTH)}`) || []) {
-          const shorter = portal.truncated ? portal : original;
-          const longer = portal.truncated ? original : portal;
-          if (longer.prefix.startsWith(shorter.prefix)) candidates.add(original);
+        // Minute-rounded publisher times can straddle an RSS timestamp's minute boundary.
+        for (const minute of [portal.minute - 1, portal.minute, portal.minute + 1]) {
+          for (const original of timed.get(`${minute}:${Number(!portal.truncated)}:${portal.prefix.slice(0, MIN_PREFIX_LENGTH)}`) || []) {
+            const shorter = portal.truncated ? portal : original;
+            const longer = portal.truncated ? original : portal;
+            if (nearbyTime(portal.stamp, original.stamp) && longer.prefix.startsWith(shorter.prefix)) candidates.add(original);
+            if (candidates.size > 1) break;
+          }
           if (candidates.size > 1) break;
         }
       }

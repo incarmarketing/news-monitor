@@ -28,6 +28,8 @@ const articles = [...commission, ...brand,
   make(102, "보험설계사 주도 조직적 보험사기…15억원 챙긴 일당 검거", { category: "policy" }),
   make(103, "[10월 GA 생보사 실적 M/S] 한국보험금융…한화생명 15.9%로 1위 탈환", { category: "industry", tone: "neutral" }),
   make(104, "[10월 GA 생보사 실적 M/S] 유퍼스트…한화생명 20%대 1위 탈환", { category: "industry", tone: "neutral" }),
+  make(105, "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담...", { source: "뉴스투데이", pub_date: new Date(Math.floor((now.getTime() - 105 * 60000) / 60000) * 60000).toISOString() }),
+  make(106, "[GA 수수료 대전환②] 상장 GA 실적 최대치…내년 하반기 이연 수당 부담 본격화 - 뉴스투데이", { source: "뉴스투데이", link: "https://news.google.com/rss/articles/commission-boundary", pub_date: new Date(Math.floor((now.getTime() - 105 * 60000) / 60000) * 60000 - 19000).toISOString() }),
 ];
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
@@ -61,13 +63,18 @@ try {
   assert.equal(await page.locator(".media-issue-entry h3").filter({ hasText: /브랜드평판|GA 평판/ }).count(), 1, "one ranking announcement occupied several issue slots");
   const issueSort = page.getByRole("combobox", { name: "주요 보도 이슈 정렬" });
   await chooseOption(page, issueSort, "oldest");
-  assert.match(await page.locator('.media-issue-entry h3 a').first().getAttribute('href'), /\/104$/, 'issue sort ignored candidates beyond the initial six');
+  assert.match(await page.locator('.media-issue-entry h3 a').first().getAttribute('href'), /\/105$/, 'issue sort ignored candidates beyond the initial six');
   for (const id of [100, 101, 102, 103, 104]) {
     const entry = page.locator('.media-issue-entry').filter({ has: page.locator(`h3 a[href$="/${id}"]`) });
     assert.equal(await entry.getAttribute('data-article-count'), '1', `unrelated event ${id} was absorbed by a broad topic`);
   }
   while (await page.getByRole('button', { name: '더 보기', exact: true }).count()) await page.getByRole('button', { name: '더 보기', exact: true }).click();
-  assert.equal(await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.articleCount), 0)), articles.length, 'group construction discarded articles');
+  assert.equal(await page.locator('.media-issue-entry').evaluateAll(nodes => nodes.reduce((sum, node) => sum + Number(node.dataset.articleCount), 0)), articles.length - 1, 'group construction discarded articles or double-counted a portal copy');
+  const commissionBoundary = page.locator('.media-issue-entry').filter({ hasText: '[GA 수수료 대전환②]' });
+  assert.equal(await commissionBoundary.count(), 1);
+  assert.equal(await commissionBoundary.getAttribute('data-article-count'), '1');
+  assert.match(await commissionBoundary.locator('h3 a').getAttribute('href'), /\/105$/);
+  assert.match(await commissionBoundary.locator('h3').innerText(), /부담 본격화$/);
   await chooseOption(page, issueSort, "latest");
   await page.getByRole('button', { name: '더 보기', exact: true }).click();
   assert.ok(await page.locator('.media-issue-entry').count() > 6, 'remaining issues were not reachable');
