@@ -82,7 +82,10 @@ try {
     await page.evaluate(() => window.__captureReturn()); await page.locator('[data-section="overview"]').click();
     await page.waitForFunction(() => window.__returnDone);
     const resized = await page.evaluate(() => window.__returnFrames);
-    for (const frame of resized) for (const chart of frame.charts) assert.equal(chart.viewBox, `0 0 ${chart.width} ${chart.height}`, "return painted a chart with its old hidden size");
+    for (const frame of resized) {
+      assert.equal(frame.charts.length, 4, 'return hid the charts instead of restoring their dimensions');
+      for (const chart of frame.charts) assert.equal(chart.viewBox, `0 0 ${chart.width} ${chart.height}`, "return painted a chart with its old hidden size");
+    }
     await page.setViewportSize({ width, height });
     await page.locator('[data-section="reports"]').click(); await page.locator('.report-workspace').waitFor();
     await page.getByRole("button", { name: "월간", exact: true }).click();
@@ -131,6 +134,7 @@ try {
     for (const mobileWidth of [390,320]) {
       await page.setViewportSize({width:mobileWidth,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1), 'mobile issue controls overflowed the viewport');
+      assert.ok(await sort.locator('.app-select-value').evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'mobile issue sort label was truncated');
       await page.screenshot({path:path.join(out,`${width}-media-mobile-${mobileWidth}.png`),animations:'disabled'});
     }
     result.rounds.push({ width, titleUpdateStable: true, chartReturnStable: true, reportStateRetained: true, clippingStateRetained: true, issueSortingVerified: true });
