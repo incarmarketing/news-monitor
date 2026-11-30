@@ -59,7 +59,8 @@ jobs:
             generate-press-release \
             refresh-market-data
           do
-            npx -y supabase@latest functions deploy "$function_name" \
-              --project-ref "$SUPABASE_PROJECT_REF" \
+            npx -y supabase@3 functions deploy "$function_name" \
+              --remote="$SUPABASE_PROJECT_REF" \
+              --yes \
               --no-verify-jwt
           done

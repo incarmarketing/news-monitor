@@ -207,6 +207,9 @@ class OperationalScheduleTests(unittest.TestCase):
         self.assertIn("generate-press-release", deploy)
         self.assertIn("refresh-market-data", deploy)
         self.assertIn("--no-verify-jwt", deploy)
+        self.assertIn("supabase@3", deploy)
+        self.assertIn('--remote="$SUPABASE_PROJECT_REF"', deploy)
+        self.assertIn("--yes", deploy)
 
     def test_public_key_cannot_dispatch_arbitrary_workflows(self) -> None:
         source = (
