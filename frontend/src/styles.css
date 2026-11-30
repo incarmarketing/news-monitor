@@ -522,8 +522,15 @@ label > span { color: var(--muted); font-size: 14px; }
 .notification-detail-dialog .detail-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--muted); font-size: 14px; }
 .notification-detail-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 16px; line-height: 1.6; margin: 0 0 20px; }
 @media screen and (min-width: 1201px) {
-  .app-shell:is([data-active-section="overview"], [data-active-section="monitoring"], [data-active-section="media"], [data-active-section="clipping"], [data-active-section="reports"]) { display: grid; grid-template-rows: var(--app-header-height) minmax(0, 1fr); height: 100dvh; min-height: 0; }
+  .app-shell { display: grid; grid-template-rows: var(--app-header-height) minmax(0, 1fr); height: 100dvh; min-height: 0; }
+  .app-shell > .workspace { height: 100%; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+  .app-shell > .workspace > * { flex-shrink: 0; }
   .app-shell:is([data-active-section="monitoring"], [data-active-section="media"], [data-active-section="clipping"], [data-active-section="reports"]) > .workspace { height: 100%; min-height: 0; padding-block: 16px 20px; gap: 16px; }
+  .app-shell > .management-workspace { display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
+  .management-workspace > :is(.admin-crud-panel, .workspace-loading-registry) { min-height: 0; }
+  .management-workspace > .admin-crud-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .management-workspace .admin-panel-body { min-height: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+  .management-workspace .workspace-loading-registry { overflow: hidden; }
   .media-page, .clipping-page, .report-workspace { display: grid; grid-template-rows: auto minmax(0, 1fr); }
   .media-page { position: relative; }
   :is(.media-page, .clipping-page) > .page-title { min-height: 60px; padding-bottom: 14px; }

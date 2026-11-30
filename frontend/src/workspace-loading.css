@@ -4,10 +4,6 @@
 .workspace-loading-control { width: 62px; height: var(--control-height); }
 .workspace-loading[data-loading-section="management"] .workspace-loading-actions .workspace-loading-controls { min-height: 32px; }
 .workspace-loading[data-loading-section="management"] .workspace-loading-actions .workspace-loading-control { width: 84px; height: 32px; }
-.workspace-loading-date { width: 150px; height: var(--control-height); }
-.workspace-loading-range { flex-wrap: nowrap; }
-.workspace-loading-section-heading { display: flex; align-items: center; }
-.workspace-loading-section-heading h2 { font-size: 24px; }
 .workspace-loading-nameplate { width: 240px; max-width: 100%; height: 30px; }
 .workspace-loading-heading { width: 120px; max-width: 100%; height: 18px; }
 .workspace-loading-value { width: 96px; height: 28px; }

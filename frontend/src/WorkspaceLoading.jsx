@@ -1,5 +1,7 @@
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import ManagementSummary from "./ManagementSummary.jsx";
+import MediaCommandBar from "./MediaCommandBar.jsx";
+import AppSelect from "./AppSelect.jsx";
 import "./workspace-loading.css";
 
 function Fill({ className = "" }) {
@@ -16,11 +18,11 @@ function Rows({ count = 5 }) {
 
 function MediaLoading() {
   return <main className="workspace media-page workspace-loading" data-loading-section="media" aria-busy="true" aria-label="언론동향 준비 중">
-    <header className="page-title media-command-panel"><h1>언론동향</h1><Controls/><div className="media-range-panel workspace-loading-range" aria-hidden="true"><Fill className="workspace-loading-date"/><span>~</span><Fill className="workspace-loading-date"/><Fill className="workspace-loading-control"/></div></header>
+    <MediaCommandBar disabled/>
     <section className="media-analysis-layout media-intel-board" aria-hidden="true">
-      <div className="media-main-trend"><section className="panel media-trend-panel"><header className="media-trend-heading"><h2>일별 논조 흐름</h2><MediaSkeleton kind="count"/></header><MediaSkeleton kind="trend"/></section></div>
-      <div className="media-keywords"><div className="newsroom-content-tabs workspace-loading-section-heading"><h2>주요 키워드</h2></div><div className="media-keyword-content"><MediaSkeleton kind="keywords"/></div></div>
-      <div className="media-issues"><section className="panel"><div className="panel-head"><h2>주요 보도 이슈</h2></div><div className="media-issue-content"><MediaSkeleton kind="issues"/></div></section></div>
+      <div className="media-main-trend"><section className="panel media-trend-panel"><header className="media-trend-heading"><h2>일별 논조 흐름</h2><span><MediaSkeleton kind="count"/></span><small className="tone-axis-note media-refresh-status">논조별 개별 눈금 · 기사 수(건)</small></header><MediaSkeleton kind="trend"/></section></div>
+      <div className="media-keywords"><div className="newsroom-content-tabs"><button type="button" disabled>주요 키워드</button><button type="button" disabled>언론사별 보도량</button></div><div className="media-keyword-content"><MediaSkeleton kind="keywords"/></div></div>
+      <div className="media-issues"><section className="panel"><div className="panel-head"><h2>주요 보도 이슈</h2><AppSelect aria-label="주요 보도 이슈 정렬" value="latest" disabled><option value="latest">최신순</option></AppSelect></div><div className="media-issue-content"><MediaSkeleton kind="issues"/></div></section></div>
     </section>
   </main>;
 }
@@ -41,7 +43,7 @@ export default function WorkspaceLoading({ section, management, operations, form
   if (section === "reports") return <ReportLoading/>;
   const stocks = section === "stocks";
   const title = stocks ? "주가·시장" : "운영관리";
-  return <main className={`workspace workspace-loading${stocks ? " stock-workspace" : ""}`} data-loading-section={section} aria-busy="true" aria-label={`${title} 준비 중`}>
+  return <main className={`workspace workspace-loading${stocks ? " stock-workspace" : " management-workspace"}`} data-loading-section={section} aria-busy="true" aria-label={`${title} 준비 중`}>
     <header className="page-title"><div><h1>{title}</h1></div><div className="page-title-right workspace-loading-actions"><Controls count={stocks ? 2 : 1}/></div></header>
     {stocks ? <>
       <section className="stock-ticker-band" aria-hidden="true"><div className="stock-company-name"><Fill className="workspace-loading-nameplate"/><Fill className="workspace-loading-heading"/></div><div className="stock-source-grid">{[0, 1, 2].map(index => <div className="workspace-loading-metric" key={index}><Fill className="workspace-loading-heading"/><Fill className="workspace-loading-value"/><Fill className="workspace-loading-heading"/></div>)}</div></section>

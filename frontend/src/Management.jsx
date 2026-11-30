@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Building2,
   CalendarDays,
@@ -25,6 +25,7 @@ import {
   saveReporterProfile,
 } from "./liveData";
 import AppSelect from "./AppSelect.jsx";
+import { useWorkspaceScroll, useWorkspaceState } from "./workspaceState.js";
 import "./managementFeedback.css";
 
 let managementHelpers = {};
@@ -173,8 +174,10 @@ export default function Management({ management, operations, onRefreshOperations
   const keywords = asArray(safeOperations.keywords);
   const articles = asArray(safeOperations.articles);
   const feedback = asArray(safeOperations.feedback);
-  const [tab, setTab] = useState("media");
+  const [tab, setTab] = useWorkspaceState("management.tab", "media");
   const [registrySummary, setRegistrySummary] = useState(null);
+  const workspace = useRef(null);
+  useWorkspaceScroll("management", workspace);
   const tabs = [
     ["media", "언론사 관리", Building2],
     ["reporters", "기자 관리", Users],
@@ -184,7 +187,7 @@ export default function Management({ management, operations, onRefreshOperations
     ["classification", "분류 점검", ShieldCheck],
   ];
   return (
-    <main className="workspace">
+    <main className="workspace management-workspace" ref={workspace}>
       <PageTitle
         title="운영관리"
         description="언론사, 기자, 광고비, 키워드, 분류 피드백을 운영 데이터 기준으로 관리합니다."
@@ -211,7 +214,7 @@ export default function Management({ management, operations, onRefreshOperations
             </button>
           ))}
         </div>
-        <div className="admin-panel-body">
+        <div className="admin-panel-body" data-workspace-scroll="management">
           {tab === "media" && <MediaRegistry onSummary={setRegistrySummary}><MediaManagement rows={safeManagement.media} reporters={safeManagement.reporters} aliases={aliases} /></MediaRegistry>}
           {tab === "reporters" && <MediaRegistry key="reporter-registry" reportersOnly onSummary={setRegistrySummary}><ReporterManagement rows={safeManagement.reporters} /></MediaRegistry>}
           {tab === "ads" && <AdManagement rows={safeManagement.ads} />}

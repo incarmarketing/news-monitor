@@ -1,10 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Check, Download, Newspaper } from "lucide-react";
+import { Newspaper } from "lucide-react";
 import { monitoringCsv } from "./monitoringPresentation.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import MediaIssueDigest from "./MediaIssueDigest.jsx";
 import AppSelect from "./AppSelect.jsx";
+import MediaCommandBar from "./MediaCommandBar.jsx";
 
 let mediaHelpers = {};
 
@@ -208,31 +209,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
   };
   return (
     <main className="workspace media-page" hidden={!active}>
-      <header className="page-title media-command-panel">
-        <h1>언론동향</h1>
-          <div className="media-range-actions">
-            {[7, 30, 90].map((days) => (
-              <button key={days} type="button" className={`ghost-button compact-button ${analysisDays === days ? "active" : ""}`} aria-pressed={analysisDays === days} onClick={() => applyRange(days)}>
-                {days}일
-              </button>
-            ))}
-          </div>
-      <div className="media-range-panel">
-        <label>
-          <span className="sr-only">시작 기준일</span>
-          <input type="date" value={rangeDraft.start} onChange={(event) => setRangeDraft((current) => ({ ...current, start: event.target.value }))} />
-        </label>
-        <span aria-hidden="true">~</span>
-        <label>
-          <span className="sr-only">종료 기준일</span>
-          <input type="date" value={rangeDraft.end} onChange={(event) => setRangeDraft((current) => ({ ...current, end: event.target.value }))} />
-        </label>
-        <button type="button" className="primary-button" onClick={() => applyRange()}>
-          <Check />적용
-        </button>
-      </div>
-      <button type="button" className="ghost-button media-export" onClick={downloadArticles} disabled={visibleLoading || Boolean(blockingError) || !displayedArticles.length}><Download />다운로드</button>
-      </header>
+      <MediaCommandBar days={analysisDays} range={rangeDraft} onRangeChange={setRangeDraft} onApply={applyRange} onDownload={downloadArticles} downloadDisabled={visibleLoading || Boolean(blockingError) || !displayedArticles.length} />
       {rangeNotice && <p className="media-range-notice" role="status">{rangeNotice}</p>}
       <section className="media-analysis-layout media-intel-board" aria-busy={loadingRange || issuesLoading}>
         {(loadingRange || issuesLoading) && <span className="sr-only" role="status">기사 데이터를 불러오는 중입니다.</span>}

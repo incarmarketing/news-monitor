@@ -5,11 +5,35 @@ import test from "node:test";
 test("desktop reading workspaces fit the viewport without hiding document overflow", () => {
   const shared = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   assert.match(shared, /@media screen and \(min-width: 1201px\)/);
-  for (const section of ["overview", "monitoring", "media", "clipping", "reports"]) {
-    assert.match(shared, new RegExp(`data-active-section="${section}"`));
-  }
+  assert.match(shared, /\.app-shell \{ display: grid; grid-template-rows: var\(--app-header-height\) minmax\(0, 1fr\); height: 100dvh/);
+  assert.match(shared, /\.app-shell > \.workspace \{ height: 100%; min-height: 0; overflow: auto; scrollbar-gutter: stable/);
+  assert.match(shared, /\.app-shell > \.workspace > \* \{ flex-shrink: 0/);
   assert.match(shared, /grid-template-rows: var\(--app-header-height\) minmax\(0, 1fr\); height: 100dvh/);
   assert.doesNotMatch(shared, /(?:html|body)\s*\{[^}]*overflow:\s*hidden/s);
+});
+
+test("cold and loaded media routes share the real command bar instead of guessed control widths", () => {
+  const loading = fs.readFileSync(new URL("../src/WorkspaceLoading.jsx", import.meta.url), "utf8");
+  const media = fs.readFileSync(new URL("../src/MediaAnalysis.jsx", import.meta.url), "utf8");
+  const command = fs.readFileSync(new URL("../src/MediaCommandBar.jsx", import.meta.url), "utf8");
+  assert.match(loading, /<MediaCommandBar disabled/);
+  assert.match(media, /<MediaCommandBar days=\{analysisDays\}/);
+  assert.match(command, /\[7, 30, 90\]/);
+  assert.match(command, /type="date"/);
+  assert.match(command, /className="ghost-button media-export"/);
+  assert.doesNotMatch(loading, /workspace-loading-range|workspace-loading-date/);
+});
+
+test("management keeps its bounded panel, selected tab and reading position on return", () => {
+  const source = fs.readFileSync(new URL("../src/Management.jsx", import.meta.url), "utf8");
+  const loading = fs.readFileSync(new URL("../src/WorkspaceLoading.jsx", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  assert.match(source, /useWorkspaceState\("management.tab", "media"\)/);
+  assert.match(source, /useWorkspaceScroll\("management", workspace\)/);
+  assert.match(source, /data-workspace-scroll="management"/);
+  assert.match(loading, /management-workspace/);
+  assert.match(css, /\.app-shell > \.management-workspace \{ display: grid; grid-template-rows: auto auto minmax\(0, 1fr\)/);
+  assert.match(css, /\.management-workspace \.admin-panel-body \{ min-height: 0; overflow: auto; scrollbar-gutter: stable/);
 });
 
 test("priority articles use equal editorial rows without lead highlighting", () => {

@@ -108,6 +108,10 @@
   .desk-story-grid > .desk-empty { flex: 1; }
   .desk-operations { display: grid; grid-template-columns: 104px 248px 260px minmax(0, 1fr) 24px; grid-template-rows: minmax(0, 1fr); min-height: 0; padding-block: 10px; gap: 14px; }
   .desk-watch, .desk-slack, .desk-slots { min-width: 0; }
+  .desk-operations > .desk-watch { display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px; gap: 8px; }
+  .desk-operations > .desk-slack { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr); gap: 8px; text-align: left; }
+  .desk-operations > :is(.desk-watch, .desk-slack) > :is(b, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-watch > span { justify-self: end; }
   .desk-operations > :is(span, button):not(.sr-only) { height: 28px; line-height: 28px; white-space: nowrap; }
   .desk-operations :is(b, time, img, svg) { flex-shrink: 0; }
   .desk-operations > .desk-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
@@ -144,6 +148,8 @@
   .desk-story-category, .desk-story-publisher { font-size: 15px; }
   .desk-operations > span, .desk-operations > button { font-size: 15px; }
   .desk-operations { grid-template-columns: 96px 220px 230px minmax(0, 1fr) 24px; }
+  .desk-operations > .desk-watch { grid-template-columns: 22px minmax(0, 1fr) 80px; }
+  .desk-operations > .desk-slack { grid-template-columns: 24px 88px minmax(0, 1fr); }
   .desk-operations-title { font-size: 19px; }
   .dashboard-chart-label, .dashboard-chart-y-label { font-size: 12px; }
   .desk-analysis { grid-template-rows: 32px minmax(0, 1fr); padding-top: 0; }

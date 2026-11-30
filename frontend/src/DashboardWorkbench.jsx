@@ -27,7 +27,7 @@ export function DashboardOperationsStrip({ watchHealth, notificationHealth, repo
   return <section className="desk-operations" aria-label="운영 현황">
     <strong className="desk-operations-title">운영 현황</strong>
     <span className="desk-watch" title={watchHealth?.meta || "감시 상태 확인 중"}><WatchIcon className={`desk-health ${watchHealth?.status || "unknown"}`} /><b>감시 {watchHealth?.status === "ok" ? "정상" : watchHealth?.label || "확인 중"}</b><span>· {cadence}</span></span>
-    <button type="button" className="desk-slack" onClick={onOpenHistory} aria-label="Slack 발송 이력 열기"><img src={slackMarkUrl} alt="Slack" /><b className={`desk-health ${notificationHealth?.status || "unknown"}`}>Slack {notificationHealth?.status === "ok" ? "" : notificationHealth?.label || "확인 중"}</b><span>최근 {latestDeliveryLabel(notificationHealth)}</span></button>
+    <button type="button" className="desk-slack" onClick={onOpenHistory} aria-label="Slack 발송 이력 열기" title={`${notificationHealth?.label || "확인 중"} · 최근 ${latestDeliveryLabel(notificationHealth)}`}><img src={slackMarkUrl} alt="Slack" /><b className={`desk-health ${notificationHealth?.status || "unknown"}`}>Slack {notificationHealth?.status === "ok" ? "" : notificationHealth?.label || "확인 중"}</b><span>최근 {latestDeliveryLabel(notificationHealth)}</span></button>
     <span className="desk-report-status sr-only"><CalendarDays /><b>일일 보고서</b><strong>{completed}/3 완료</strong></span>
     <span className="desk-slots">{slots.map((slot) => {
       const SlotIcon = slot.status === "ok" ? CheckCircle2 : slot.status === "error" ? AlertCircle : Clock3;
