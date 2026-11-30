@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 import analyzer
 import article_body
 import publisher_identity
-from article_aliases import collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
+from article_aliases import article_link_aliases, collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
 
 load_dotenv()
 KST = timezone(timedelta(hours=9))
@@ -1363,7 +1363,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         for offset in range(0, len(slots), 20):
             filters = [f"and(source.eq.{json.dumps(source, ensure_ascii=False)},pub_date.gte.{stamp.isoformat()},pub_date.lt.{(stamp + timedelta(minutes=1)).isoformat()})"
                        for source, stamp in slots[offset:offset + 20]]
-            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date"
+            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases"
                               + f"&report_date=gte.{earliest.isoformat()}&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400").json()
             if not isinstance(payload, list):
                 raise ValueError("invalid_article_alias_lookup")
@@ -1376,7 +1376,10 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
                 resolved.append(row)
                 continue
             original = combined[targets[index]]
-            aliases = list(row.get("articleAliases") or [])
+            aliases = article_link_aliases(original)
+            for alias in article_link_aliases(row):
+                if alias not in aliases:
+                    aliases.append(alias)
             alias = {"articleHash": row.get("article_hash") or article_hash(row), "link": row["link"]}
             if alias not in aliases:
                 aliases.append(alias)
@@ -1384,6 +1387,8 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             raw = dict(row.get("raw") or {})
             raw.update({"articleAliases": aliases, "_canonical_article_hash": original.get("article_hash") or article_hash(original)})
             updated = {**row, "link": original["link"], "title": title, "articleAliases": aliases, "_portal_link": row["link"]}
+            if original.get("discovered_at"):
+                updated["discovered_at"] = original["discovered_at"]
             if "raw" in row:
                 updated["raw"] = raw
             if "article_hash" in row:

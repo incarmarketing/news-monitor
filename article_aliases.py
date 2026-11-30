@@ -17,6 +17,21 @@ TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
 
 
+def article_link_aliases(row: dict) -> list[dict]:
+    raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
+    aliases = []
+    for values in (row.get("articleAliases"), row.get("_article_aliases"), row.get("stored_aliases"), raw.get("articleAliases"), raw.get("_article_aliases")):
+        if not isinstance(values, list):
+            continue
+        for value in values:
+            if not isinstance(value, dict) or not (value.get("articleHash") or value.get("link")):
+                continue
+            alias = {"articleHash": str(value.get("articleHash") or ""), "link": str(value.get("link") or "")}
+            if alias not in aliases:
+                aliases.append(alias)
+    return aliases
+
+
 def publication_minute(row: dict) -> datetime | None:
     value = str(row.get("pubDate") or row.get("pub_date") or "").strip()
     try:
@@ -100,8 +115,10 @@ def collapse_portal_article_aliases(rows: list[dict]) -> list[dict]:
     for portal_index, original_index in targets.items():
         original, portal = rows[original_index], rows[portal_index]
         row = replacements.setdefault(original_index, dict(original))
-        raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
-        aliases = list(row.get("articleAliases") or row.get("_article_aliases") or raw.get("articleAliases") or [])
+        aliases = article_link_aliases(row)
+        for alias in article_link_aliases(portal):
+            if alias not in aliases:
+                aliases.append(alias)
         alias = {"articleHash": portal.get("article_hash") or portal.get("articleHash") or hashlib.sha256(portal["link"].encode()).hexdigest(), "link": portal["link"]}
         if alias not in aliases:
             aliases.append(alias)

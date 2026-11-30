@@ -26,6 +26,11 @@ class ArticleAliasTests(unittest.TestCase):
         self.assertEqual(before, [PORTAL, ORIGINAL])
         self.assertEqual(article_aliases.collapse_portal_article_aliases(rows), rows)
 
+    def test_batch_merge_preserves_older_portal_link_aliases(self):
+        legacy = {"articleHash": "legacy-portal", "link": PORTAL["link"] + "-legacy"}
+        rows = article_aliases.collapse_portal_article_aliases([{**ORIGINAL, "raw": {"articleAliases": [legacy]}}, {**PORTAL, "raw": {"_article_aliases": [legacy]}}])
+        self.assertEqual(rows[0]["articleAliases"], [legacy, {"articleHash": "portal", "link": PORTAL["link"]}])
+
     def test_publisher_minute_and_date_are_required_for_truncated_matches(self):
         for change in [{"source": "보험매일"}, {"pub_date": "2026-11-29T15:01:00Z"}, {"pub_date": "2026-11-28T15:00:00Z"}, {"pub_date": "2026-11-30 00:00:00"}, {"pub_date": ""}]:
             with self.subTest(change=change):
@@ -82,6 +87,16 @@ class ArticleAliasTests(unittest.TestCase):
         original = {**PORTAL, "category": "own", "tone": "negative", "classification_ruleset_version": "verified-rules"}
         with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", side_effect=RuntimeError("offline")):
             self.assertEqual(supabase_store.resolve_stored_article_aliases([original]), [original])
+
+    def test_later_portal_variants_preserve_stored_aliases_and_first_discovery(self):
+        legacy = {"articleHash": "legacy-portal", "link": PORTAL["link"] + "-legacy"}
+        stored = {**ORIGINAL, "stored_aliases": [legacy], "discovered_at": "2026-11-29T15:00:57Z"}
+        incoming = {**PORTAL, "discovered_at": "2026-11-30T00:30:00Z"}
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [stored])) as request:
+            rows = supabase_store.resolve_stored_article_aliases([incoming])
+        self.assertEqual(rows[0]["articleAliases"], [legacy, {"articleHash": "portal", "link": PORTAL["link"]}])
+        self.assertEqual(rows[0]["discovered_at"], stored["discovered_at"])
+        self.assertIn("stored_aliases:raw->articleAliases", request.call_args.args[1])
 
     def test_save_path_reuses_canonical_hash_without_deleting_historical_records(self):
         row = {**PORTAL, "category": "own", "tone": "negative", "raw": {"proof": "retained"}}
