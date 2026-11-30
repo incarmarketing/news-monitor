@@ -4405,12 +4405,11 @@ function buildMediaAnalysisIssues(articles = [], period = "monthly") {
 }
 
 async function buildMediaAnalysisIssuesAsync(articles = [], period = "monthly", { signal } = {}) {
-  const scoped = articles.filter(article => article?.title && article.tone !== "제외" && !isPortalSource(article.source))
-    .filter(isMajorIssueCandidate)
-    .filter(isCompanyRelevantMediaArticle);
+  const scoped = articles.filter(article => article?.title && article.tone !== "제외" && !isPortalSource(article.source));
   const groups = [];
   const bucketIndex = new Map();
   await mapCooperatively(scoped, (article, index) => {
+    if (!isMajorIssueCandidate(article) || !isCompanyRelevantMediaArticle(article)) return;
     mediaIssueScore(article, period);
     if (period !== "monthly") mediaIssueScore(article);
     addRelatedArticleGroup(groups, bucketIndex, article, index);
