@@ -1,9 +1,19 @@
 import { displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publisherIdentity.js";
 
 const TRUNCATED = /(?:\.{3}|…)\s*$/;
-const MIN_PREFIX_LENGTH = 30;
+const MIN_PREFIX_LENGTH = 24;
 const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
+
+function isArticleLink(value) {
+  try {
+    const url = new URL(value);
+    const path = decodeURIComponent(url.pathname);
+    return /^https?:$/.test(url.protocol) && !/\.(?:jpe?g|png|gif|webp|svg|avif|mp4)$|\/(?:img_view|image_view|photo_view|image_popup)\.(?:html?|php)$/i.test(path);
+  } catch {
+    return false;
+  }
+}
 
 function publicationMinute(row) {
   const value = String(row.pubDate || row.pub_date || "");
@@ -16,7 +26,7 @@ export function collapsePortalArticleAliases(rows) {
   const groups = new Map();
   for (const row of rows) {
     if (!row.source || row.source === UNKNOWN_PUBLISHER || isPublisherPortal(row.source)
-      || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || "") || !/^https?:\/\//i.test(row.link || "")) continue;
+      || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || "") || !isArticleLink(row.link)) continue;
     const title = displayHeadline(row);
     const entry = { row, title, normalized: normalize(title), prefix: prefix(title), truncated: TRUNCATED.test(title), minute: publicationMinute(row) };
     if (entry.normalized.length < 20) continue;
@@ -42,7 +52,7 @@ export function collapsePortalArticleAliases(rows) {
     }
     const matches = new Map();
     for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
-      const candidates = new Set(portal.truncated ? [] : exact.get(portal.normalized) || []);
+      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => portal.minute === null || original.minute === null || portal.minute === original.minute));
       if (portal.minute !== null && portal.prefix.length >= MIN_PREFIX_LENGTH) {
         for (const original of timed.get(`${portal.minute}:${Number(!portal.truncated)}:${portal.prefix.slice(0, MIN_PREFIX_LENGTH)}`) || []) {
           const shorter = portal.truncated ? portal : original;

@@ -24,6 +24,7 @@ import supabase_store
 import publisher_identity
 import article_body
 from article_quality import is_non_article_result, is_media_url
+from article_aliases import collapse_portal_article_aliases, portal_duplicate_key
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -348,6 +349,7 @@ def collect_news() -> list[dict]:
     articles = apply_exclude_filter(articles)
     after_exclude = len(articles)
     articles = apply_collection_window_filter(articles, window)
+    articles = supabase_store.resolve_stored_article_aliases(articles)
     enrich_sensitive_article_bodies(articles)
     after_window = len(articles)
 
@@ -1281,14 +1283,21 @@ def is_rejected_original_url(value: str) -> bool:
 
 def deduplicate(articles: list[dict]) -> list[dict]:
     seen = set()
+    seen_portals = set()
     unique = []
-    for article in articles:
+    for article in collapse_portal_article_aliases(articles):
         if is_non_article_result(article):
             article["_excluded_reason"] = "media_asset_or_photo_caption"
             continue
-        key = normalize_for_dedup(article.get("title", ""))
+        # Different publisher article URLs remain distinct; grouping by issue happens later.
+        key = str(article.get("link") or "").split("#", 1)[0] or normalize_for_dedup(article.get("title", ""))
+        portal_key = portal_duplicate_key(article)
+        if portal_key and portal_key in seen_portals:
+            continue
         if key and key not in seen:
             seen.add(key)
+            if portal_key:
+                seen_portals.add(portal_key)
             unique.append(article)
     return unique
 

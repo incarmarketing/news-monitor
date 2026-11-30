@@ -34,6 +34,7 @@ from supabase_store import (
     load_latest_negative_watch_run,
     load_recent_negative_articles,
     notification_already_sent,
+    resolve_stored_article_aliases,
     save_dashboard_articles,
     save_negative_watch_run,
     save_notification_send,
@@ -432,6 +433,7 @@ def collect_recent_company_news(minutes_back: int) -> list[dict]:
             risk_minutes_back if is_own_risk_query_article(article) else minutes_back,
         )
     ]
+    articles = resolve_stored_article_aliases(articles)
     news_collector.enrich_sensitive_article_bodies(articles)
     return articles
 

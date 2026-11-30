@@ -35,3 +35,29 @@ test('large full-title batches do not scan unrelated timed-prefix candidates', (
   ]).flat();
   assert.equal(collapsePortalArticleAliases(rows).length,5000);
 });
+
+test('29-character Korean headline keeps one original despite its truncated search title', () => {
+  const original = {articleHash:'fntimes-original',source:'한국금융신문',date:'2026-11-30',pubDate:'2026-11-29T15:00:00Z',title:'인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소...',link:'https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18'};
+  const fullTitle = '인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]';
+  const portal = {...original,articleHash:'fntimes-portal',title:`${fullTitle} - 한국금융신문`,link:'https://news.google.com/rss/articles/fntimes-portal?oc=5'};
+  const result = collapsePortalArticleAliases([portal,original]);
+  assert.equal(result.length,1);
+  assert.equal(result[0].title,fullTitle);
+  assert.equal(result[0].link,original.link);
+  assert.equal(result[0].articleAliases[0].articleHash,portal.articleHash);
+  for (const patch of [{source:'보험매일'},{pubDate:'2026-11-29T15:01:00Z'},{date:'2026-11-29'},{pubDate:''}]) assert.equal(collapsePortalArticleAliases([original,{...portal,...patch}]).length,2);
+  assert.equal(collapsePortalArticleAliases([original,portal,{...portal,link:portal.link+'2',title:fullTitle+' 후속 조치'}]).length,3);
+});
+
+test('identical full headlines with known different publication times remain distinct', () => {
+  assert.equal(collapsePortalArticleAliases([{...original,title:headline},{...portal,pubDate:'2026-11-25T08:40:00Z'}]).length,2);
+});
+
+test('image assets cannot become the canonical article URL', () => {
+  for (const link of ['https://www.greened.kr/photo.jpg', 'https://www.greened.kr/image_popup.php?id=123']) {
+    const rows = collapsePortalArticleAliases([portal, {...original, link}]);
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].link, portal.link);
+    assert.equal(rows[0].articleAliases, undefined);
+  }
+});

@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 import analyzer
 import article_body
 import publisher_identity
+from article_aliases import collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
 
 load_dotenv()
 KST = timezone(timedelta(hours=9))
@@ -1342,8 +1343,79 @@ def safe_float(value: object, default: float = 0) -> float:
         return default
 
 
+def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
+    """Reuse a verified publisher URL when its portal copy arrives in a later run."""
+    rows = collapse_portal_article_aliases(rows)
+    if not is_enabled():
+        return rows
+    slots = set()
+    for row in rows:
+        stamp = publication_minute(row)
+        source = publisher_identity.resolve_publisher(row)["name"]
+        if stamp and publisher_identity.is_portal(row.get("link")) and source != publisher_identity.UNKNOWN:
+            slots.add((source, stamp))
+    if not slots:
+        return rows
+    try:
+        existing = []
+        slots = sorted(slots)
+        earliest = min(stamp for _, stamp in slots).astimezone(KST).date() - timedelta(days=1)
+        for offset in range(0, len(slots), 20):
+            filters = [f"and(source.eq.{json.dumps(source, ensure_ascii=False)},pub_date.gte.{stamp.isoformat()},pub_date.lt.{(stamp + timedelta(minutes=1)).isoformat()})"
+                       for source, stamp in slots[offset:offset + 20]]
+            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date"
+                              + f"&report_date=gte.{earliest.isoformat()}&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400").json()
+            if not isinstance(payload, list):
+                raise ValueError("invalid_article_alias_lookup")
+            existing.extend(payload)
+        combined = [*existing, *rows]
+        targets = portal_alias_targets(combined)
+        resolved = []
+        for index, row in enumerate(rows, len(existing)):
+            if index not in targets:
+                resolved.append(row)
+                continue
+            original = combined[targets[index]]
+            aliases = list(row.get("articleAliases") or [])
+            alias = {"articleHash": row.get("article_hash") or article_hash(row), "link": row["link"]}
+            if alias not in aliases:
+                aliases.append(alias)
+            title = publisher_identity.display_headline(row if TRUNCATED.search(publisher_identity.display_headline(original)) else original)
+            raw = dict(row.get("raw") or {})
+            raw.update({"articleAliases": aliases, "_canonical_article_hash": original.get("article_hash") or article_hash(original)})
+            updated = {**row, "link": original["link"], "title": title, "articleAliases": aliases, "_portal_link": row["link"]}
+            if "raw" in row:
+                updated["raw"] = raw
+            if "article_hash" in row:
+                updated["article_hash"] = original.get("article_hash") or article_hash(original)
+            resolved.append(updated)
+        unique = {}
+        for row in resolved:
+            key = row.get("article_hash") or row.get("link") or row.get("title")
+            previous = unique.get(key)
+            if previous is None or previous.get("_portal_link") and not row.get("_portal_link"):
+                unique[key] = row
+        return list(unique.values())
+    except Exception as error:
+        print(f"Article alias lookup deferred; preserving collected articles: {error}")
+        return rows
+
+
 def save_news_article_rows(rows: list[dict]) -> None:
     """Persist articles without silently discarding classification metadata."""
+    rows = resolve_stored_article_aliases(rows)
+    prepared = []
+    for row in rows:
+        saved = {key: value for key, value in row.items() if key in ARTICLE_COLUMNS}
+        if row.get("articleAliases") or row.get("_portal_link"):
+            raw = dict(row.get("raw") or {})
+            if row.get("articleAliases"):
+                raw["articleAliases"] = row["articleAliases"]
+            if row.get("_portal_link"):
+                raw["_portal_link"] = row["_portal_link"]
+            saved["raw"] = raw
+        prepared.append(saved)
+    rows = prepared
     try:
         request("POST", "news_articles?on_conflict=article_hash", data=json.dumps(rows, ensure_ascii=False))
     except requests.HTTPError as error:
@@ -1517,11 +1589,11 @@ def load_articles_for_report_slot(report_date: str, report_slot: str, limit: int
         return response.json()
 
     try:
-        return fetch(f"{base_fields},discovered_at")
+        return collapse_portal_article_aliases(fetch(f"{base_fields},discovered_at"))
     except requests.HTTPError as error:
         if "discovered_at" not in str(error):
             raise
-        return fetch(base_fields)
+        return collapse_portal_article_aliases(fetch(base_fields))
 
 
 def load_dashboard_notifications(limit: int = 80) -> list[dict]:

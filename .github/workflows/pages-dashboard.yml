@@ -20,6 +20,8 @@ on:
       - "media_byline.py"
       - "tools/sync_media_registry.py"
       - "article_quality.py"
+      - "article_aliases.py"
+      - "tests/test_article_aliases.py"
       - "tools/resolve_news_original.py"
       - "tests/test_article_quality.py"
       - "publisher_registry.json"
@@ -127,6 +129,7 @@ jobs:
           tests.test_news_collector
           tests.test_article_body
           tests.test_article_quality
+          tests.test_article_aliases
           tests.test_publisher_identity
           tests.test_headline_display
           tests.test_media_byline

@@ -1,0 +1,115 @@
+import copy
+import json
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import article_aliases
+import news_collector
+import publish_report
+import supabase_store
+
+
+FULL_TITLE = "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소리 [금융당국 GA 정책 점검 - ①]"
+ORIGINAL = {"article_hash": "original", "source": "한국금융신문", "report_date": "2026-11-30", "pub_date": "2026-11-29T15:00:00+00:00", "title": "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소...", "link": "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"}
+PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국금융신문", "link": "https://news.google.com/rss/articles/portal?oc=5"}
+
+
+class ArticleAliasTests(unittest.TestCase):
+    def test_actual_29_character_case_prefers_original_and_full_headline(self):
+        before = copy.deepcopy([PORTAL, ORIGINAL])
+        rows = article_aliases.collapse_portal_article_aliases(before)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["title"], FULL_TITLE)
+        self.assertEqual(rows[0]["link"], ORIGINAL["link"])
+        self.assertEqual(rows[0]["articleAliases"], [{"articleHash": "portal", "link": PORTAL["link"]}])
+        self.assertEqual(before, [PORTAL, ORIGINAL])
+        self.assertEqual(article_aliases.collapse_portal_article_aliases(rows), rows)
+
+    def test_publisher_minute_and_date_are_required_for_truncated_matches(self):
+        for change in [{"source": "보험매일"}, {"pub_date": "2026-11-29T15:01:00Z"}, {"pub_date": "2026-11-28T15:00:00Z"}, {"pub_date": "2026-11-30 00:00:00"}, {"pub_date": ""}]:
+            with self.subTest(change=change):
+                self.assertEqual(len(article_aliases.collapse_portal_article_aliases([ORIGINAL, {**PORTAL, **change}])), 2)
+
+    def test_ambiguous_followups_and_different_publisher_article_ids_stay_separate(self):
+        for extra in [{**PORTAL, "link": PORTAL["link"] + "2", "title": FULL_TITLE + " 후속 조치"}, {**ORIGINAL, "link": ORIGINAL["link"] + "2"}]:
+            self.assertEqual(len(article_aliases.collapse_portal_article_aliases([ORIGINAL, PORTAL, extra])), 3)
+
+    def test_short_truncated_prefix_is_not_sufficient(self):
+        short = "가" * 23
+        rows = [{**ORIGINAL, "title": short + "..."}, {**PORTAL, "title": short + " 새로운 기사 전체 제목"}]
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases(rows)), 2)
+
+    def test_full_identical_titles_at_known_different_times_remain_distinct(self):
+        rows = [{**ORIGINAL, "title": FULL_TITLE}, {**PORTAL, "pub_date": "2026-11-29T16:00:00Z"}]
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases(rows)), 2)
+
+    def test_collector_uses_alias_identity_before_legacy_title_deduplication(self):
+        rows = news_collector.deduplicate([PORTAL, ORIGINAL])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["link"], ORIGINAL["link"])
+
+    def test_collector_preserves_series_and_distinct_publisher_originals(self):
+        followup = {**PORTAL, "title": PORTAL["title"].replace("①", "②"), "link": PORTAL["link"] + "2"}
+        self.assertEqual(len(news_collector.deduplicate([ORIGINAL, PORTAL, followup])), 3)
+        another = {**ORIGINAL, "link": ORIGINAL["link"] + "2"}
+        self.assertEqual(len(news_collector.deduplicate([ORIGINAL, another])), 2)
+
+    def test_regenerated_portal_urls_with_identical_full_headlines_collapse(self):
+        self.assertEqual(len(news_collector.deduplicate([PORTAL, {**PORTAL, "link": PORTAL["link"] + "2"}])), 1)
+
+    def test_image_cannot_replace_a_valid_portal_article(self):
+        image = {**ORIGINAL, "link": "https://www.fntimes.com/photo.jpg"}
+        rows = news_collector.deduplicate([PORTAL, image])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["link"], PORTAL["link"])
+
+    def test_later_portal_collection_reuses_stored_publisher_identity(self):
+        response = SimpleNamespace(json=lambda: [ORIGINAL])
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=response) as request:
+            rows = supabase_store.resolve_stored_article_aliases([PORTAL])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["article_hash"], ORIGINAL["article_hash"])
+        self.assertEqual(rows[0]["link"], ORIGINAL["link"])
+        self.assertEqual(rows[0]["title"], FULL_TITLE)
+        self.assertEqual(rows[0]["articleAliases"][0]["link"], PORTAL["link"])
+        self.assertEqual(request.call_count, 1)
+        self.assertIn("&limit=400", request.call_args.args[1])
+        self.assertIn("pub_date.gte.", request.call_args.args[1])
+        self.assertIn("&report_date=gte.2026-11-29", request.call_args.args[1])
+
+    def test_alias_lookup_failure_preserves_articles_and_classification(self):
+        original = {**PORTAL, "category": "own", "tone": "negative", "classification_ruleset_version": "verified-rules"}
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", side_effect=RuntimeError("offline")):
+            self.assertEqual(supabase_store.resolve_stored_article_aliases([original]), [original])
+
+    def test_save_path_reuses_canonical_hash_without_deleting_historical_records(self):
+        row = {**PORTAL, "category": "own", "tone": "negative", "raw": {"proof": "retained"}}
+        response = SimpleNamespace(json=lambda: [ORIGINAL])
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=response) as request:
+            supabase_store.save_news_article_rows([row])
+        self.assertEqual([call.args[0] for call in request.call_args_list], ["GET", "POST"])
+        saved = json.loads(request.call_args.kwargs["data"])[0]
+        self.assertEqual(saved["article_hash"], "original")
+        self.assertEqual(saved["raw"]["proof"], "retained")
+        self.assertEqual(saved["tone"], "negative")
+        self.assertEqual(saved["raw"]["_canonical_article_hash"], "original")
+        self.assertNotIn("articleAliases", saved)
+        self.assertNotIn("_portal_link", saved)
+
+    def test_scheduled_report_reader_counts_portal_copy_only_once(self):
+        response = SimpleNamespace(json=lambda: [PORTAL, ORIGINAL])
+        with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=response):
+            rows = supabase_store.load_articles_for_report_slot("2026-11-30", "08")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["link"], ORIGINAL["link"])
+
+    def test_static_report_regeneration_uses_one_original_article(self):
+        payload = {"date": "2026-11-30", "timestamp": "2026-11-30T08:06:00+09:00",
+                   "window": {"slot": "08"}, "articles": [PORTAL, ORIGINAL], "metrics": {}}
+        with patch.object(publish_report.archiver, "load_day", return_value=None), patch.object(publish_report.ai_briefing, "build_html_report", return_value="verified-html") as render:
+            _, stable_name, html = publish_report.render_archive_report(payload)
+        self.assertEqual(stable_name, "daily/2026-11-30-08.html")
+        self.assertEqual(html, "verified-html")
+        self.assertEqual(len(render.call_args.args[1]), 1)
+        self.assertEqual(render.call_args.args[1][0]["link"], ORIGINAL["link"])

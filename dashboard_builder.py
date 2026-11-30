@@ -21,6 +21,7 @@ import ai_fallback
 import analyzer
 import classification_normalizer
 import gemini_helper
+from article_aliases import collapse_portal_article_aliases
 
 BASE_DIR = Path(__file__).parent
 PUBLIC_DIR = BASE_DIR / "public"
@@ -153,7 +154,7 @@ def build_archive_articles(archives: list[dict]) -> list[dict]:
             )
 
     rows.sort(key=lambda row: (row["date"], row["score"]), reverse=True)
-    return rows
+    return collapse_portal_article_aliases(rows)
 
 
 def article_summary(article: dict, category: str, tone: str) -> str:
@@ -485,7 +486,7 @@ def load_supabase_articles(start_date: str = "", limit: int = 50000) -> list[dic
             }
         )
     articles.sort(key=lambda row: (row["date"], row["score"]), reverse=True)
-    return articles
+    return collapse_portal_article_aliases(articles)
 
 
 def is_stock_listing_noise(row: dict) -> bool:
