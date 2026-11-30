@@ -24,7 +24,7 @@ function runtime(options = {}) {
   const versions = { news_articles: 'articles-1', notification_sends: 'send-1', negative_watch_runs: 'watch-1', report_runs: 'report-1', job_runs: 'job-1' };
   const env = { PUBLIC_SUPABASE_ANON_KEY: 'public-test-key', SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_ROLE_KEY: 'server-test-key', GITHUB_DISPATCH_TOKEN: 'dispatch-test-key' };
   const context = vm.createContext({
-    console, Response, Request, URL, AbortController, DOMException, setTimeout, clearTimeout,
+    console, Response, Request, URL, URLSearchParams, AbortController, DOMException, setTimeout, clearTimeout,
     Deno: { env: { get: (key) => env[key] }, serve: (value) => { handler = value; } },
     fetch: async (url, init) => {
       calls.push({ url, init });
@@ -104,6 +104,15 @@ test('article range rejects invalid dates and unapproved origins without databas
   const r = runtime();
   assert.equal((await r.request('article_range', { start_date: '2026-09-14', end_date: '2026-09-14' }, { origin: 'https://unapproved.example' })).status, 401);
   assert.equal(r.calls.length, 0);
+});
+
+test('authenticated legacy article reads also exclude reviewed copies and retain old link aliases', async () => {
+  const r = runtime();
+  const result = await r.request('rest', {path:'news_articles?select=article_hash,title&raw->>_duplicate_of=not.is.null',method:'GET'}, {'x-dashboard-session':'test'});
+  assert.equal(result.status, 200);
+  const query = new URL(r.calls.find(call => call.url.includes('/news_articles?')).url).searchParams;
+  assert.equal(query.get('raw->>_duplicate_of'), 'is.null');
+  assert.equal(query.get('select'), 'article_hash,title,articleAliases:raw->articleAliases');
 });
 
 test('article range bounds pages and does not expose database failure details', async () => {

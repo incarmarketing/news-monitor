@@ -84,7 +84,7 @@ def is_protected(row, article, feedback_applied):
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
     context = raw.get("_ai_context") if isinstance(raw.get("_ai_context"), dict) else {}
     return bool(
-        feedback_applied or raw.get("_feedback_applied")
+        feedback_applied or raw.get("_feedback_applied") or raw.get("_duplicate_of")
         or row.get("own_mentioned") or analyzer.has_own_evidence(article)
         or row.get("category") in {"own", "sponsorship"}
         or row.get("tone") == "negative" or row.get("alert_eligible")

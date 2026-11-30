@@ -480,7 +480,17 @@ async function handleRest(payload: Record<string, unknown>, session: SessionInfo
     return jsonResponse({ error: "write_not_allowed" }, 403);
   }
 
-  const result = await supabaseRest(path, {
+  let readPath = path;
+  if (tableName === "news_articles" && (method === "GET" || method === "HEAD")) {
+    const query = new URLSearchParams(path.split("?")[1] || "");
+    query.set("raw->>_duplicate_of", "is.null");
+    const select = query.get("select");
+    if (select && !select.split(",").includes("articleAliases:raw->articleAliases")) {
+      query.set("select", `${select},articleAliases:raw->articleAliases`);
+    }
+    readPath = `news_articles?${query.toString()}`;
+  }
+  const result = await supabaseRest(readPath, {
     method,
     body: body === undefined || body === null ? undefined : JSON.stringify(body),
     prefer: extraHeaders.Prefer || extraHeaders.prefer || "",

@@ -50,6 +50,7 @@ class MaintenanceTests(unittest.TestCase):
             {"tone": "negative"}, {"own_mentioned": True}, {"alert_eligible": True},
             {"category": "own"}, {"negative_target": "own"},
             {"raw": {"_ai_context": {"tone": "negative"}}},
+            {"raw": {"_duplicate_of": "verified-canonical-article"}},
             {"title": "인카금융서비스 은행 대출 금융사고 대책"},
         ):
             with self.subTest(overrides=overrides):
