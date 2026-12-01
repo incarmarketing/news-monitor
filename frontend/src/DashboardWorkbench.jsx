@@ -46,7 +46,7 @@ export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel,
   return <section className="desk-analysis" aria-label="기사 흐름과 분포">
     <header className="desk-section-heading"><h2>최근 7일 기사 흐름</h2><span>오늘 {total.toLocaleString("ko-KR")}건</span><button type="button" onClick={() => setDetailsOpen(true)} title="분류별 건수와 전일 대비 현황">현황<ChevronRight /></button></header>
     <div className="desk-small-multiples">{dashboardSeries.map(item => <section key={item.key} aria-label={`${item.label} 기사 흐름`}>
-      <h3><i style={{ background: item.color }} />{item.label}<strong>{Number(latest[item.key] || 0).toLocaleString("ko-KR")}<small>건</small></strong></h3>
+      <h3><i style={{ background: item.color }} />{item.label}<strong><span className="desk-series-count">{Number(latest[item.key] || 0).toLocaleString("ko-KR")}</span><small>건</small></strong></h3>
       <div className="desk-chart">{rows.length ? <Chart active={active} rows={rows} series={[item]} compact ariaLabel={`${item.label} 최근 7일 기사 수`} /> : <p className="desk-empty">집계 데이터가 없습니다.</p>}</div>
     </section>)}</div>
     {detailsOpen && <DashboardDialog title={`${latest.dateLabel || "오늘"} 분류별 현황`} onClose={() => setDetailsOpen(false)}>
@@ -65,17 +65,17 @@ export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonit
       <option value="risk">리스크순</option><option value="latest">최신순</option><option value="own">당사언급순</option><option value="spread">관련기사순</option>
     </AppSelect></header>
     {loading && <span className="sr-only" role="status">우선 확인 기사를 불러오는 중입니다.</span>}
-    <div className="desk-story-grid">{loading ? [0, 1, 2, 3, 4].map(index => <article className="desk-story-skeleton" key={index} aria-hidden="true"><span className="desk-story-rank desk-skeleton-fill" /><span className="desk-story-category desk-skeleton-fill" /><span className="desk-tone desk-skeleton-fill" /><h3><span className="desk-skeleton-fill" /></h3><span className="desk-story-publisher desk-skeleton-fill" /><span className="desk-skeleton-fill" /></article>) : rows.map((issue, index) => {
+    <div className="desk-story-grid">{loading ? [0, 1, 2, 3, 4].map(index => <article className="desk-story-skeleton" key={index} aria-hidden="true"><b className="desk-story-rank"><i className="desk-skeleton-fill" /></b><span className="desk-story-category"><i className="desk-skeleton-fill" /></span><span className="desk-tone"><i className="desk-skeleton-fill" /></span><h3><span className="desk-skeleton-fill" /></h3><span className="desk-story-publisher"><i className="desk-skeleton-fill" /></span><span className="editorial-issue-link"><i className="desk-skeleton-fill" /></span></article>) : rows.map((issue, index) => {
       const headline = displayHeadline(issue);
       return <article key={issue.id || `${issue.source}-${issue.title}`} data-tone={issue.tone || "중립"}>
       <b className="desk-story-rank">{String(index + 1).padStart(2, "0")}</b>
       <span className="desk-story-category">{categoryLabel(issue.category)}</span>
       <span className="desk-tone" title={`리스크 ${riskScore(issue)}점`}>{issue.tone || "중립"}</span>
       <OverflowHeadline active={active} headline={headline}><Action issue={issue} onOpenMonitoring={onOpenMonitoring}>{headline}</Action></OverflowHeadline>
-      <span className="desk-story-publisher">{resolvePublisher(issue)}</span>
+      <span className="desk-story-publisher" title={resolvePublisher(issue)}>{resolvePublisher(issue)}</span>
       <Action issue={issue} onOpenMonitoring={onOpenMonitoring}><ArrowUpRight aria-hidden="true" /><span className="sr-only">{headline} 원문 열기</span></Action>
     </article>;
-    })}{!loading && Array.from({ length: Math.max(0, 5 - rows.length) }, (_, index) => <article className="desk-story-empty" key={`empty-${index}`} aria-hidden="true"><b className="desk-story-rank">{String(rows.length + index + 1).padStart(2, "0")}</b><span /><span /><h3 /><span className="desk-story-publisher" /><span /></article>)}</div>
+    })}{!loading && Array.from({ length: Math.max(0, 5 - rows.length) }, (_, index) => <article className="desk-story-empty" key={`empty-${index}`} aria-hidden="true"><b className="desk-story-rank">{String(rows.length + index + 1).padStart(2, "0")}</b><span className="desk-story-category" /><span className="desk-tone" /><h3 /><span className="desk-story-publisher" /><span className="editorial-issue-link" /></article>)}</div>
     {!loading && !rows.length && <p className="sr-only" role="status">{sort === "own" ? "오늘 수집 기사 중 당사 직접 언급 기사가 없습니다." : "오늘 기준으로 표시할 주요 이슈가 없습니다."}</p>}
   </section>;
 }

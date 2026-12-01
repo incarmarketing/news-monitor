@@ -81,6 +81,21 @@ test("refresh-sensitive chrome reserves its footprint before fonts and status da
   assert.match(css, /\.scrap-actions-v2 \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
+test("home skeletons, live stories and delivery states use the same inner footprints", () => {
+  const view = fs.readFileSync(new URL("../src/DashboardWorkbench.jsx", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../src/dashboard-workbench.css", import.meta.url), "utf8");
+  assert.match(view, /className="desk-story-rank"><i className="desk-skeleton-fill"/);
+  assert.doesNotMatch(view, /className="desk-story-(?:rank|category|publisher) desk-skeleton-fill"/);
+  assert.match(css, /\.desk-story-rank \{[^}]*height: 30px/);
+  assert.match(css, /\.desk-story-grid \.desk-tone \{[^}]*width: 48px; height: 27px/);
+  assert.match(css, /grid-template-rows: 34px 46\.8px 24px/);
+  assert.match(css, /grid-template-columns: 32px 76px minmax\(0, 1fr\) 28px/);
+  assert.match(css, /grid-template-rows: 22px 20px; height: 48px/);
+  assert.match(css, /\.desk-operations > \.desk-slots \{[^}]*height: 44px/);
+  assert.match(css, /\.desk-series-count \{[^}]*width: 4ch/);
+  assert.match(css, /grid-template-rows: 27px 24px/);
+});
+
 test("registry loading keeps table columns and rows instead of a short empty paragraph", () => {
   const source = fs.readFileSync(new URL("../src/MediaRegistry.jsx", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/mediaRegistry.css", import.meta.url), "utf8");

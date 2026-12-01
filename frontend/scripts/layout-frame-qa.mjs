@@ -8,22 +8,25 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
 const base = process.env.DESIGN_QA_URL || "http://127.0.0.1:4186/";
 const out = path.resolve(process.env.DESIGN_QA_OUT || ".qa/layout-frames");
+const selectedWidths = (process.env.LAYOUT_QA_WIDTHS || "").split(",").filter(Boolean).map(Number);
 const now = new Date(), today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(now);
 const articles = Array.from({ length: 80 }, (_, index) => ({ article_hash: `layout-${index}`, title: `${index % 3 ? "인카금융서비스, 보험설계사 교육 및 소비자보호 제도 개선 발표" : "금융위원회, GA 보험 판매수수료 제도 개편 추진"} ${index}`, source: "보험저널", link: `https://example.com/layout/${index}`, report_date: today, pub_date: new Date(now.getTime() - index * 60000).toISOString(), category: index % 3 ? "own" : "policy", tone: index % 3 ? "neutral" : "caution", own_mentioned: Boolean(index % 3), summary: "인카금융서비스가 보험설계사 교육 제도 개선과 소비자보호 활동을 확대했다." }));
 const selectors = {
-  overview: [".editorial-dashboard-header", ".editorial-header-copy h1", ".editorial-kpi-strip", ".desk-priority", ".desk-story-grid", ".desk-operations", ".desk-analysis", ".desk-watch > span", ".desk-slack > span"],
+  overview: [".editorial-dashboard-header", ".editorial-header-copy h1", ".editorial-kpi-strip", ".desk-priority", ".desk-story-grid", ".desk-story-grid > article", ".desk-story-rank", ".desk-story-category", ".desk-story-grid .desk-tone", ".desk-story-grid h3", ".desk-story-publisher", ".desk-story-grid article > .editorial-issue-link", ".desk-operations", ".desk-analysis", ".desk-watch > span", ".desk-slack > span", ".desk-slots > span", ".desk-slots > span > *", ".desk-small-multiples h3 small", ".desk-series-count"],
   monitoring: [".monitor-header", ".monitor-filters", ".monitor-results", ".monitor-pagination"],
   media: [".media-command-panel", ".media-main-trend", ".media-keywords", ".media-issues"],
   clipping: [".page-title", ".clipping-workspace"],
   reports: [".report-command-panel", ".a4-report-stage"],
   management: [".page-title", ".management-summary", ".admin-crud-panel, .workspace-loading-registry"],
 };
-const result = { rounds: [], errors: [], writes: [], failures: [] };
+const result = { rounds: [], errors: [], writes: [], simulatedCollections: [], failures: [] };
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 try {
-  for (const [width, height] of [[1440, 900], [1366, 768], [1024, 768], [390, 844]]) {
-    let revision = 1;
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [390, 844], [360, 800]]) {
+    if (selectedWidths.length && !selectedWidths.includes(width)) continue;
+    let revision = 1, refreshMode = "changed";
+    const currentArticles = () => revision === 1 ? articles : articles.map((row, index) => index ? row : { ...row, article_hash: `layout-revision-${revision}`, title: `인카금융서비스, 보험 모집질서 제재 관련 소비자보호 및 내부통제 개선 방안 발표 갱신 ${revision}`, source: "한국보험신문", category: "own", own_mentioned: true, tone: "negative", negative_target: "own" });
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
     await context.addInitScript(({ selectors }) => {
       let visible = true, offset = 0;
@@ -40,7 +43,7 @@ try {
         const main = [...document.querySelectorAll("main.workspace")].find(node => node.getBoundingClientRect().height > 0 && getComputedStyle(node).display !== "none");
         if (main && getComputedStyle(main).visibility !== "hidden" && section === window.__layoutTarget) {
           const rect = node => { const box = node.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(value => Math.round(value * 100) / 100); };
-          const boxes = Object.fromEntries((selectors[section] || []).map(selector => [selector, main.querySelector(selector)]).filter(([, node]) => node).map(([selector, node]) => [selector, rect(node)]));
+          const boxes = Object.fromEntries((selectors[section] || []).flatMap(selector => [...main.querySelectorAll(selector)].map((node, index) => [index ? `${selector}[${index}]` : selector, rect(node)])));
           const charts = [...main.querySelectorAll(".newsroom-chart")].map(node => ({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight), viewBox: node.querySelector("svg.dashboard-svg-chart")?.getAttribute("viewBox") }));
           const frame = { section, main: rect(main), header: rect(document.querySelector(".newsroom-masthead")), boxes, charts, documentHeight: document.documentElement.scrollHeight };
           if (JSON.stringify(frame) !== JSON.stringify(window.__layoutFrames.at(-1))) window.__layoutFrames.push(frame);
@@ -50,16 +53,25 @@ try {
       requestAnimationFrame(read);
     }, { selectors });
     await context.route(/\/supabase\.json(?:\?.*)?$/, route => route.fulfill({ json: { url: "https://qa-layout.invalid", anon_key: "fixture-not-a-key" } }));
-    await context.route(/\/(?:operations|articles)\.json(?:\?.*)?$/, route => route.fulfill({ json: { generated_at: now.toISOString(), articles, notifications: [], watch_runs: [], report_runs: [], job_runs: [] } }));
+    await context.route(/\/(?:operations|articles)\.json(?:\?.*)?$/, route => route.fulfill({ json: { generated_at: now.toISOString(), articles: currentArticles(), notifications: [], watch_runs: [], report_runs: [], job_runs: [] } }));
     await context.route("https://qa-layout.invalid/**", async route => {
       const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const { action, payload = {} } = route.request().postDataJSON() || {};
       if (["snapshot", "article_range", "media_registry"].includes(action)) await new Promise(resolve => setTimeout(resolve, 700));
-      if (action === "snapshot") return route.fulfill({ headers, json: { ok: true, snapshot_at: now.toISOString(), data: { articles, articles_generated_at: now.toISOString(), notifications: [], watch_runs: [], report_runs: [], job_runs: [] } } });
-      if (action === "article_range") return route.fulfill({ headers, json: { ok: true, articles, next_offset: null } });
+      if (action === "snapshot") return route.fulfill({ headers, json: { ok: true, snapshot_at: now.toISOString(), data: { articles: currentArticles(), articles_generated_at: now.toISOString(), notifications: [], watch_runs: [], report_runs: [], job_runs: [] } } });
+      if (action === "article_range") return route.fulfill({ headers, json: { ok: true, articles: currentArticles(), next_offset: null } });
       if (action === "changes") return route.fulfill({ headers, json: { ok: true, revisions: { news_articles: `layout-${revision}` }, data: {}, warnings: [] } });
-      if (action === "workflow_health") return route.fulfill({ headers, json: { ok: true, workflow: { id: payload.workflow, status: "live", latest: null } } });
+      // The return-from-background scenario advances the browser clock by 20 minutes.
+      if (action === "workflow_health") return route.fulfill({ headers, json: { ok: true, workflow: { id: payload.workflow, status: "live", latest: { status: "completed", conclusion: "success", updatedAt: new Date(Date.now() + 21 * 60000).toISOString() } } } });
+      if (action === "trigger_collection") {
+        assert.equal(payload.send_slack, false, "layout QA requested a real briefing send");
+        assert.equal(payload.workflow, "dashboard-refresh.yml");
+        result.simulatedCollections.push({ width, mode: refreshMode });
+        if (refreshMode === "failed") return route.fulfill({ status: 503, headers, json: { ok: false, error: "qa_dispatch_unavailable" } });
+        if (refreshMode === "changed") revision++;
+        return route.fulfill({ headers, json: { ok: true, dispatched: true } });
+      }
       if (action === "media_registry") return route.fulfill({ headers, json: { ok: true, data: { own_articles: 80, as_of: now.toISOString(), media: Array.from({ length: 24 }, (_, index) => ({ name: `보험 전문매체 ${index + 1}`, article_count: 5, verified_count: 3, last_at: now.toISOString() })), reporters: [], unknown: [] } } });
       if (action === "rest" && payload.method === "GET") return route.fulfill({ headers, json: { ok: true, data: [] } });
       if (route.request().method() === "GET") return route.fulfill({ headers, json: [] });
@@ -84,12 +96,13 @@ try {
           const next = frame.boxes[selector];
           assert.ok(next, `${label}: missing ${selector}`);
           // Mobile lists may grow when data arrives; the command bar must never rewrap.
-          if (width < 1201 && !(section === "media" && selector === ".media-command-panel")) continue;
+          if (width < 1201 && section !== "overview" && !(section === "media" && selector === ".media-command-panel")) continue;
           assert.ok(box.every((value, index) => Math.abs(value - next[index]) <= 1), `${label}: ${selector} moved ${box} -> ${next}`);
         }
         for (const chart of frame.charts) if (chart.viewBox && chart.width > 0 && chart.height > 0) assert.equal(chart.viewBox, `0 0 ${chart.width} ${chart.height}`, `${label}: chart painted with stale hidden dimensions`);
       }
       result.rounds.push({ width, section, label, frames: frames.length });
+      if (process.env.LAYOUT_QA_PROGRESS === "1") console.log(JSON.stringify(result.rounds.at(-1)));
     };
     await page.goto(new URL("?section=overview", base).toString(), { waitUntil: "domcontentloaded" });
     await page.locator('.desk-priority[aria-busy="false"]').waitFor(); await page.evaluate(() => document.fonts.ready);
@@ -124,6 +137,18 @@ try {
     await page.evaluate(() => window.__captureLayout("overview"));
     await chooseOption(page, page.getByRole("combobox", { name: "우선 이슈 정렬 및 보기" }), "own");
     await check("overview", "open and close sort menu");
+    for (const mode of ["changed", "unchanged", "failed"]) {
+      refreshMode = mode;
+      await page.evaluate(() => window.__captureLayout("overview"));
+      await page.getByRole("button", { name: "새 기사 수집", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('.newsroom-collect')?.getAttribute('aria-busy') === 'false', undefined, { timeout: 90000 });
+      if (mode === "changed") await page.waitForFunction(version => document.querySelector('.desk-story-grid')?.textContent.includes(`갱신 ${version}`), revision);
+      await check("overview", `manual refresh: ${mode}`);
+    }
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator('.desk-priority[aria-busy="false"]').waitFor();
+    await check("overview", "warm browser reload");
+    await page.screenshot({ path: path.join(out, `${width}-reloaded-home.png`), fullPage: width < 1201, animations: "disabled" });
     await context.close();
   }
   assert.deepEqual(result.errors, []); assert.deepEqual(result.writes, []);
