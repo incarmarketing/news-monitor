@@ -147,6 +147,16 @@ test("own-mention entry retains the article filter without a redundant scope chi
   assert.match(main, /if \(field === "category"\) setOwnOnly\(false\)/);
 });
 
+test("only the clock separator blinks, without extra timers or reduced-motion animation", () => {
+  const css = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  const clock = fs.readFileSync(new URL("../src/NewsroomClock.jsx", import.meta.url), "utf8");
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.newsroom-clock-colon \{ animation: newsroom-clock-blink 1s step-end infinite; \}/);
+  assert.match(css, /@keyframes newsroom-clock-blink \{ 0%, 100% \{ opacity: 1; \} 50% \{ opacity: 0; \} \}/);
+  assert.doesNotMatch(css, /\.newsroom-clock-(?:digit|digits|date)\s*\{[^}]*animation:/);
+  assert.match(clock, /60000 - current % 60000 \+ 20/);
+  assert.doesNotMatch(clock, /setInterval|1000|requestAnimationFrame/);
+});
+
 test("lazy routes use in-place workspace skeletons rather than a floating loading message", () => {
   const main = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
   const loading = fs.readFileSync(new URL("../src/WorkspaceLoading.jsx", import.meta.url), "utf8");

@@ -14,8 +14,8 @@ const result = { rounds: [], errors: [], writes: [] };
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 try {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
-    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+  for (const [width, height, reducedMotion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [1440, 900, "reduce"], [390, 844, "reduce"]]) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion });
     let reads = 0;
     await context.addInitScript(() => {
       let visible = true;
@@ -45,6 +45,36 @@ try {
     const text = () => clock.locator(".newsroom-clock-digits").innerText();
     assert.equal(await text(), "10:00", "wall clock was tied to the 08:00 snapshot");
     const bounds = await clock.boundingBox();
+    const beforeBlink = reads;
+    const blink = await clock.evaluate(element => {
+      const colon = element.querySelector(".newsroom-clock-colon");
+      const digits = [...element.querySelectorAll(".newsroom-clock-digit")];
+      const animations = colon.getAnimations();
+      const style = getComputedStyle(colon);
+      const rect = node => ({ x: node.getBoundingClientRect().x, y: node.getBoundingClientRect().y, width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height });
+      const before = [element, colon, ...digits].map(rect);
+      const beforeDigits = digits.map(digit => digit.outerHTML);
+      const samples = [];
+      for (const milliseconds of [0, 250, 500, 750, 1000]) {
+        for (const animation of animations) { animation.pause(); animation.currentTime = milliseconds; }
+        samples.push({ milliseconds, opacity: Number(getComputedStyle(colon).opacity), boxes: [element, colon, ...digits].map(rect) });
+      }
+      for (const animation of animations) animation.play();
+      return { name: style.animationName, duration: style.animationDuration, count: animations.length, samples, before, digitsUnchanged: JSON.stringify(beforeDigits) === JSON.stringify(digits.map(digit => digit.outerHTML)), digitAnimations: digits.flatMap(digit => digit.getAnimations({ subtree: true })).length };
+    });
+    if (reducedMotion === "reduce") {
+      assert.equal(blink.count, 0, "reduced motion still blinks");
+      assert.ok(blink.samples.every(sample => sample.opacity === 1));
+    } else {
+      assert.equal(blink.name, "newsroom-clock-blink");
+      assert.equal(blink.duration, "1s");
+      assert.equal(blink.count, 1);
+      assert.deepEqual(blink.samples.map(sample => sample.opacity), [1, 1, 0, 0, 1]);
+    }
+    for (const sample of blink.samples) assert.deepEqual(sample.boxes, blink.before, "blinking shifted clock geometry");
+    assert.ok(blink.digitsUnchanged, "blinking changed clock digits");
+    assert.equal(blink.digitAnimations, 0, "clock digits are animated");
+    assert.equal(reads, beforeBlink, "blinking caused a data/API poll");
     await page.clock.setFixedTime(new Date(`${today}T10:59:59.750+09:00`));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     assert.equal(await text(), "10:59");
@@ -67,8 +97,8 @@ try {
     assert.equal(await clock.locator('.newsroom-clock-date').innerText(), new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit' }).format(midnight).split('/').reverse().join('.'));
     assert.match(await page.locator('.newsroom-connection-status').getAttribute('title'), /08:00 기준/);
     assert.deepEqual(await clock.boundingBox(), bounds, "changing digits shifted header geometry");
-    await page.screenshot({ path: path.join(out, `${width}-live-clock.png`), animations: "disabled" });
-    result.rounds.push({ width, minuteTick: true, noTickPoll: true, resume: true, midnight: true });
+    await page.screenshot({ path: path.join(out, `${width}-${reducedMotion}-live-clock.png`), animations: "disabled" });
+    result.rounds.push({ width, reducedMotion, blink: { name: blink.name, duration: blink.duration, opacity: blink.samples.map(sample => sample.opacity), stableGeometry: true, noBlinkPoll: true }, minuteTick: true, noTickPoll: true, resume: true, midnight: true });
     await context.close();
   }
   assert.deepEqual(result.errors, []); assert.deepEqual(result.writes, []);

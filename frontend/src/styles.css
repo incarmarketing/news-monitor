@@ -129,6 +129,8 @@ label > span { color: var(--muted); font-size: 14px; }
 .newsroom-collect-arrow { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; padding: 1px; border-radius: 50%; background: var(--blue-soft); stroke-width: 2.2; }
 .newsroom-collect:hover .newsroom-collect-arrow { background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
+  .newsroom-clock-colon { animation: newsroom-clock-blink 1s step-end infinite; }
+  @keyframes newsroom-clock-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
   .newsroom-collect[aria-busy="true"] .newsroom-collect-arrow { animation: newsroom-collect-spin 1s linear infinite; }
   @keyframes newsroom-collect-spin { to { transform: rotate(360deg); } }
 }
