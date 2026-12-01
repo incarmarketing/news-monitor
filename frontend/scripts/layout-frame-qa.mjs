@@ -38,7 +38,7 @@ try {
       const read = () => {
         const section = document.querySelector(".app-shell")?.dataset.activeSection;
         const main = [...document.querySelectorAll("main.workspace")].find(node => node.getBoundingClientRect().height > 0 && getComputedStyle(node).display !== "none");
-        if (main && section === window.__layoutTarget) {
+        if (main && getComputedStyle(main).visibility !== "hidden" && section === window.__layoutTarget) {
           const rect = node => { const box = node.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(value => Math.round(value * 100) / 100); };
           const boxes = Object.fromEntries((selectors[section] || []).map(selector => [selector, main.querySelector(selector)]).filter(([, node]) => node).map(([selector, node]) => [selector, rect(node)]));
           const charts = [...main.querySelectorAll(".newsroom-chart")].map(node => ({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight), viewBox: node.querySelector("svg.dashboard-svg-chart")?.getAttribute("viewBox") }));
@@ -66,7 +66,7 @@ try {
       result.writes.push(action); return route.abort();
     });
     await context.route(/\/(?:src\/)?(?:MediaAnalysis|Reports|Management)[^/]*\.(?:jsx|js)(?:\?.*)?$/, async route => { await new Promise(resolve => setTimeout(resolve, 350)); await route.continue(); });
-    await context.route(/\.woff2(?:\?.*)?$/, async route => { await new Promise(resolve => setTimeout(resolve, 900)); await route.continue(); });
+    await context.route(/\.woff2(?:\?.*)?$/, async route => { if (route.request().resourceType() === "font") await new Promise(resolve => setTimeout(resolve, 900)); await route.continue(); });
     const page = await context.newPage(); page.setDefaultTimeout(60000);
     page.on("pageerror", error => result.errors.push(error.message));
     const check = async (section, label) => {

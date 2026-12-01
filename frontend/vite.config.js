@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import stableWebfontDisplay from "./build/stableWebfontDisplay.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataRoots = [
@@ -40,7 +39,6 @@ function serveProjectData() {
 
 export default defineConfig({
   base: "./",
-  css: { postcss: { plugins: [stableWebfontDisplay()] } },
   build: {
     target: "es2018",
     cssTarget: "chrome61",

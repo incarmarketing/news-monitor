@@ -4,21 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Incar News Monitor</title>
+    <link rel="preload" href="/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      html, body { margin: 0; background: #f7f8f9; }
       .boot-fallback {
         min-height: 100vh;
-        display: grid;
-        place-items: center;
         background: #f7f8f9;
-        color: #131615;
-        font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
-        font-size: 15px;
-        font-weight: 800;
       }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot-fallback">인카 뉴스 모니터를 불러오는 중입니다.</div></div>
+    <div id="root"><div class="boot-fallback" aria-label="화면 준비 중"></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

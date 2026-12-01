@@ -1,6 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
-import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import UiFontBootstrap from "./UiFontBootstrap.jsx";
 import { resolvePublisher, displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publisherIdentity.js";
 import {
   Activity,
@@ -7426,5 +7426,5 @@ const appRoot = import.meta.hot && window.__INCAR_APP_ROOT__
   ? window.__INCAR_APP_ROOT__
   : createRoot(rootElement);
 if (import.meta.hot) window.__INCAR_APP_ROOT__ = appRoot;
-appRoot.render(<App />);
+appRoot.render(<UiFontBootstrap><App /></UiFontBootstrap>);
 
