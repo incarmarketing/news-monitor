@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { chooseOption } from "./select-qa.mjs";
+import { assertTextOnlySelects, chooseOption } from "./select-qa.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
@@ -19,7 +19,7 @@ const selectors = {
   reports: [".report-command-panel", ".a4-report-stage"],
   management: [".page-title", ".management-summary", ".admin-crud-panel, .workspace-loading-registry"],
 };
-const result = { rounds: [], errors: [], writes: [], simulatedCollections: [], failures: [] };
+const result = { rounds: [], errors: [], writes: [], simulatedCollections: [], failures: [], selectAssertions: 0 };
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 try {
@@ -83,6 +83,7 @@ try {
     page.on("pageerror", error => result.errors.push(error.message));
     const check = async (section, label) => {
       await page.waitForTimeout(160);
+      result.selectAssertions += await assertTextOnlySelects(page.locator("main.workspace:visible"), label);
       const frames = await page.evaluate(() => window.__layoutFrames);
       assert.ok(frames.length, `${label}: no captured frames`);
       const first = frames[0];
@@ -126,6 +127,7 @@ try {
     await page.locator('[data-section="management"]').click();
     await page.getByRole("button", { name: "키워드 문맥", exact: true }).click();
     const panel = page.locator(".management-workspace .admin-panel-body");
+    result.selectAssertions += await assertTextOnlySelects(panel, "keyword context form");
     await panel.evaluate(node => { node.scrollTop = 180; }); const position = await panel.evaluate(node => node.scrollTop);
     await page.locator('[data-section="overview"]').click(); await page.locator('[data-section="management"]').click();
     assert.ok(await page.getByRole("button", { name: "키워드 문맥", exact: true }).evaluate(node => node.classList.contains("active")), "management return lost its tab");
@@ -137,6 +139,21 @@ try {
     await page.evaluate(() => window.__captureLayout("overview"));
     await chooseOption(page, page.getByRole("combobox", { name: "우선 이슈 정렬 및 보기" }), "own");
     await check("overview", "open and close sort menu");
+    const sort = page.getByRole("combobox", { name: "우선 이슈 정렬 및 보기" });
+    const sortBounds = await sort.boundingBox();
+    await sort.focus(); await sort.press("ArrowDown");
+    await page.getByRole("listbox").waitFor();
+    await page.waitForFunction(() => document.querySelector(".app-select-content")?.contains(document.activeElement));
+    const alignments = await page.getByRole("option").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).textAlign));
+    assert.ok(alignments.every(align => align === "center"), "opened options are not centered");
+    await page.keyboard.press("Escape");
+    await page.getByRole("listbox").waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.activeElement?.matches(".desk-priority .app-select"));
+    assert.ok(await sort.evaluate(node => document.activeElement === node), "closing the select lost focus");
+    await chooseOption(page, sort, "spread");
+    assert.deepEqual(await sort.boundingBox(), sortBounds, "changing to a longer label resized or moved the select");
+    await check("overview", "text-only select keyboard and long label");
+    await chooseOption(page, sort, "own");
     for (const mode of ["changed", "unchanged", "failed"]) {
       refreshMode = mode;
       await page.evaluate(() => window.__captureLayout("overview"));

@@ -46,18 +46,21 @@ test("priority articles use equal editorial rows without lead highlighting", () 
   assert.doesNotMatch(css, /article:first-child h3|grid-column: 1 \/ 8/);
 });
 
-test("light mode is permanent and select chevrons share a fixed right inset", () => {
+test("light mode is permanent and select triggers center text without arrows", () => {
   const source = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   assert.doesNotMatch(source, /setTheme|toggleTheme|onToggleTheme/);
   assert.doesNotMatch(css, /html\[data-theme=/);
   assert.match(css, /color-scheme: light/);
-  assert.match(css, /--select-chevron-inset: 14px/);
   const controlCss = fs.readFileSync(new URL("../src/app-select.css", import.meta.url), "utf8");
-  assert.match(controlCss, /right: var\(--select-chevron-inset\)/);
+  assert.match(controlCss, /\.app-select \{[^}]*padding: 8px 14px;[^}]*text-align: center/);
+  assert.doesNotMatch(css + controlCss, /app-select-chevron|select-chevron-inset/);
   const control = fs.readFileSync(new URL("../src/AppSelect.jsx", import.meta.url), "utf8");
-  assert.match(control, /ChevronDown/);
+  const trigger = control.slice(control.indexOf("<Select.Trigger"), control.indexOf("</Select.Trigger>"));
+  assert.doesNotMatch(trigger, /Select\.Icon|ChevronDown|ChevronUp/);
+  assert.match(control, /Select\.ScrollDownButton/);
   assert.match(control, /Select\.Portal/);
+  assert.match(control, /app-select-sizer/);
 });
 
 test("interactive states reserve space instead of moving the surrounding workspace", () => {

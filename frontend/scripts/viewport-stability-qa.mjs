@@ -38,7 +38,7 @@ function measure(selectors) {
     navigation: [...document.querySelectorAll(".newsroom-navigation button")].filter(visible).map(node => ({ id: node.dataset.section, ...box(node) })),
     selects: [...main.querySelectorAll(".app-select")].filter(visible).map(node => {
       const style = getComputedStyle(node);
-      return { ...box(node), label: node.getAttribute("aria-label"), radius: style.borderRadius, position: getComputedStyle(node.querySelector('.app-select-chevron')).right, padding: style.padding, icon: Boolean(node.querySelector('svg.lucide-chevron-down')) };
+      return { ...box(node), label: node.getAttribute("aria-label"), radius: style.borderRadius, align: style.textAlign, padding: style.padding, icon: Boolean(node.querySelector('svg')) };
     }),
     charts: [...main.querySelectorAll(".desk-chart, .tone-trend, .report-count-chart")].filter(visible).map(box),
     plotBounds: [...main.querySelectorAll(".desk-chart, .tone-trend, .report-count-chart")].filter(visible).map(node => ({ container: box(node), plot: node.querySelector("svg") ? box(node.querySelector("svg")) : null })),
@@ -63,7 +63,9 @@ async function snapshot(page, section, state) {
     }
     for (const select of metrics.selects) {
       assert.equal(select.radius, "6px");
-      assert.ok(select.position === "14px" && select.icon, `${section}: inconsistent chevron`);
+      assert.equal(select.icon, false, `${section}: unexpected select trigger icon`);
+      assert.equal(select.align, "center", `${section}: selected label is not centered`);
+      assert.equal(select.padding, "8px 14px", `${section}: inconsistent select padding`);
     }
     for (const {container,plot} of metrics.plotBounds) {
       if (plot) assert.ok(plot.bottom <= container.bottom + 1, `${section}: plot exceeds its reserved height`);

@@ -22,17 +22,16 @@ async function assertSelectStyles(main, label) {
   }
   const styles = await main.locator(".app-select:visible").evaluateAll(nodes => nodes.map(node => {
     const style = getComputedStyle(node);
-    return { height: node.getBoundingClientRect().height, size: style.fontSize, padding: style.padding, radius: style.borderRadius, border: style.borderWidth, align: style.textAlign, chevron: getComputedStyle(node.querySelector('.app-select-chevron')).right, icon: Boolean(node.querySelector('svg.lucide-chevron-down')) };
+    return { height: node.getBoundingClientRect().height, size: style.fontSize, padding: style.padding, radius: style.borderRadius, border: style.borderWidth, align: style.textAlign, icon: Boolean(node.querySelector('svg')) };
   }));
   for (const style of styles) {
     assert.equal(style.height, 40, `${label}: inconsistent select height`);
     assert.equal(style.size, "16px", `${label}: inconsistent select type`);
-    assert.equal(style.padding, "8px 32px", `${label}: inconsistent select padding`);
+    assert.equal(style.padding, "8px 14px", `${label}: inconsistent select padding`);
     assert.equal(style.radius, "6px", `${label}: inconsistent select radius`);
     assert.equal(style.border, "1px", `${label}: inconsistent select border`);
     assert.equal(style.align, "center", `${label}: inconsistent selected-label alignment`);
-    assert.equal(style.chevron, "14px", `${label}: inconsistent chevron inset`);
-    assert.ok(style.icon, `${label}: missing shared chevron`);
+    assert.equal(style.icon, false, `${label}: select trigger must contain only its label`);
   }
 }
 

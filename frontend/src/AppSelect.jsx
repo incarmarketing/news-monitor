@@ -27,7 +27,6 @@ export default function AppSelect({ children, value, defaultValue = "", onChange
         title={props.title || current?.text} onClick={event => { event.stopPropagation(); props.onClick?.(event); }}>
         <span className="app-select-value"><Select.Value placeholder="선택" /></span>
         <span className="app-select-sizer" aria-hidden="true">{options.map(option => <span key={option.value}>{option.text}</span>)}</span>
-        <Select.Icon className="app-select-chevron"><ChevronDown aria-hidden="true" /></Select.Icon>
       </Select.Trigger>
       <Select.Portal container={portalContainer || undefined}>
         <Select.Content className="app-select-content" position="popper" align="start" sideOffset={6} collisionPadding={16}
