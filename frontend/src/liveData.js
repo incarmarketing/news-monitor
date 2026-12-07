@@ -1116,7 +1116,7 @@ async function loadStaticOperationalData() {
   for (const path of STATIC_DATA_PATHS) {
     try {
       const payload = await fetchJson(path);
-      const articles = Array.isArray(payload?.articles) ? deduplicateArticles(payload.articles.map(normalizeArticle).filter(Boolean)) : [];
+      const articles = normalizeMonitoringSourceRows(payload?.articles);
       const reportRuns = Array.isArray(payload?.report_runs) ? payload.report_runs.map(normalizeReportRun) : [];
       const jobRuns = Array.isArray(payload?.job_runs) ? payload.job_runs.map(normalizeJobRun) : [];
       if (!articles.length && !reportRuns.length) continue;
@@ -1165,9 +1165,7 @@ function normalizeCoreSnapshotResponse(snapshot, base, session) {
   normalizeOperationalStatusPayload(snapshot);
   const payload = snapshot?.data && typeof snapshot.data === "object" ? snapshot.data : {};
   const warnings = Array.isArray(snapshot?.warnings) ? snapshot.warnings : [];
-  const articles = Array.isArray(payload.articles)
-    ? deduplicateArticles(payload.articles.map(normalizeArticle).filter(Boolean))
-    : [];
+  const articles = normalizeMonitoringSourceRows(payload.articles);
 
   return {
     scraps: [],
@@ -1671,6 +1669,10 @@ function normalizeScrap(row) {
     ...article,
     scrapedAt: row?.created_at ? String(row.created_at).slice(0, 10) : "",
   };
+}
+
+export function normalizeMonitoringSourceRows(rows) {
+  return Array.isArray(rows) ? deduplicateArticles(rows.map(normalizeArticle).filter(Boolean)) : [];
 }
 
 function normalizeArticle(row) {

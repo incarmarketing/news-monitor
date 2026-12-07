@@ -48,6 +48,7 @@ import {
   loadOperationalData,
   loadOperationalChanges,
   loadGithubWorkflowHealth,
+  normalizeMonitoringSourceRows,
   saveArticleScrap,
   saveCachedCoreSnapshot,
   saveClassificationFeedback,
@@ -77,7 +78,7 @@ import { DashboardAnalysis, DashboardDialog, DashboardOperationsStrip, Dashboard
 import { articleClock, priorityDisplayRows } from "./dashboardPresentation.js";
 import "./dashboard-workbench.css";
 import MonitoringWorkbench from "./MonitoringWorkbench.jsx";
-import { monitoringCategoryCounts, monitoringCategoryKey } from "./monitoringPresentation.js";
+import { monitoringCategories, monitoringCategoryCounts, monitoringCategoryKey, monitoringTones } from "./monitoringPresentation.js";
 import { hasSubstantiveOwnEvidence, isCreditOnlyCompanyReference, stripSourceCredits } from "./companyReference.js";
 import NewsroomChart from "./NewsroomChart.jsx";
 import { refreshFailureMessage } from "./refreshPresentation.js";
@@ -122,7 +123,7 @@ function preloadFeatureSection(sectionId) {
 }
 
 const chartColors = ["#7b901c", "#738d70", "#bd744d", "#787b7c", "#525953"];
-const TONE_FILTER_OPTIONS = ["긍정", "중립", "주의", "부정", "제외"];
+const TONE_FILTER_OPTIONS = monitoringTones.map(({ label }) => label);
 const TONE_SORT_WEIGHT = new Map(TONE_FILTER_OPTIONS.map((label, index) => [label, index]));
 const PRESS_INFLUENCE_LIMIT = 6;
 
@@ -7441,10 +7442,34 @@ function selectRealtimeArticlesBootstrap(articles = [], scopeDate = "") {
     .map((row) => row.article);
 }
 
-const rootElement = document.getElementById("root");
-const appRoot = import.meta.hot && window.__INCAR_APP_ROOT__
-  ? window.__INCAR_APP_ROOT__
-  : createRoot(rootElement);
-if (import.meta.hot) window.__INCAR_APP_ROOT__ = appRoot;
-appRoot.render(<UiFontBootstrap><App /></UiFontBootstrap>);
+// The Pages exporter uses the same normalization and visibility rules as the monitoring list.
+export function projectPublicMonitoringArticles(rows) {
+  const tones = monitoringTones.filter(({ key }) => key !== "exclude");
+  const toneKeys = new Map(tones.map(({ key, label }) => [label, key]));
+  return {
+    categories: monitoringCategories.filter(({ key }) => key !== "exclude"),
+    tones,
+    articles: normalizeMonitoringSourceRows(rows).flatMap((row) => {
+      const article = normalizeArticleDisplay(row);
+      const category = monitoringCategoryKey(article.category);
+      const tone = toneKeys.get(article.tone);
+      if (!isMonitoringFeedArticle(article) || category === "exclude" || !tone) return [];
+      return [{
+        id: article.id, date: article.date, publishedAt: article.pubDate,
+        title: displayHeadline(article), url: article.link, source: article.source,
+        summary: article.summary || article.summaryLines?.join(" ") || "",
+        keyword: article.keyword, category, tone, risk: article.riskLevel,
+        priority: isDashboardPriorityArticle(article), clusterSize: article.clusterSize,
+      }];
+    }),
+  };
+}
+
+if (typeof document !== "undefined") {
+  const appRoot = import.meta.hot && window.__INCAR_APP_ROOT__
+    ? window.__INCAR_APP_ROOT__
+    : createRoot(document.getElementById("root"));
+  if (import.meta.hot) window.__INCAR_APP_ROOT__ = appRoot;
+  appRoot.render(<UiFontBootstrap><App /></UiFontBootstrap>);
+}
 
