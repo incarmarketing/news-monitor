@@ -1,4 +1,4 @@
-import { isInsurerOnlyContext } from "./articleSector.js";
+import { monitoringCategories, monitoringCategoryKey } from "./monitoringPresentation.js";
 
 const TONE_RANK = Object.freeze({
   negative: 4,
@@ -22,38 +22,12 @@ function hasRiskLevel(levels, expected) {
 }
 
 /**
- * Maps normalized article records to the four dashboard momentum series.
- * Canonical AI context wins over localized labels so competitor records do
- * not disappear into the generic insurer series after UI normalization.
+ * Uses the same final primary category as monitoring, without reclassifying
+ * company mentions or headline keywords as another category.
  */
 export function classifyDashboardArticleSeries(article = {}) {
-  const canonical = String(article?.aiContext?.category || "").trim().toLowerCase();
-  const category = String(article?.category || "").trim();
-  const context = `${article?.title || ""} ${article?.keyword || ""} ${article?.summary || ""}`;
-
-  if (
-    article?.ownMentioned === true
-    || article?.aiContext?.ownMentioned === true
-    || canonical === "own"
-    || /당사/.test(category)
-  ) return "own";
-
-  if (
-    canonical === "regulation"
-    || canonical === "policy"
-    || /정책|규제|금융당국/.test(category)
-  ) return "regulation";
-
-  if (canonical === "competitor" && isInsurerOnlyContext(article)) return "insurance";
-
-  if (
-    canonical === "competitor"
-    || canonical === "ga"
-    || /GA|경쟁/.test(category)
-    || /(?:^|\s)GA(?:\s|$)|법인보험대리점|보험대리점|글로벌금융판매|지에이코리아|에이플러스에셋|영진에셋|메가(?:금융|인포)?에셋/.test(context)
-  ) return "ga";
-
-  return "insurance";
+  const category = monitoringCategoryKey(article.category);
+  return category === "policy" ? "regulation" : category;
 }
 
 /**
@@ -63,12 +37,10 @@ export function classifyDashboardArticleSeries(article = {}) {
  */
 export function buildDashboardCompositionRows(momentumRows = []) {
   const latest = Array.isArray(momentumRows) ? momentumRows.at(-1) || {} : {};
-  return [
-    { name: "당사", value: Number(latest.own || 0) },
-    { name: "GA", value: Number(latest.ga || 0) },
-    { name: "보험사", value: Number(latest.insurance || 0) },
-    { name: "정책/규제", value: Number(latest.regulation || 0) },
-  ];
+  return monitoringCategories.map(({ key, label }) => ({
+    name: label,
+    value: Number(latest[key === "policy" ? "regulation" : key] || 0),
+  }));
 }
 
 /**
@@ -240,8 +212,11 @@ function reportRunMomentum(row = {}) {
   const rawOwn = metricNumber(categories, ["own", "당사"]);
   const rawGa = metricNumber(categories, ["competitor", "ga", "GA", "경쟁사"]);
   const rawRegulation = metricNumber(categories, ["regulation", "policy", "정책", "규제", "정책/규제"]);
-  const rawInsurance = metricNumber(categories, ["industry", "insurance", "보험사", "업계동향", "sponsorship", "other", "기타"]);
-  const categoryTotal = rawOwn + rawGa + rawRegulation + rawInsurance;
+  const rawInsurance = metricNumber(categories, ["industry", "insurance", "보험사", "보험업계", "업계동향"]);
+  const rawSponsorship = metricNumber(categories, ["sponsorship", "스폰서십"]);
+  const rawOther = metricNumber(categories, ["other", "기타"]);
+  const rawExclude = metricNumber(categories, ["exclude", "제외"]);
+  const categoryTotal = rawOwn + rawGa + rawRegulation + rawInsurance + rawSponsorship + rawOther + rawExclude;
   const collected = Math.max(categoryTotal, Number(metrics.total_collected || 0));
   const analyzed = Math.max(0, Number(metrics.total_after_cluster || 0)) || collected;
   const toneTotal = Math.max(1, Object.values(tones).reduce((sum, value) => sum + Math.max(0, Number(value || 0)), 0));
@@ -251,7 +226,7 @@ function reportRunMomentum(row = {}) {
   const totalCaution = scaleMetric(tones.caution, toneTotal, analyzed);
   const externalNegative = Math.max(0, totalNegative - ownNegative);
   const externalCaution = Math.max(0, totalCaution - ownCaution);
-  const externalCategoryTotal = Math.max(1, rawGa + rawInsurance + rawRegulation);
+  const externalCategoryTotal = Math.max(1, categoryTotal - rawOwn);
   const policyShare = rawRegulation / externalCategoryTotal;
   const policyNegative = Math.round(externalNegative * policyShare);
   const policyCaution = Math.round(externalCaution * policyShare);
@@ -261,6 +236,9 @@ function reportRunMomentum(row = {}) {
     ga: scaleMetric(rawGa, collected, analyzed),
     insurance: scaleMetric(rawInsurance, collected, analyzed),
     regulation: scaleMetric(rawRegulation, collected, analyzed),
+    sponsorship: scaleMetric(rawSponsorship, collected, analyzed),
+    other: scaleMetric(rawOther, collected, analyzed),
+    exclude: scaleMetric(rawExclude, collected, analyzed),
     ownNegative,
     ownCaution,
     policyNegative,
@@ -296,6 +274,9 @@ export function mergeDashboardMomentumWithReportRuns(articleRows = [], reportRun
       ga: 0,
       insurance: 0,
       regulation: 0,
+      sponsorship: 0,
+      other: 0,
+      exclude: 0,
       ownNegative: 0,
       ownCaution: 0,
       policyNegative: 0,

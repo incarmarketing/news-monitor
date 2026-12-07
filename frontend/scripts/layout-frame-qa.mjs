@@ -45,7 +45,7 @@ try {
           const rect = node => { const box = node.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(value => Math.round(value * 100) / 100); };
           const boxes = Object.fromEntries((selectors[section] || []).flatMap(selector => [...main.querySelectorAll(selector)].map((node, index) => [index ? `${selector}[${index}]` : selector, rect(node)])));
           const charts = [...main.querySelectorAll(".newsroom-chart")].map(node => ({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight), viewBox: node.querySelector("svg.dashboard-svg-chart")?.getAttribute("viewBox") }));
-          const frame = { section, main: rect(main), header: rect(document.querySelector(".newsroom-masthead")), boxes, charts, documentHeight: document.documentElement.scrollHeight };
+          const frame = { section, main: rect(main), header: rect(document.querySelector(".newsroom-masthead")), boxes, charts, scrollY: window.scrollY, documentHeight: document.documentElement.scrollHeight };
           if (JSON.stringify(frame) !== JSON.stringify(window.__layoutFrames.at(-1))) window.__layoutFrames.push(frame);
         }
         requestAnimationFrame(read);
@@ -92,7 +92,9 @@ try {
           assert.deepEqual(frame.main, first.main, `${label}: workspace changed between paints`);
           assert.ok(frame.documentHeight <= height + 1, `${label}: data arrival added document scrolling`);
         }
-        assert.deepEqual(frame.header, first.header, `${label}: masthead moved`);
+        // Mobile form focus may scroll the page; compare its document position.
+        const headerPosition = value => value.header.map((position, index) => position + (index === 1 && width < 1201 && section !== "overview" ? value.scrollY : 0));
+        assert.deepEqual(headerPosition(frame), headerPosition(first), `${label}: masthead moved`);
         for (const [selector, box] of Object.entries(first.boxes)) {
           const next = frame.boxes[selector];
           assert.ok(next, `${label}: missing ${selector}`);
@@ -133,6 +135,8 @@ try {
     assert.ok(await page.getByRole("button", { name: "키워드 문맥", exact: true }).evaluate(node => node.classList.contains("active")), "management return lost its tab");
     if (width >= 1201) assert.equal(await panel.evaluate(node => node.scrollTop), position, "management return lost its scroll position");
     await page.locator('[data-section="overview"]').click();
+    // Keep the refresh button fully visible before measuring refresh-induced movement.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.evaluate(() => { window.__leaveLayout(); window.__captureLayout("overview"); }); revision++;
     await page.evaluate(() => window.__resumeLayout()); await page.waitForTimeout(1800);
     await check("overview", "background refresh after 20 minutes");

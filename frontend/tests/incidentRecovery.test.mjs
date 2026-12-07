@@ -55,12 +55,12 @@ test("database outage uses the published current-day backup, retaining its real 
   assert.ok(!requests.some(url => url.includes("/rest/v1/news_articles")));
 });
 
-test("insurer mentions are not insurance-agency evidence", () => {
-  const article = { title: "3954만개 계정 털린 티빙도 의무보험뿐…커지는 사이버보험 필요성", summary: "KB손해보험이 판매하는 개인정보배상책임보험", category: "GA", aiContext: { category: "competitor" } };
+test("dashboard preserves the final insurer classification resolved during ingestion", () => {
+  const article = { title: "3954만개 계정 털린 티빙도 의무보험뿐…커지는 사이버보험 필요성", summary: "KB손해보험이 판매하는 개인정보배상책임보험", category: "보험사", aiContext: { category: "competitor" } };
   assert.equal(classifyDashboardArticleSeries(article), "insurance");
-  assert.equal(classifyDashboardArticleSeries({ ...article, title: "KB손해보험, GA 보험대리점 교육 지원" }), "ga");
-  assert.equal(classifyDashboardArticleSeries({ ...article, title: "한화생명금융서비스 영업 전략" }), "ga");
-  assert.equal(classifyDashboardArticleSeries({ ...article, aiContext: { category: "regulation" } }), "regulation");
+  assert.equal(classifyDashboardArticleSeries({ ...article, category: "GA", title: "KB손해보험, GA 보험대리점 교육 지원" }), "ga");
+  assert.equal(classifyDashboardArticleSeries({ ...article, category: "GA", title: "한화생명금융서비스 영업 전략" }), "ga");
+  assert.equal(classifyDashboardArticleSeries({ ...article, category: "정책/규제", aiContext: { category: "competitor" } }), "regulation");
 });
 
 test("edge snapshot rejects failed article queries even when an empty array was allocated", () => {

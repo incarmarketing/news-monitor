@@ -256,17 +256,13 @@ function App() {
   const [workFailed, setWorkFailed] = useState(false);
   const [workNoticeDismissed, setWorkNoticeDismissed] = useState(false);
   const [workflowHealth, setWorkflowHealth] = useState({ status: "deferred", workflows: [] });
-  const [dashboardSnapshot, setDashboardSnapshot] = useState(() => {
-    const cachedArticles = Array.isArray(initialCachedCore?.articles) ? initialCachedCore.articles : [];
-    const contextArticles = lastNDays(cachedArticles, 8).slice(0, 500);
-    const realtimeArticles = selectRealtimeArticlesBootstrap(contextArticles);
-    return {
-      contextArticles,
-      realtimeArticles,
-      data: buildDisconnectedPeriodData(periodData.daily),
-      ready: false,
-    };
-  });
+  const [dashboardSnapshot, setDashboardSnapshot] = useState(() => ({
+    contextArticles: [],
+    realtimeArticles: [],
+    scopeDate: "",
+    data: buildDisconnectedPeriodData(periodData.daily),
+    ready: false,
+  }));
   const workTimers = useRef([]);
   const refreshGeneration = useRef(0);
   const routeGeneration = useRef(0);
@@ -566,26 +562,35 @@ function App() {
   const scraps = Array.isArray(operations.scraps) ? operations.scraps : [];
   useEffect(() => {
     if (operations.status === "loading") return undefined;
-    let cancelled = false;
-    const buildSnapshot = () => {
-      const contextArticles = lastNDays(coreArticles, 8).slice(0, 500);
-      // Isolate the active reporting day with the cheap raw-data path first.
-      // The full classifier then runs only for that day instead of all eight
-      // days, keeping dashboard navigation responsive on a large article DB.
-      const realtimeArticles = selectRealtimeArticles(selectRealtimeArticlesBootstrap(contextArticles));
-      const nextData = composeRealtimeData(periodData.daily, realtimeArticles, liveConnected);
-      if (!cancelled) setDashboardSnapshot({ contextArticles, realtimeArticles, data: nextData, ready: true });
+    const controller = new AbortController();
+    const buildSnapshot = async () => {
+      try {
+        // Count the full monitoring population; only ranking candidates are capped.
+        const candidates = lastNDays(coreArticles.filter((article) => !isOfficialRegulatorSource(article.source)), 8);
+        const scopeDate = latestArticleDate(candidates);
+        const normalized = await mapCooperatively(candidates, (article) => {
+          const row = normalizeArticleDisplay(article);
+          return isMonitoringFeedArticle(row) ? row : null;
+        }, { signal: controller.signal });
+        const contextArticles = normalized.filter(Boolean);
+        const dailyArticles = selectRealtimeArticlesBootstrap(contextArticles, scopeDate);
+        const realtimeArticles = selectRealtimeArticles(dailyArticles);
+        const nextData = composeRealtimeData(periodData.daily, dailyArticles, liveConnected, realtimeArticles);
+        if (!controller.signal.aborted) setDashboardSnapshot({ contextArticles, realtimeArticles, scopeDate, data: nextData, ready: true });
+      } catch (error) {
+        if (error.name !== "AbortError") throw error;
+      }
     };
     if (typeof window.requestIdleCallback === "function") {
       const idleId = window.requestIdleCallback(buildSnapshot, { timeout: 1200 });
       return () => {
-        cancelled = true;
+        controller.abort();
         window.cancelIdleCallback?.(idleId);
       };
     }
     const timer = window.setTimeout(buildSnapshot, 0);
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [coreArticles, liveConnected, operations.status]);
@@ -863,6 +868,7 @@ function App() {
         data={realtimeData}
         articles={realtimeArticles}
         allArticles={dashboardContextArticles}
+        scopeDate={dashboardSnapshot.scopeDate}
         notifications={notifications}
         setActiveSection={navigateSection}
         onOpenMonitoring={openMonitoring}
@@ -1017,7 +1023,7 @@ function LoginDialog({ open, onClose, onLoggedIn }) {
 
 const MemoizedOverview = React.memo(Overview);
 
-function Overview({ data, articles, allArticles = [], notifications, setActiveSection, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
+function Overview({ data, articles, allArticles = [], scopeDate = "", notifications, setActiveSection, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
   const { summary } = data;
   const [issueSort, setIssueSort] = useState("risk");
   const [slackHistoryOpen, setSlackHistoryOpen] = useState(false);
@@ -1037,9 +1043,9 @@ function Overview({ data, articles, allArticles = [], notifications, setActiveSe
   const reportHealth = operationsHealth.items.find((item) => item.title === "일일보고서");
   const notificationHealth = operationsHealth.items.find((item) => item.title === "발송");
   const momentumRows = useMemo(() => {
-    const articleRows = buildDashboardMomentum(allArticles.length ? allArticles : articles);
+    const articleRows = buildDashboardMomentum(allArticles.length ? allArticles : articles, scopeDate);
     return mergeDashboardMomentumWithReportRuns(articleRows, operations?.reportRuns || []);
-  }, [allArticles, articles, operations?.reportRuns]);
+  }, [allArticles, articles, scopeDate, operations?.reportRuns]);
   const compositionRows = useMemo(() => buildDashboardCompositionRows(momentumRows), [momentumRows]);
   // composePeriodData already returns a ranked, deduplicated issue list.
   // Re-grouping it here repeated the most expensive classification path on
@@ -1086,7 +1092,7 @@ function Overview({ data, articles, allArticles = [], notifications, setActiveSe
 
       <DashboardPriorityTable active={active} rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
       <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setSlackHistoryOpen(true)} />
-      <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} categoryLabel={displayDashboardCategory} />
+      <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} />
       {riskHistoryOpen && <DashboardDialog title="최근 7일 전체 리스크" onClose={() => setRiskHistoryOpen(false)}><DashboardLeadSparkline rows={momentumRows} /></DashboardDialog>}
       {slackHistoryOpen && (
         <NotificationHistoryDialog
@@ -1122,7 +1128,7 @@ function DashboardEditorialHeader() {
 function DashboardKpiStrip({ summary = {}, onOpenMonitoring, onOpenRisk, loading = false }) {
   const rows = [
     { label: "기사", value: Number(summary.analyzed || 0).toLocaleString("ko-KR"), meta: "건", Icon: Newspaper, preset: {} },
-    { label: "당사", value: Number(summary.ownMentions || 0).toLocaleString("ko-KR"), meta: "건", Icon: Users, className: "own", preset: { ownOnly: true } },
+    { label: "당사언급", value: Number(summary.ownMentions || 0).toLocaleString("ko-KR"), meta: "건", Icon: Users, className: "own", preset: { ownOnly: true } },
     { label: "부정", value: Number(summary.ownNegative || 0).toLocaleString("ko-KR"), meta: "즉시 확인", Icon: TrendingDown, className: "negative", preset: { tone: "부정" } },
     { label: "주의", value: Number(summary.caution || 0).toLocaleString("ko-KR"), meta: "관찰 기사", Icon: AlertTriangle, className: "caution", preset: { tone: "주의" } },
     { label: "리스크", value: summary.risk || "LOW", meta: "당사 기준", Icon: ShieldCheck, className: `risk-${String(summary.risk || "low").toLowerCase()}`, onClick: onOpenRisk },
@@ -1176,9 +1182,9 @@ function dashboardDisplayScore(issue = {}) {
   return dashboardRiskIndex(issue);
 }
 
-function buildDashboardMomentum(articles = []) {
+function buildDashboardMomentum(articles = [], scopeDate = "") {
   const dated = articles.filter((article) => rowDateKey(article));
-  const endDate = latestArticleDate(dated);
+  const endDate = scopeDate || latestArticleDate(dated);
   const dates = endDate
     ? Array.from({ length: 7 }, (_, index) => addDaysToDateKey(endDate, index - 6))
     : [];
@@ -1189,6 +1195,9 @@ function buildDashboardMomentum(articles = []) {
     ga: 0,
     insurance: 0,
     regulation: 0,
+    sponsorship: 0,
+    other: 0,
+    exclude: 0,
     ownNegative: 0,
     ownCaution: 0,
     policyNegative: 0,
@@ -1208,13 +1217,14 @@ function buildDashboardMomentum(articles = []) {
     if (seenRiskArticles.has(riskKey)) return;
     seenRiskArticles.add(riskKey);
     if (!isDashboardPriorityArticle(article)) return;
+    const ownRisk = series === "own" || isOwnArticle(article);
     const tone = displayTone(article.tone);
     if (tone === "부정") {
-      if (series === "own") bucket.ownNegative += 1;
+      if (ownRisk) bucket.ownNegative += 1;
       else if (series === "regulation") bucket.policyNegative += 1;
       else bucket.industryNegative += 1;
     } else if (tone === "주의") {
-      if (series === "own") bucket.ownCaution += 1;
+      if (ownRisk) bucket.ownCaution += 1;
       else if (series === "regulation") bucket.policyCaution += 1;
       else bucket.industryCaution += 1;
     }
@@ -1550,7 +1560,7 @@ function Monitoring({
         if (effectiveStartDate && articleDate && articleDate < effectiveStartDate) return false;
         if (effectiveEndDate && articleDate && articleDate > effectiveEndDate) return false;
       }
-      return isUsableMonitoringArticle(article);
+      return isMonitoringFeedArticle(article);
     });
   }, [workingArticles, effectiveEndDate, effectiveStartDate, focusPreset, query]);
   const deferredRegularArticles = useDeferredValue(regularArticles);
@@ -7120,6 +7130,10 @@ function isUsableArticle(article) {
   return memoizedArticleValue(article, "usable", () => article && article.tone !== "제외" && article.category !== "제외" && !isStockListingNoiseArticle(article) && !isExternalInsuranceNoiseArticle(article) && !isGeneralFinanceNoiseArticle(article) && !isIncidentalInsuranceMentionArticle(article) && !isAdminAgencyNoiseArticle(article) && !isPublicHealthInsuranceNoiseArticle(article) && !isNonInsuranceInvestmentMisconductNoiseArticle(article) && !isAmbiguousCompetitorHomonymNoiseArticle(article) && !isSportsOccupationInsuranceAgentNoiseArticle(article) && !isStockMarketSectorNoiseArticle(article) && !isEntertainmentMarketingNoiseArticle(article) && !isCelebInsuranceAgentNoiseArticle(article) && !isPoliticalMediaDigestNoiseArticle(article) && !isCommunityEventAttendeeNoiseArticle(article) && !isSportsSponsorshipIncidentalNoiseArticle(article) && !isOverseasLocalInsuranceNoiseArticle(article) && !isForeignMacroInsuranceIncidentalNoiseArticle(article) && !isExternalGeopoliticalShippingNoiseArticle(article) && !isOwnSponsoredSportsNoiseArticle(article) && !isGeneralSportsNoiseArticle(article));
 }
 
+function isMonitoringFeedArticle(article) {
+  return !isOfficialRegulatorSource(article.source) && isUsableMonitoringArticle(article);
+}
+
 function isUsableMonitoringArticle(article) {
   return memoizedArticleValue(article, "monitoringUsable", () => article && !isExternalInsuranceNoiseArticle(article) && !isGeneralFinanceNoiseArticle(article) && !isIncidentalInsuranceMentionArticle(article) && !isAdminAgencyNoiseArticle(article) && !isPublicHealthInsuranceNoiseArticle(article) && !isNonInsuranceInvestmentMisconductNoiseArticle(article) && !isAmbiguousCompetitorHomonymNoiseArticle(article) && !isSportsOccupationInsuranceAgentNoiseArticle(article) && !isStockMarketSectorNoiseArticle(article) && !isEntertainmentMarketingNoiseArticle(article) && !isCelebInsuranceAgentNoiseArticle(article) && !isPoliticalMediaDigestNoiseArticle(article) && !isCommunityEventAttendeeNoiseArticle(article) && !isSportsSponsorshipIncidentalNoiseArticle(article) && !isOverseasLocalInsuranceNoiseArticle(article) && !isForeignMacroInsuranceIncidentalNoiseArticle(article) && !isExternalGeopoliticalShippingNoiseArticle(article) && !isOwnSponsoredSportsNoiseArticle(article) && !isStockListingNoiseArticle(article) && !isGeneralSportsNoiseArticle(article));
 }
@@ -7389,7 +7403,7 @@ function formatMoney(value) {
   return `${amount.toLocaleString("ko-KR")}원`;
 }
 
-function composeRealtimeData(base, articles, liveConnected = false) {
+function composeRealtimeData(base, articles, liveConnected = false, priorityArticles = articles) {
   if (!liveConnected) {
     return buildDisconnectedPeriodData(base);
   }
@@ -7397,19 +7411,31 @@ function composeRealtimeData(base, articles, liveConnected = false) {
   if (!realtimeArticles.length) {
     return buildDisconnectedPeriodData(base, "당일 기준으로 표시할 운영 기사가 없습니다.");
   }
+  const result = composePeriodData(base, priorityArticles, [], true);
+  const ownMentions = realtimeArticles.filter(isOwnArticle).length;
+  const ownNegative = realtimeArticles.filter((article) => isOwnArticle(article) && article.tone === "부정").length;
   return {
-    ...composePeriodData(base, realtimeArticles, [], true),
+    ...result,
+    summary: {
+      ...result.summary,
+      collected: realtimeArticles.length,
+      analyzed: realtimeArticles.length,
+      ownMentions,
+      ownNegative,
+      caution: realtimeArticles.filter((article) => article.tone === "주의").length,
+      risk: ownNegative >= 3 ? "HIGH" : ownNegative > 0 ? "MEDIUM" : "LOW",
+    },
     label: "대시보드",
     scope: realtimeArticles[0]?.date ? `${realtimeArticles[0].date} 당일 기사` : "당일 기사",
   };
 }
 
-function selectRealtimeArticlesBootstrap(articles = []) {
+function selectRealtimeArticlesBootstrap(articles = [], scopeDate = "") {
   const todayKey = formatKstDateKey(new Date());
   const datedArticles = articles
     .map((article) => ({ article, dateKey: articleDashboardDateKey(article) }))
     .filter((row) => row.dateKey);
-  let targetDate = datedArticles.some((row) => row.dateKey === todayKey) ? todayKey : "";
+  let targetDate = scopeDate || (datedArticles.some((row) => row.dateKey === todayKey) ? todayKey : "");
   if (!targetDate) {
     datedArticles.forEach(({ dateKey }) => {
       if (!targetDate || dateKey > targetDate) targetDate = dateKey;
@@ -7417,8 +7443,7 @@ function selectRealtimeArticlesBootstrap(articles = []) {
   }
   return datedArticles
     .filter((row) => row.dateKey === targetDate)
-    .map((row) => row.article)
-    .slice(0, 240);
+    .map((row) => row.article);
 }
 
 const rootElement = document.getElementById("root");

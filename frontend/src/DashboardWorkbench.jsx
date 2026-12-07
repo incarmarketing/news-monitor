@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, X } from "lucide-react";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
-import { formatDashboardCompositionShare } from "./dashboardRisk.js";
+import { buildDashboardCompositionRows, formatDashboardCompositionShare } from "./dashboardRisk.js";
 import { dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
 import slackMarkUrl from "./assets/slack-mark.png";
 import AppSelect from "./AppSelect.jsx";
@@ -37,23 +37,25 @@ export function DashboardOperationsStrip({ watchHealth, notificationHealth, repo
   </section>;
 }
 
-export function DashboardAnalysis({ rows, compositionRows, Chart, categoryLabel, active = true }) {
+export function DashboardAnalysis({ rows, compositionRows, Chart, active = true }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const latest = rows.at(-1) || {};
   const previous = rows.at(-2) || {};
-  const categories = compositionRows.map((item) => ({ ...item, name: categoryLabel(item.name) }));
+  const categories = compositionRows;
+  const previousCategories = buildDashboardCompositionRows([previous]);
   const total = categories.reduce((sum, item) => sum + Number(item.value || 0), 0);
+  const otherTotal = total - dashboardSeries.reduce((sum, item) => sum + Number(latest[item.key] || 0), 0);
   return <section className="desk-analysis" aria-label="기사 흐름과 분포">
-    <header className="desk-section-heading"><h2>최근 7일 기사 흐름</h2><span>오늘 {total.toLocaleString("ko-KR")}건</span><button type="button" onClick={() => setDetailsOpen(true)} title="분류별 건수와 전일 대비 현황">현황<ChevronRight /></button></header>
+    <header className="desk-section-heading"><h2>최근 7일 기사 흐름</h2><span>오늘 {total.toLocaleString("ko-KR")}건{otherTotal > 0 ? ` · 그 외 ${otherTotal.toLocaleString("ko-KR")}건` : ""}</span><button type="button" onClick={() => setDetailsOpen(true)} title="분류별 건수와 전일 대비 현황">현황<ChevronRight /></button></header>
     <div className="desk-small-multiples">{dashboardSeries.map(item => <section key={item.key} aria-label={`${item.label} 기사 흐름`}>
       <h3><i style={{ background: item.color }} />{item.label}<strong><span className="desk-series-count">{Number(latest[item.key] || 0).toLocaleString("ko-KR")}</span><small>건</small></strong></h3>
       <div className="desk-chart">{rows.length ? <Chart active={active} rows={rows} series={[item]} compact ariaLabel={`${item.label} 최근 7일 기사 수`} /> : <p className="desk-empty">집계 데이터가 없습니다.</p>}</div>
     </section>)}</div>
     {detailsOpen && <DashboardDialog title={`${latest.dateLabel || "오늘"} 분류별 현황`} onClose={() => setDetailsOpen(false)}>
-      <table className="desk-delta-table"><thead><tr><th>구분</th><th>오늘</th><th>비중</th><th>전일 대비</th></tr></thead><tbody>{dashboardSeries.map((item) => {
-        const count = Number(latest[item.key] || 0);
-        const delta = count - Number(previous[item.key] || 0);
-        return <tr key={item.key}><th scope="row">{item.label}</th><td>{count}건</td><td>{formatDashboardCompositionShare(count, total || 1)}</td><td>{delta ? `${delta > 0 ? "증가" : "감소"} ${Math.abs(delta)}건` : "변동 없음"}</td></tr>;
+      <table className="desk-delta-table"><thead><tr><th>구분</th><th>오늘</th><th>비중</th><th>전일 대비</th></tr></thead><tbody>{categories.map((item, index) => {
+        const count = item.value;
+        const delta = count - previousCategories[index].value;
+        return <tr key={item.name}><th scope="row">{item.name}</th><td>{count}건</td><td>{formatDashboardCompositionShare(count, total || 1)}</td><td>{delta ? `${delta > 0 ? "증가" : "감소"} ${Math.abs(delta)}건` : "변동 없음"}</td></tr>;
       })}</tbody></table>
     </DashboardDialog>}
   </section>;

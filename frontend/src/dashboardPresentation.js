@@ -1,8 +1,8 @@
 export const dashboardSeries = [
   { key: "own", color: "#7b901c", label: "당사" },
   { key: "ga", color: "#738d70", label: "GA" },
-  { key: "insurance", color: "#bd744d", label: "보험사" },
-  { key: "regulation", color: "#787b7c", label: "정책/규제" },
+  { key: "insurance", color: "#bd744d", label: "보험업계" },
+  { key: "regulation", color: "#787b7c", label: "정책" },
 ];
 
 export function reportSlotPresentation(health) {

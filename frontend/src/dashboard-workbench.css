@@ -11,6 +11,7 @@
 .editorial-kpi-strip button > span { display: flex; align-items: center; gap: 6px; }
 .editorial-kpi-strip button + button::before { content: "·"; width: 10px; height: 28px; line-height: 28px; flex: none; text-align: center; margin-right: 8px; }
 .editorial-kpi-strip small { display: inline-block; width: 2em; font-size: 18px; color: var(--ink-2); }
+.editorial-kpi-strip .own small { width: 4em; white-space: nowrap; }
 .editorial-kpi-strip button:last-child small { width: 3em; }
 .editorial-kpi-strip b { display: inline-grid; place-items: center; width: 48px; height: 32px; font-size: 23px; font-weight: 750; line-height: 1; }
 .editorial-kpi-strip button:last-child b { width: 84px; }

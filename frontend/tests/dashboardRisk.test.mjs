@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { monitoringCategories, monitoringCategoryCounts } from "../src/monitoringPresentation.js";
 
 import {
   buildDashboardCompositionRows,
@@ -76,13 +77,40 @@ test("daily risk index is capped at 100", () => {
   assert.equal(score, 100);
 });
 
-test("canonical competitor records are counted in the GA momentum series", () => {
+test("final monitoring category wins over stale context and GA headline keywords", () => {
   const series = classifyDashboardArticleSeries({
     category: "보험사",
     aiContext: { category: "competitor", ownMentioned: false },
     title: "GA 상반기 실적 비교",
   });
-  assert.equal(series, "ga");
+  assert.equal(series, "insurance");
+});
+
+test("company mentions do not replace an article's primary category", () => {
+  for (const category of ["other", "기타"]) {
+    assert.equal(classifyDashboardArticleSeries({
+      category, ownMentioned: true, aiContext: { category: "own", ownMentioned: true },
+      title: "GA, 연말을 이웃과 더 따뜻하게", summary: "인카금융서비스도 참여했다.",
+    }), "other");
+  }
+});
+
+test("dashboard and monitoring use identical mutually exclusive categories", () => {
+  const articles = [
+    { category: "own" }, { category: "당사" }, { category: "competitor" }, { category: "GA" },
+    { category: "industry" }, { category: "보험사" }, { category: "보험업계" },
+    { category: "policy" }, { category: "정책/규제" }, { category: "sponsorship" },
+    { category: "other", ownMentioned: true }, { category: "제외" }, { category: "unknown" },
+  ];
+  const bucket = {};
+  for (const article of articles) {
+    const series = classifyDashboardArticleSeries(article);
+    bucket[series] = (bucket[series] || 0) + 1;
+  }
+  const monitoring = monitoringCategoryCounts(articles);
+  const composition = buildDashboardCompositionRows([bucket]);
+  assert.deepEqual(composition, monitoringCategories.map(({ key, label }) => ({ name: label, value: monitoring[key] })));
+  assert.equal(composition.reduce((sum, row) => sum + row.value, 0), articles.length);
 });
 
 test("industry records remain in the insurer momentum series", () => {
@@ -115,8 +143,11 @@ test("composition rows reuse the latest momentum bucket without reclassifying", 
   assert.deepEqual(rows, [
     { name: "당사", value: 1 },
     { name: "GA", value: 9 },
-    { name: "보험사", value: 12 },
-    { name: "정책/규제", value: 17 },
+    { name: "보험업계", value: 12 },
+    { name: "정책", value: 17 },
+    { name: "스폰서십", value: 0 },
+    { name: "기타", value: 0 },
+    { name: "제외", value: 0 },
   ]);
   assert.equal(rows.reduce((sum, item) => sum + item.value, 0), 39);
 });
@@ -131,8 +162,11 @@ test("composition rows keep zero-value categories for a stable dashboard table",
   assert.deepEqual(buildDashboardCompositionRows([{ own: 1, insurance: 2 }]), [
     { name: "당사", value: 1 },
     { name: "GA", value: 0 },
-    { name: "보험사", value: 2 },
-    { name: "정책/규제", value: 0 },
+    { name: "보험업계", value: 2 },
+    { name: "정책", value: 0 },
+    { name: "스폰서십", value: 0 },
+    { name: "기타", value: 0 },
+    { name: "제외", value: 0 },
   ]);
 });
 
@@ -224,4 +258,20 @@ test("duplicate report executions use the latest run for each slot", () => {
   ]);
 
   assert.equal(rows[0].ga, 4);
+});
+
+test("historical other, sponsorship and excluded articles do not inflate insurance counts", () => {
+  const rows = mergeDashboardMomentumWithReportRuns([
+    { date: "2026-12-06" }, { date: "2026-12-07" },
+  ], [{
+    date: "2026-12-06", slot: "18", timestamp: "2026-12-06T18:10:00+09:00",
+    metrics: { total_collected: 10, total_after_cluster: 10,
+      by_category: { own: 1, competitor: 1, industry: 2, regulation: 1, sponsorship: 1, other: 3, exclude: 1 },
+    },
+  }]);
+  assert.equal(rows[0].insurance, 2);
+  assert.equal(rows[0].other, 3);
+  assert.equal(rows[0].sponsorship, 1);
+  assert.equal(rows[0].exclude, 1);
+  assert.equal(buildDashboardCompositionRows(rows.slice(0, 1)).reduce((sum, row) => sum + row.value, 0), 10);
 });
