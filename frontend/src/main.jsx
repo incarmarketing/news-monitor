@@ -1129,7 +1129,7 @@ function DashboardEditorialHeader() {
 function DashboardKpiStrip({ summary = {}, onOpenMonitoring, onOpenRisk, loading = false }) {
   const rows = [
     { label: "기사", value: Number(summary.analyzed || 0).toLocaleString("ko-KR"), meta: "건", Icon: Newspaper, preset: {} },
-    { label: "당사언급", value: Number(summary.ownMentions || 0).toLocaleString("ko-KR"), meta: "건", Icon: Users, className: "own", preset: { ownOnly: true } },
+    { label: "당사", value: Number(summary.ownPrimary || 0).toLocaleString("ko-KR"), meta: "건", Icon: Users, className: "own", preset: { category: "own" } },
     { label: "부정", value: Number(summary.ownNegative || 0).toLocaleString("ko-KR"), meta: "즉시 확인", Icon: TrendingDown, className: "negative", preset: { tone: "부정" } },
     { label: "주의", value: Number(summary.caution || 0).toLocaleString("ko-KR"), meta: "관찰 기사", Icon: AlertTriangle, className: "caution", preset: { tone: "주의" } },
     { label: "리스크", value: summary.risk || "LOW", meta: "당사 기준", Icon: ShieldCheck, className: `risk-${String(summary.risk || "low").toLowerCase()}`, onClick: onOpenRisk },
@@ -4183,6 +4183,7 @@ function buildDisconnectedPeriodData(base, headline = "운영 DB 로그인 후 �
       collected: 0,
       analyzed: 0,
       ownMentions: 0,
+      ownPrimary: 0,
       ownNegative: 0,
       caution: 0,
       gaInsurance: 0,
@@ -7405,6 +7406,7 @@ function composeRealtimeData(base, articles, liveConnected = false, priorityArti
   }
   const result = composePeriodData(base, priorityArticles, [], true);
   const ownMentions = realtimeArticles.filter(isOwnArticle).length;
+  const ownPrimary = monitoringCategoryCounts(realtimeArticles).own;
   const ownNegative = realtimeArticles.filter((article) => isOwnArticle(article) && article.tone === "부정").length;
   return {
     ...result,
@@ -7413,6 +7415,7 @@ function composeRealtimeData(base, articles, liveConnected = false, priorityArti
       collected: realtimeArticles.length,
       analyzed: realtimeArticles.length,
       ownMentions,
+      ownPrimary,
       ownNegative,
       caution: realtimeArticles.filter((article) => article.tone === "주의").length,
       risk: ownNegative >= 3 ? "HIGH" : ownNegative > 0 ? "MEDIUM" : "LOW",

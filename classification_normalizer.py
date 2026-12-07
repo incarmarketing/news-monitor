@@ -145,7 +145,9 @@ def normalize_article(article: dict, *, inplace: bool = False) -> dict:
         row["clipping_recommended"] = False
         row["clipping_reason"] = ""
         return row
-    if not row.get("_feedback_applied") and deterministic_risk.financial_performance_tone(row):
+    if (not row.get("_feedback_applied") and (
+            deterministic_risk.financial_performance_tone(row)
+            or deterministic_risk.social_contribution_evidence(row))):
         # Thin DB projections must not erase verified negative classifications merely
         # because their source body was intentionally omitted from the projection.
         if ((row.get("tone") or row.get("_tone")) == "negative" and row.get("classification_evidence")

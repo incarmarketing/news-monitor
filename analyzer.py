@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v10-source-credits-2026-12-07-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v11-source-social-2026-12-07-r1"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -739,6 +739,14 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
     """Enforce alert gates and downgrade stale/ambiguous direct-negative labels."""
     result = dict(context or {})
     contract = build_classification_contract(article, result)
+    if ("guardrail_own_social_contribution" in contract["classification_decision_path"]["matched_rule_keys"]
+            and not article.get("_feedback_applied")):
+        result.update(category="own", tone="positive", own_mentioned=True, negative_target="none",
+                      provider="rules:source-social-contribution-v1", confidence=0.995,
+                      evidence=deterministic_risk.social_contribution_evidence(article),
+                      reason="원문에서 당사가 기부·봉사·사회공헌 활동의 주체로 구체적으로 다뤄진 보도입니다.",
+                      clipping_recommended=True, clipping_reason="당사 사회공헌 활동을 다룬 긍정 보도입니다.")
+        contract = build_classification_contract(article, result)
     if contract["classification_decision_path"]["own_reference_type"] == "credit_only" and not article.get("_feedback_applied"):
         result.update(own_mentioned=False, negative_target="none", provider="rules:source-credit-v1",
                       reason="회사명은 자료협조·자료제공·사진 출처에만 있으며 당사를 다룬 본문 언급이 아닙니다.",
@@ -2404,6 +2412,8 @@ def analyze_tone(article: dict) -> str:
         return "neutral"
     if is_own_direct_negative_article(article):
         return "negative"
+    if "guardrail_own_social_contribution" in deterministic_risk.classify(article)["matched_rule_keys"]:
+        return "positive"
     earnings_tone = deterministic_risk.financial_performance_tone(article)
     if earnings_tone:
         return earnings_tone
@@ -2529,6 +2539,8 @@ def is_own_positive_focus_article(article: dict) -> bool:
         return False
     if classify_own_role(article) != "primary":
         return False
+    if "guardrail_own_social_contribution" in deterministic_risk.classify(article)["matched_rule_keys"]:
+        return True
     if is_own_sales_performance_positive_article(article):
         return True
     if is_own_brand_reputation_leader_article(article):

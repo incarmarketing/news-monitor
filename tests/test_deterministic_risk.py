@@ -476,11 +476,13 @@ class CompanyCreditReferenceTests(unittest.TestCase):
         self.assertEqual(stored["classification_provider"], "rules:source-credit-v1")
         self.assertFalse(stored["raw"]["_ai_context"]["own_mentioned"])
 
-    def test_real_activity_remains_counted_without_changing_the_primary_category(self):
+    def test_real_charitable_activity_updates_primary_category_and_tone(self):
         article = dict(self.cases[5]["article"], category="other", tone="neutral")
         stored = supabase_store.normalized_article_context(article)
         self.assertTrue(stored["own_mentioned"])
-        self.assertEqual(article["category"], "other")
+        self.assertEqual(stored["own_role"], "primary")
+        self.assertEqual(article["category"], "own")
+        self.assertEqual(article["tone"], "positive")
 
     def test_old_archive_company_category_cannot_restore_a_credit_as_company_news(self):
         article = dict(self.cases[0]["article"], _category="own", _tone="negative",

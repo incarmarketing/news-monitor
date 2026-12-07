@@ -54,11 +54,12 @@ try {
     await page.locator('.desk-priority[aria-busy="false"]').waitFor({ timeout: 60000 });
     const kpis = await page.locator(".editorial-kpi-strip button").evaluateAll(nodes => Object.fromEntries(nodes.map(node => [node.querySelector("small").textContent, Number(node.querySelector("b").textContent.replace(/,/g, ""))])));
     assert.ok(kpis["기사"] > 500, "home aggregates were truncated by ranking/context caps");
-    assert.equal(kpis["당사언급"], 3);
+    assert.equal(kpis["당사"], 2);
     assert.equal(kpis["부정"], 1, "company risk beyond the ranking candidate cap was lost");
     await page.getByRole("button", { name: "현황", exact: true }).click();
     const categories = await page.locator(".desk-delta-table tbody tr").evaluateAll(nodes => Object.fromEntries(nodes.map(node => [node.querySelector("th").textContent, Number(node.querySelector("td").textContent.replace(/\D/g, ""))])));
     assert.equal(categories["당사"], 2);
+    assert.equal(categories["당사"], kpis["당사"]);
     assert.equal(categories["기타"], 2);
     assert.equal(categories["스폰서십"], 1);
     assert.equal(Object.values(categories).reduce((sum, value) => sum + value, 0), kpis["기사"]);
@@ -77,10 +78,11 @@ try {
     await page.locator('[data-section="overview"]').click();
     await page.locator(".editorial-kpi-strip button.own").click();
     await page.locator('.monitor-results[aria-busy="false"]').waitFor();
-    await page.waitForFunction(() => document.querySelectorAll(".monitor-article-row").length === 3);
-    assert.equal(await page.locator(".monitor-article-row").count(), 3, "company-mention drill-down must keep real secondary mentions but exclude source credits");
-    await page.screenshot({ path: path.join(out, `${width}-own-mentions.png`), animations: "disabled" });
-    result.scenarios.push({ width, total: kpis["기사"], ownPrimary: categories["당사"], ownMentions: kpis["당사언급"], graphCounts, categories, tabs });
+    await page.waitForFunction(() => document.querySelectorAll(".monitor-article-row").length === 2);
+    assert.equal(await page.locator(".monitor-article-row").count(), 2, "company KPI must open the same primary category, not all company mentions");
+    assert.equal(await page.getByRole("tab", { name: /^당사/ }).getAttribute("aria-selected"), "true");
+    await page.screenshot({ path: path.join(out, `${width}-own-primary.png`), animations: "disabled" });
+    result.scenarios.push({ width, total: kpis["기사"], ownPrimary: kpis["당사"], graphCounts, categories, tabs });
     await context.close();
   }
   assert.deepEqual(result.errors, []);

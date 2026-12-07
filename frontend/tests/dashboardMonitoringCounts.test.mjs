@@ -66,17 +66,28 @@ test("a new date with no eligible articles does not reuse yesterday's counts", (
 });
 
 test("home KPI totals use the entire daily feed while ranking stays bounded", () => {
-  const articles = Array.from({ length: 600 }, (_, index) => ({ date: "2026-12-07", ownMentioned: index >= 590, tone: index >= 598 ? "부정" : "중립" }));
+  const articles = Array.from({ length: 600 }, (_, index) => ({ date: "2026-12-07", category: index >= 595 ? "당사" : "보험사", ownMentioned: index >= 590, tone: index >= 598 ? "부정" : "중립" }));
   const compose = mainFunction("composeRealtimeData", {
     isOwnArticle,
+    monitoringCategoryCounts,
     composePeriodData: (_base, rows) => ({ issues: rows, summary: { analyzed: rows.length } }),
     buildDisconnectedPeriodData: () => ({ summary: { analyzed: 0 } }),
   });
   const data = compose({}, articles, true, articles.slice(0, 240));
   assert.equal(data.summary.analyzed, 600);
   assert.equal(data.summary.ownMentions, 10);
+  assert.equal(data.summary.ownPrimary, 5);
   assert.equal(data.summary.ownNegative, 2);
   assert.equal(data.issues.length, 240);
+});
+
+test("the company KPI uses the primary category and opens the identical monitoring category", () => {
+  const strip = source.match(/function DashboardKpiStrip\([^]*?\n\}/)?.[0] || "";
+  assert.match(strip, /label: "당사", value: Number\(summary\.ownPrimary \|\| 0\)/);
+  assert.match(strip, /className: "own", preset: \{ category: "own" \}/);
+  assert.doesNotMatch(strip, /ownMentions|ownOnly|당사언급/);
+  const disconnected = mainFunction("buildDisconnectedPeriodData", {});
+  assert.equal(disconnected({ summary: { ownPrimary: 4, ownMentions: 7 } }).summary.ownPrimary, 0);
 });
 
 test("home and monitoring apply the same feed eligibility without synchronous full-history work", () => {

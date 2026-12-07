@@ -28,6 +28,7 @@ on:
       - "tests/test_analyzer.py"
       - "tests/test_source_role_relevance.py"
       - "tests/test_deterministic_risk.py"
+      - "tests/test_social_contribution.py"
       - "tools/audit_classification_drift.py"
       - "tools/reclassify_deterministic.py"
       - "tools/classification_maintenance.py"
@@ -71,6 +72,7 @@ jobs:
         run: >-
           python -m unittest
           tests.test_deterministic_risk
+          tests.test_social_contribution
           tests.test_article_body
           tests.test_analyzer
           tests.test_source_role_relevance

@@ -150,6 +150,20 @@ PREVENTIVE_SECURITY_PATTERN = re.compile(
     re.I,
 )
 RELIEF_SUPPORT_PATTERN = re.compile(r"피해\s*(?:지원|구제)|성금|기부|후원|사회\s*공헌", re.I)
+SOCIAL_CONTRIBUTION_PATTERN = re.compile(
+    r"사회\s*공헌|봉사\s*(?:단|활동)|성금|후원금|기부|취약\s*계층|"
+    r"결식\s*아동|홀몸\s*어르신|복지관|장애인\s*자립|이웃\s*돕기",
+    re.I,
+)
+SOCIAL_CONTRIBUTION_ACTION_PATTERN = re.compile(
+    r"(?:기부|후원|전달|지원|봉사)(?:했|하[고며는]|한다|해\s|해왔|할\s|에\s*참여)|"
+    r"(?:사회\s*공헌|나눔|봉사).{0,100}(?:이어오|실천|전개|진행|운영|참여)",
+    re.I,
+)
+SOCIAL_CONTRIBUTION_NEXT_ACTOR_PATTERN = re.compile(
+    r"[A-Za-z가-힣]+(?:에셋|금융서비스|금융판매|코리아|생명|화재|보험)(?:은|는|이|가)\s",
+    re.I,
+)
 MARKET_ONLY_PATTERN = re.compile(
     r"주가|52주\s*최저가|목표가|투자\s*의견|시가\s*총액|거래량|VI\s*발동",
     re.I,
@@ -282,6 +296,8 @@ def _own_is_primary_subject(article: dict[str, Any]) -> bool:
     title = _title(article)
     if OWN_PATTERN.search(title):
         return True
+    if social_contribution_evidence(article):
+        return True
 
     for lead in _source_leads(article):
         first_sentence = re.split(r"(?<=[.!?。！？])\s+|[\r\n]+", lead, maxsplit=1)[0]
@@ -304,6 +320,21 @@ def _own_is_primary_subject(article: dict[str, Any]) -> bool:
         ):
             return True
     return False
+
+
+def social_contribution_evidence(article: dict[str, Any]) -> str:
+    """Require a source sentence binding the company to its charitable activity."""
+    for sentence in source_sentences(article):
+        own = OWN_PATTERN.search(sentence)
+        if not own or INCIDENTAL_PATTERN.search(sentence):
+            continue
+        clause = sentence[own.end():own.end() + 320]
+        if not re.match(r"(?:은|는|이|가)\s|\s*(?:의\s*)?(?:사내\s*)?(?:봉사단|임직원)", clause):
+            continue
+        clause = SOCIAL_CONTRIBUTION_NEXT_ACTOR_PATTERN.split(clause, maxsplit=1)[0]
+        if SOCIAL_CONTRIBUTION_PATTERN.search(clause) and SOCIAL_CONTRIBUTION_ACTION_PATTERN.search(clause):
+            return sentence[:500]
+    return ""
 
 
 def _infer_own_role(article: dict[str, Any], *, own_mentioned: bool | None = None) -> str:
@@ -610,6 +641,22 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
             review_required=True, confidence=0.95, evidence=capacity_evidence,
             matched_rule_keys=["own_security_capacity_review"], suggested_tone="caution",
             decision="review",
+        )
+        return base
+
+    social_evidence = social_contribution_evidence(article)
+    social_risk_context = bool(social_evidence) and any(
+        (OWN_PATTERN.search(sentence) or sentence == title)
+        and (REVIEW_PATTERN.search(sentence) or POSITIVE_RISK_EXCEPTION_PATTERN.search(sentence)
+             or _event_in_sentence(sentence))
+        for sentence in sentences
+    )
+    if social_evidence and not social_risk_context:
+        base.update(
+            own_role="primary", document_type="industry_news", confidence=0.995,
+            evidence=social_evidence, suggested_tone="positive",
+            matched_rule_keys=["guardrail_own_social_contribution"],
+            decision="positive_or_routine_guardrail",
         )
         return base
 

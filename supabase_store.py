@@ -1318,13 +1318,15 @@ def normalized_article_context(article: dict) -> dict:
             "negative_target": negative_target,
         },
     )
-    if contract["classification_decision_path"].get("own_reference_type") == "credit_only" and not article.get("_feedback_applied"):
+    if (not article.get("_feedback_applied") and (
+            contract["classification_decision_path"].get("own_reference_type") == "credit_only"
+            or analyzer.deterministic_risk.social_contribution_evidence(article))):
         context = analyzer.apply_classification_contract(article, {
             **context, "category": context.get("category") or article.get("_category") or article.get("category") or "other",
             "tone": context.get("tone") or article.get("_tone") or article.get("tone") or "neutral",
         })
         contract = analyzer.build_classification_contract(article, context)
-        negative_target = "none"
+        negative_target = context.get("negative_target") or "none"
     return {
         "own_mentioned": bool(own_mentioned),
         "negative_target": negative_target,
