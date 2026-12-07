@@ -2,6 +2,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
+test("background issue insertion cannot trigger browser scroll anchoring", () => {
+  const css = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.media-issue-content \{[^}]*overflow-anchor: none/);
+});
+
+test("issue pagination reserves the same footer before more results arrive", () => {
+  const css = fs.readFileSync(new URL("../src/media-issues.css", import.meta.url), "utf8");
+  assert.match(css, /\.media-issues-pagination \{[^}]*min-height:44px/);
+  assert.doesNotMatch(css, /\.media-issues-pagination:empty[^}]*display:none/);
+});
+
 test("desktop reading workspaces fit the viewport without hiding document overflow", () => {
   const shared = fs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
   assert.match(shared, /@media screen and \(min-width: 1201px\)/);
