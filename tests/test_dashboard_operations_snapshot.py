@@ -2,11 +2,33 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import dashboard_builder
 
 
 class DashboardOperationsSnapshotTests(unittest.TestCase):
+    def test_public_snapshot_replaces_old_charity_labels_with_current_db_classification(self) -> None:
+        identity = {
+            "article_hash": "charity-article", "report_date": "2026-12-07",
+            "title": "GA, ‘연말을 이웃과 더 따뜻하게’",
+            "link": "https://www.insweek.co.kr/news/articleView.html?idxno=73258",
+            "source": "보험신보", "pub_date": "2026-12-07T00:00:00+09:00",
+            "summary": "인카금융서비스가 취약계층 후원과 사회공헌활동을 이어가고 있다.",
+        }
+        current = dict(identity, category="own", tone="positive", own_mentioned=True)
+        old = dict(identity, category="other", tone="neutral", own_mentioned=True)
+        with (patch("dashboard_builder.supabase_store.load_dashboard_articles", return_value=[current]),
+              patch("dashboard_builder.supabase_store.apply_classification_feedback_to_articles"),
+              patch("dashboard_builder.public_core_article_cutoff", return_value="2026-12-07")):
+            articles = dashboard_builder.build_public_core_articles([{"date": "2026-12-07", "articles": [old]}])
+        snapshot = dashboard_builder.build_public_core_article_snapshot({"articles": [old]}, articles)
+        self.assertEqual(len(snapshot["articles"]), 1)
+        article = snapshot["articles"][0]
+        self.assertEqual((article["category"], article["tone"]), ("own", "positive"))
+        self.assertTrue(article["own_mentioned"])
+        self.assertEqual(snapshot["articles_refresh_status"], "ok")
+
     def test_public_watch_messages_keep_status_signal_without_private_details(self) -> None:
         runs = [
             {"status": "failed", "message": "request failed: private provider response"},

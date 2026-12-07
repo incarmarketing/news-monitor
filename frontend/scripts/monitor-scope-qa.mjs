@@ -117,12 +117,14 @@ try {
 
     const openOwn = async () => {
       await page.locator('[data-section="overview"]').click();
+      assert.equal(await page.locator('.editorial-kpi-strip button.own b').innerText(), '1', 'company KPI must count primary company coverage, not secondary mentions');
       await page.locator('.editorial-kpi-strip button.own').click();
       await page.locator('.app-shell[data-active-section="monitoring"]').waitFor();
       await page.locator('.monitor-results[aria-busy="false"]').waitFor();
       assert.equal(await page.locator('.monitor-scope-chip').count(), 0, 'own entry still shows a redundant scope label');
-      assert.equal(await page.locator('.monitor-article-row').count(), 2, 'own mentions in another stored category were lost');
-      assert.deepEqual((await page.locator('.monitor-headline').allTextContents()).sort(), [articles[0].title, articles[3].title].sort());
+      assert.equal(await page.locator('.monitor-article-row').count(), 1, 'company KPI must open the identical primary category');
+      assert.deepEqual(await page.locator('.monitor-headline').allTextContents(), [articles[0].title]);
+      assert.equal(await page.getByRole('tab', { name: /^당사 / }).getAttribute('aria-selected'), 'true');
     };
     const tableTop = () => page.locator('.monitor-table').evaluate(node => node.getBoundingClientRect().y + window.scrollY);
     const chip = page.locator('.monitor-scope-chip');
