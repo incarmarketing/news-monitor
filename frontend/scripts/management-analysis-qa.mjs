@@ -15,8 +15,10 @@ const stamp=days=>new Date(Date.parse(`${today}T00:00:00Z`)-days*86400000).toISO
 const articles=Array.from({length:126},(_,i)=>({article_hash:`fixture-${i}`,source:'보험저널',title:`인카금융서비스 보험 판매 동향 ${i}`,link:`https://www.insjournal.co.kr/news/articleView.html?idxno=${900000+i}`,pub_date:stamp(i%90),category:i%3?'industry':'own',tone:i%5?'neutral':'caution',own_mentioned:i%3===0}));
 const auditRows=articles.slice(0,30).map(row=>({...row,authors:[{name:'확인 기자'}],byline_status:'verified',checked_at:stamp(0),evidence_url:row.link}));
 let failRange=false;
+let currentPage;
 try {
  const page=await browser.newPage({viewport:{width:1600,height:1000}});
+ currentPage=page;
  page.on('pageerror',error=>result.errors.push(error.message));
  await page.route('**/functions/v1/dashboard-api',async route=>{
   const request=route.request();
@@ -41,9 +43,18 @@ try {
  const analysis=main.locator('.publisher-analysis');
  for(const days of [30,90]) {
   if(days===90)await chooseOption(page,main.getByRole('combobox',{name:'언론사 분석 기간'}),'90');
-  await analysis.locator('.publisher-metrics').waitFor({timeout:90000});
-  const total=Number((await analysis.locator('.publisher-metrics > button').first().locator('b').innerText()).replace(/\D/g,''));
-  const sums=await analysis.locator('.publisher-distribution').evaluateAll(nodes=>nodes.map(node=>[...node.querySelectorAll('button b')].reduce((sum,item)=>sum+Number(item.textContent.replace(/\D/g,'')),0)));
+  const start=new Date(Date.parse(`${today}T00:00:00Z`)-(days-1)*86400000).toISOString().slice(0,10);
+  const expected=articles.filter(row=>row.pub_date.slice(0,10)>=start).length;
+  await page.waitForFunction(({start,expected})=>{
+   const root=document.querySelector('.publisher-analysis[aria-busy="false"]');
+   return root?.querySelector('.publisher-analysis-toolbar > span')?.textContent.includes(start.replaceAll('-','.'))
+    && Number(root.querySelector('.publisher-metrics > button b')?.textContent.replace(/\D/g,''))===expected;
+  },{start,expected},{timeout:90000});
+  const {total,sums}=await analysis.evaluate(root=>({
+   total:Number(root.querySelector('.publisher-metrics > button b').textContent.replace(/\D/g,'')),
+   sums:[...root.querySelectorAll('.publisher-distribution')].map(node=>[...node.querySelectorAll('button b')].reduce((sum,item)=>sum+Number(item.textContent.replace(/\D/g,'')),0)),
+  }));
+  assert.equal(total,expected);
   assert.deepEqual(sums,[total,total]);assert.ok(total>30);
   result.analysis.push({days,total,sums});
  }
@@ -94,4 +105,10 @@ try {
  }
  assert.deepEqual(result.errors,[]);assert.deepEqual(result.writes,[]);
  console.log(JSON.stringify(result));
+}catch(error){
+ result.failure={message:error.message,stack:error.stack};
+ const annotation=String(error.message).replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
+ console.error(`::error title=Publisher analysis QA::${annotation}`);
+ if(currentPage && !currentPage.isClosed())await currentPage.screenshot({path:path.join(out,'failure.png'),animations:'disabled'});
+ throw error;
 }finally{await browser.close();await fs.writeFile(path.join(out,'summary.json'),JSON.stringify(result,null,2));}
