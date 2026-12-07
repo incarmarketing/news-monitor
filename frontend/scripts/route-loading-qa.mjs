@@ -58,7 +58,10 @@ try {
       assert.ok(body.y >= masthead.y + masthead.height - 1, 'route skeleton is detached from the content region');
       assert.equal(await page.locator('main.workspace:visible').count(), 1, 'multiple route bodies are visible');
       assert.doesNotMatch(await skeleton.innerText(), /화면 불러오는 중/);
-      assert.equal(await skeleton.getByRole('button').count(), 0, 'loading shell exposes fake commands');
+      // Shared command bars retain geometry while remaining non-interactive.
+      for (const control of await skeleton.locator('button,input,select,textarea,[role="combobox"]').all()) {
+        assert.ok(await control.isDisabled(), 'loading shell exposes an active command');
+      }
       assert.deepEqual(await page.locator('.newsroom-global-actions time').boundingBox(), headerControls, 'route loading moved the global clock');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'skeleton exceeds viewport width');
       if (width > 1200 && ['media', 'reports'].includes(section)) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'skeleton introduces page scrolling');
