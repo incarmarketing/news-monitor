@@ -9,6 +9,17 @@ import { monitoringCategoryKey } from "../src/monitoringPresentation.js";
 
 const cases = JSON.parse(readFileSync(new URL("../../tests/fixtures/company_credit_references.json", import.meta.url), "utf8"));
 
+test("verified company losses are never treated as sports sponsorship by headline keywords", () => {
+  const source = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const definition = source.match(/function isOwnSponsoredSportsArticle\([^]*?\n\}/)[0];
+  const classify = new Function("monitoringCategoryKey", "originalArticleHaystack", `return ${definition}`)(monitoringCategoryKey, article => [article.title, article.body].filter(Boolean).join(" "));
+  const financial = JSON.parse(readFileSync(new URL("../../tests/fixtures/financial_risk_cases.json", import.meta.url), "utf8"));
+  for (const sample of financial.filter(row => row.alert)) {
+    assert.equal(classify({ ...sample.article, category: "당사", tone: "부정" }), false, sample.name);
+  }
+  assert.equal(classify({ title: "인카금융서비스 슈퍼볼링 국제오픈 개최", category: "스폰서십", tone: "중립" }), true);
+});
+
 test("frontend and backend share the editorial company-mention cases", () => {
   for (const sample of cases) assert.equal(hasSubstantiveOwnEvidence(sample.article), sample.own, sample.name);
   assert.equal(isCreditOnlyCompanyReference(cases[0].article), true);

@@ -1320,6 +1320,7 @@ def normalized_article_context(article: dict) -> dict:
     )
     if (not article.get("_feedback_applied") and (
             contract["classification_decision_path"].get("own_reference_type") == "credit_only"
+            or contract["alert_eligible"]
             or analyzer.deterministic_risk.social_contribution_evidence(article))):
         context = analyzer.apply_classification_contract(article, {
             **context, "category": context.get("category") or article.get("_category") or article.get("category") or "other",

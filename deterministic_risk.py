@@ -168,6 +168,29 @@ MARKET_ONLY_PATTERN = re.compile(
     r"주가|52주\s*최저가|목표가|투자\s*의견|시가\s*총액|거래량|VI\s*발동",
     re.I,
 )
+FINANCIAL_ASSET_PATTERN = re.compile(
+    r"(?<![A-Za-z])CB(?![A-Za-z])|전환\s*사채|투자금|투자\s*자산|투자\s*주식|"
+    r"공모\s*자금|조달\s*자금|장부\s*(?:금액|가액)|인수\s*대금",
+    re.I,
+)
+MATERIAL_FINANCIAL_LOSS_PATTERN = re.compile(
+    r"휴지\s*조각|회수\s*(?:불능|불가|불가능)|"
+    r"(?:전액|전부|모두).{0,25}(?:손상|손실|상각)|"
+    r"(?:투자금|인수\s*대금).{0,30}(?:날렸|떼였|돌려받지\s*못)|"
+    r"행방\s*묘연|(?:사용처|사용\s*내역|용도).{0,25}(?:불명|불투명|미공개|밝히지\s*않)",
+    re.I,
+)
+FINANCIAL_NEXT_ACTOR_PATTERN = re.compile(
+    r"[A-Za-z가-힣0-9]+(?:에셋|금융서비스|금융판매|코리아|생명|화재|보험)(?=[은는이가,\s])",
+    re.I,
+)
+FINANCIAL_LOSS_NEGATION_PATTERN = re.compile(
+    r"(?:손상(?:\s*처리)?|손실|회수\s*불능|휴지\s*조각)(?:은|는|이|가|사실이)?\s*"
+    r"(?:없다|없었|아니다|아니라|아닌|미발생)|"
+    r"(?:손상|손실)(?:을|를)?\s*(?:막았|방지했|예방했)|"
+    r"전액\s*회수(?:했|완료|에\s*성공)|회수\s*완료",
+    re.I,
+)
 PEER_LIST_PATTERN = re.compile(
     r"상위\s*\d+\s*(?:개|사)?\s*GA|(?:한화생명금융서비스|지에이코리아|글로벌금융판매|"
     r"메가금융서비스|에이플러스에셋).{0,100}(?:인카금융서비스|인카금융)|"
@@ -370,6 +393,38 @@ def financial_performance_tone(article: dict[str, Any]) -> str | None:
     return None
 
 
+def financial_risk_evidence(article: dict[str, Any]) -> str:
+    """Bind a material loss or opaque funding use to the company's own assets."""
+    title = _title(article)
+    for sentence in source_sentences(article):
+        own = OWN_PATTERN.search(sentence)
+        if not own or INCIDENTAL_PATTERN.search(sentence):
+            continue
+        clause = sentence[own.end():own.end() + 400]
+        clause = FINANCIAL_NEXT_ACTOR_PATTERN.split(clause, maxsplit=1)[0]
+        if not FINANCIAL_ASSET_PATTERN.search(clause):
+            continue
+        # A headline may place 'missing IPO funds' before the company name.
+        prefix = sentence[:own.start()] if sentence == title else ""
+        if FINANCIAL_NEXT_ACTOR_PATTERN.search(prefix):
+            prefix = ""
+        scope = prefix + clause
+        if not MATERIAL_FINANCIAL_LOSS_PATTERN.search(scope):
+            continue
+        if FINANCIAL_LOSS_NEGATION_PATTERN.search(scope):
+            continue
+        if re.search(r"(?:투자자|소비자|고객).{0,25}(?:교육|안내)|예방\s*교육", scope):
+            if not re.search(r"(?:손상\s*처리|손실).{0,12}(?:했다|됐다|발생|확정)|휴지\s*조각.{0,8}(?:됐|된)", scope):
+                continue
+        if (sentence != title and financial_performance_tone(article) == "positive"
+                and not FINANCIAL_ASSET_PATTERN.search(title)
+                and re.search(r"과거|지난해|전년|20\d{2}년", scope)
+                and re.search(r"(?:이미|기)\s*반영|일회성\s*비용|해소된", scope)):
+            continue
+        return sentence[:500]
+    return ""
+
+
 def _positive_document_override(article: dict[str, Any]) -> tuple[str, str] | None:
     title = _title(article)
     text = source_text(article)
@@ -453,6 +508,13 @@ def _is_peer_list(sentence: str) -> bool:
 
 
 def _event_in_sentence(sentence: str) -> tuple[str, str, re.Match[str]] | None:
+    # Asset disposal is not an administrative sanction; keep offsets unchanged.
+    sentence = re.sub(r"처분(?=\s*(?:손익|손실|이익|대금|가액|금액))", "매각", sentence)
+    sentence = re.sub(
+        r"((?:주식|지분|자산|증권|부동산|토지)(?:을|를)?\s*)처분"
+        r"(?!\s*(?:명령|요구|조치|의무)|하(?:라|도록))(?=했|하|해|할|한|\s|[.,])",
+        r"\1매각", sentence,
+    )
     # A zero/improving rate is a quality statistic, not a newly harmed customer.
     # Only skip the statistical term: independent incidents in this sentence
     # or elsewhere still pass through the normal event binding checks.
@@ -633,6 +695,16 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
                 decision="alert",
             )
             return base
+
+    financial_evidence = financial_risk_evidence(article)
+    if financial_evidence:
+        base.update(
+            own_role="primary", document_type="risk_event", risk_event_type="governance",
+            alert_eligible=True, confidence=0.995, evidence=financial_evidence,
+            matched_rule_keys=["risk_alert_own_financial_loss", "same_sentence_owned_asset_loss"],
+            suggested_tone="negative", negative_target="own", decision="alert",
+        )
+        return base
 
     capacity_evidence = security_capacity_evidence(article)
     if capacity_evidence:

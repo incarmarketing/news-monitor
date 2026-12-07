@@ -1035,7 +1035,13 @@ def should_enrich_article_body(article: dict) -> bool:
         text, re.I,
     )
     security_signal = re.search(r"(?:보안|정보\s*보호|해킹).{0,40}(?:인력|투자|부족|위협|사각지대|취약)", text, re.I)
-    return bool(own_or_ga_signal and (risk_signal or adverse_practice_signal or security_signal))
+    financial_signal = re.search(
+        r"행방\s*묘연|휴지\s*조각|전액\s*손상|손상\s*차손|회수\s*불능|"
+        r"(?:공모\s*자금|조달\s*자금).{0,60}(?:사용처|사용\s*내역|용도|불명|불투명)|"
+        r"(?:투자금|전환\s*사채|(?<![A-Za-z])CB(?![A-Za-z])).{0,60}(?:손상|손실|자본\s*잠식)",
+        text, re.I,
+    )
+    return bool(own_or_ga_signal and (risk_signal or adverse_practice_signal or security_signal or financial_signal))
 
 
 def extract_article_body_from_html(html: str) -> str:

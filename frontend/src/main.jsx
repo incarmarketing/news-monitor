@@ -5259,6 +5259,7 @@ function isExternalInsuranceNoiseArticle(item = {}) {
 }
 
 function isOwnSponsoredSportsArticle(item = {}) {
+  if (monitoringCategoryKey(item.category) === "own" && ["부정", "negative"].includes(item.tone)) return false;
   const text = originalArticleHaystack(item);
   const hasOwnTournament = /인카금융(?:서비스)?\s*더\s*헤븐|인카금융(?:서비스)?\s*더헤븐|인카금융(?:서비스)?[^.。!?]{0,35}마스터즈|더헤븐CC|인카금융(?:서비스)?[^.。!?]{0,35}슈퍼볼링|슈퍼볼링[^.。!?]{0,35}인카금융/.test(text);
   const hasHostedContext = /인카금융서비스|인카금융/.test(text)

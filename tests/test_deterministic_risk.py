@@ -3,10 +3,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import unittest
+from copy import deepcopy
 
 import analyzer
 import deterministic_risk
 import supabase_store
+import classification_normalizer
+import news_collector
+import negative_watch
 
 
 TRUE_ALERT_CASES = [
@@ -434,6 +438,54 @@ class DeterministicRiskPrecisionTests(unittest.TestCase):
         self.assertEqual(deterministic_risk.financial_performance_tone({
             "title": "[더벨][보험경영분석] 인카금융, 매출 고성장 속 이익률 후퇴"
         }), "caution")
+
+
+class FinancialRiskPolicyTests(unittest.TestCase):
+    cases = json.loads((Path(__file__).parent / "fixtures" / "financial_risk_cases.json").read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        analyzer.configure_context_rules([])
+
+    def test_source_bound_financial_losses_and_counterexamples(self):
+        for case in self.cases:
+            with self.subTest(case=case["name"]):
+                article = deepcopy(case["article"])
+                decision = deterministic_risk.classify(article)
+                self.assertEqual(decision["alert_eligible"], case["alert"])
+                if case.get("financial"):
+                    self.assertIn("risk_alert_own_financial_loss", decision["matched_rule_keys"])
+                if case["alert"]:
+                    self.assertEqual(decision["suggested_tone"], "negative")
+                    self.assertTrue(decision["evidence"])
+                    self.assertFalse(analyzer.is_own_sponsored_sports_article(article))
+                if case.get("sports"):
+                    self.assertTrue(analyzer.is_own_sponsored_sports_article(article))
+                    self.assertEqual(analyzer.categorize(article), "sponsorship")
+
+    def test_stale_sponsorship_cache_cannot_suppress_direct_loss(self):
+        article = deepcopy(self.cases[0]["article"])
+        context = analyzer.apply_context_safety_guardrails(article, {
+            "category": "sponsorship", "tone": "neutral", "provider": "news_articles_cache",
+        })
+        self.assertEqual((context["category"], context["tone"]), ("own", "negative"))
+        self.assertTrue(context["alert_eligible"])
+
+    def test_storage_and_static_normalization_keep_the_same_source_decision(self):
+        article = deepcopy(self.cases[0]["article"])
+        article.update(_category="sponsorship", _tone="neutral", _ai_context={"category": "sponsorship", "tone": "neutral"})
+        for stored in (
+            supabase_store.normalize_article(deepcopy(article), {"date": "2026-12-08", "window": {"slot": "08"}}),
+            classification_normalizer.normalize_article(deepcopy(article)),
+        ):
+            self.assertEqual((stored["category"], stored["tone"]), ("own", "negative"))
+            self.assertTrue(stored["alert_eligible"])
+        selected = negative_watch.direct_negative_articles([deepcopy(article)])
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["_tone"], "negative")
+
+    def test_financial_portal_snippet_is_eligible_for_body_and_full_title_enrichment(self):
+        article = deepcopy(self.cases[1]["article"])
+        self.assertTrue(news_collector.should_enrich_article_body(article))
 
 
 class CompanyCreditReferenceTests(unittest.TestCase):

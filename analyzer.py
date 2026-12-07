@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v11-source-social-2026-12-07-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v12-financial-risk-2026-12-08-r1"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -2133,6 +2133,8 @@ def own_sponsored_sports_text(article: dict) -> str:
 
 
 def is_own_sponsored_sports_article(article: dict) -> bool:
+    if deterministic_risk.classify(article).get("alert_eligible"):
+        return False
     text = own_sponsored_sports_text(article)
     if not text.strip():
         return False

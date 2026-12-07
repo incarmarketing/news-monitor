@@ -147,6 +147,7 @@ def normalize_article(article: dict, *, inplace: bool = False) -> dict:
         return row
     if (not row.get("_feedback_applied") and (
             deterministic_risk.financial_performance_tone(row)
+            or deterministic_risk.financial_risk_evidence(row)
             or deterministic_risk.social_contribution_evidence(row))):
         # Thin DB projections must not erase verified negative classifications merely
         # because their source body was intentionally omitted from the projection.
