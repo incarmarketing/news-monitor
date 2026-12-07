@@ -265,6 +265,10 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
+      - name: Publish shared monitoring classifications
+        working-directory: frontend
+        run: node scripts/publish-monitoring-feed.mjs
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:

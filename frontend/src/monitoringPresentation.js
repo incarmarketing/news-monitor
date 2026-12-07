@@ -10,6 +10,14 @@ export const monitoringCategories = [
   { key: "exclude", label: "제외" },
 ];
 
+export const monitoringTones = [
+  { key: "positive", label: "긍정" },
+  { key: "neutral", label: "중립" },
+  { key: "caution", label: "주의" },
+  { key: "negative", label: "부정" },
+  { key: "exclude", label: "제외" },
+];
+
 export function monitoringCategoryKey(value) {
   const category = String(value || "").trim().toLowerCase();
   if (["own", "당사"].includes(category)) return "own";
