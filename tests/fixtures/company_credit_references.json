@@ -1,0 +1,14 @@
+[
+  {"name":"research credit only","article":{"title":"건강보험 보장한도와 지급횟수 비교","body":"보험사별 지급횟수와 한도 재설정 방식이 다르다.\n※자료협조: 인카금융서비스상품전략연구소"},"own":false},
+  {"name":"photo prefix only","article":{"title":"삼성화재 보험상품 안내","body":"보험회사가 보장 범위를 확대했다. [사진=인카금융서비스]"},"own":false},
+  {"name":"photo suffix only","article":{"title":"보험 소비자 안내","body":"가입 조건을 확인해야 한다. (인카금융서비스 제공)"},"own":false},
+  {"name":"third party sanction and credit","article":{"title":"다른 보험대리점 보험사기 제재","body":"금융당국이 다른 보험대리점의 보험사기를 적발했다.\n자료제공: 인카금융서비스"},"own":false},
+  {"name":"company title and credit","article":{"title":"인카금융서비스 보험설계사 교육 확대","body":"보험 소비자보호 교육이 진행됐다. 사진제공: 인카금융서비스"},"own":true},
+  {"name":"real company activity and credit","article":{"title":"GA, 연말을 이웃과 더 따뜻하게","body":"인카금융서비스는 봉사단을 통해 취약계층에 후원금을 기부했다.\n자료협조: 인카금융서비스상품전략연구소"},"own":true},
+  {"name":"real company sanction and credit","article":{"title":"보험대리점 모집질서 점검 결과","body":"인카금융서비스의 모집질서 위반이 적발돼 과태료 처분을 받았다. [사진=인카금융서비스]"},"own":true,"alert":true},
+  {"name":"credit wording in a real sentence","article":{"title":"보험산업 연구 협력 확대","body":"인카금융서비스는 자료 제공을 위해 연구기관과 협약을 체결했다."},"own":true},
+  {"name":"credit and real sentence on the same line","article":{"title":"보험대리점 영업 점검","body":"사진=인카금융서비스. 인카금융서비스의 모집질서 위반으로 과징금 처분이 확정됐다."},"own":true,"alert":true},
+  {"name":"attribution without company","article":{"title":"삼성화재 보험상품 안내","body":"자료협조: 삼성화재"},"own":false},
+  {"name":"participial company action","article":{"title":"보험 플랫폼 이용 현황","body":"인카금융서비스 제공 서비스의 이용자가 늘었다."},"own":true},
+  {"name":"standalone attribution line","article":{"title":"보험 보장 비교","body":"보험회사별 보장 차이를 비교했다.\n인카금융서비스 제공\n가입 조건을 확인해야 한다."},"own":false}
+]

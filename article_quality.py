@@ -25,3 +25,8 @@ def is_photo_caption(title: str) -> bool:
 
 def is_non_article_result(article: dict) -> bool:
     return is_media_url(article.get("link", "")) or is_photo_caption(article.get("title", ""))
+
+
+def is_fragment_title(value: object) -> bool:
+    text = html.unescape(re.sub(r"<[^>]*>", " ", str(value or ""))).strip()
+    return not text or bool(re.fullmatch(r"(?:19|20)\d{2}\s*년?", text))

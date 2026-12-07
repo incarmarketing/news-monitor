@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v9-source-earnings-2026-11-30-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v10-source-credits-2026-12-07-r1"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -722,6 +722,7 @@ def build_classification_contract(article: dict, context: dict | None = None) ->
         "classification_decision_path": {
             "negative_shape": negative_shape,
             "own_is_primary": own_role == "primary",
+            "own_reference_type": "credit_only" if deterministic.get("decision") == "credit_only_reference" else "substantive" if deterministic.get("own_mentioned") else "none",
             "direct_risk_event": bool(deterministic.get("alert_eligible")),
             "source_evidence": bool(source_evidence),
             "review_required": bool(deterministic.get("review_required")),
@@ -738,6 +739,13 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
     """Enforce alert gates and downgrade stale/ambiguous direct-negative labels."""
     result = dict(context or {})
     contract = build_classification_contract(article, result)
+    if contract["classification_decision_path"]["own_reference_type"] == "credit_only" and not article.get("_feedback_applied"):
+        result.update(own_mentioned=False, negative_target="none", provider="rules:source-credit-v1",
+                      reason="회사명은 자료협조·자료제공·사진 출처에만 있으며 당사를 다룬 본문 언급이 아닙니다.",
+                      evidence="", clipping_recommended=False, clipping_reason="")
+        if result.get("category") in {"own", "sponsorship"}:
+            result.update(category="industry", tone="neutral")
+        contract = build_classification_contract(article, result)
     # A confirmed source event must not coexist with sponsorship/market labels.
     # All early-return branches pass here; explicit operator feedback still wins.
     if contract["alert_eligible"] and not article.get("_feedback_applied"):
@@ -2763,22 +2771,7 @@ def is_own_caution_article(article: dict) -> bool:
 
 def has_own_evidence(article: dict) -> bool:
     """Use only original article fields as own-company evidence, not generated summaries."""
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title", ""),
-            article.get("description", ""),
-            deterministic_risk.article_body.verified_source_evidence(article),
-            article.get("content", ""),
-            article.get("body", ""),
-            raw.get("title", ""),
-            raw.get("description", ""),
-            raw.get("content", ""),
-            raw.get("body", ""),
-        )
-    )
-    return contains_own_name(text)
+    return contains_own_name(deterministic_risk.source_text(article))
 
 
 def contains_own_reference(value: object) -> bool:

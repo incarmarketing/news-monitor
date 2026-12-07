@@ -2,6 +2,7 @@ import { collapsePortalArticleAliases } from "./articleAliases.js";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { issueEventEvidence, sameIssueEvent } from "./issueEventModel.js";
 import { isDashboardPriorityArticle } from "./dashboardRisk.js";
+import { hasSubstantiveOwnEvidence, isCreditOnlyCompanyReference, stripSourceCredits } from "./companyReference.js";
 
 const OWN_NAME = /인카금융서비스|인카금융/i;
 const CHANNEL_SUBJECT = /\bGA\b|보험\s*대리점|법인보험대리점|보험\s*설계사|모집질서|판매\s*수수료|정착지원금|보험\s*판매|1200\s*%/i;
@@ -14,10 +15,11 @@ export function isCompanyRelevantMediaArticle(article = {}) {
   if (!isDashboardPriorityArticle(article)) return false;
   const raw = article.raw && typeof article.raw === "object" ? article.raw : {};
   const own = article.aiContext?.ownMentioned ?? article.ownMentioned ?? article.own_mentioned;
-  if (own === true || OWN_NAME.test(article.title || "")) return true;
+  const creditOnly = isCreditOnlyCompanyReference(article);
+  if (!creditOnly && (own === true || hasSubstantiveOwnEvidence(article))) return true;
   const text = [article.title, article.description, article.summary, raw.title, raw.description, raw.content, raw.body]
-    .filter(Boolean).join(" ").replace(/<[^>]+>/g, " ");
-  if (own !== false && OWN_NAME.test(text)) return true;
+    .filter(Boolean).map(stripSourceCredits).join(" ").replace(/<[^>]+>/g, " ");
+  if (!creditOnly && own !== false && OWN_NAME.test(text)) return true;
   // Industry coverage belongs here only when it affects the company's sales
   // or regulatory environment, not merely because it is insurance news.
   return POLICY_ACTION.test(text) && (CHANNEL_SUBJECT.test(text)

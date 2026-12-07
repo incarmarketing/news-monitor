@@ -7,6 +7,7 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
+from html.parser import HTMLParser
 from urllib.parse import quote, urljoin, urlparse
 
 import feedparser
@@ -23,7 +24,7 @@ import report_window
 import supabase_store
 import publisher_identity
 import article_body
-from article_quality import is_non_article_result, is_media_url
+from article_quality import is_non_article_result, is_media_url, is_fragment_title
 from article_aliases import collapse_portal_article_aliases, portal_duplicate_key, verified_full_headline
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -849,16 +850,16 @@ def fetch_trade_press_article(source: dict, url: str) -> dict | None:
 
 
 def extract_article_title_from_html(html: str) -> str:
-    title = extract_meta_content(html, ["og:title", "twitter:title"])
-    if not title:
-        match = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.I | re.S)
-        title = match.group(1) if match else ""
-    if not title:
-        match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
-        title = match.group(1) if match else ""
-    title = clean_html(title)
-    title = re.sub(r"\s*[-|]\s*(보험저널|보험매일|한국보험신문|보험신보|뉴스포트)\s*$", "", title).strip()
-    return title
+    candidates = [extract_meta_content(html, ["og:title", "twitter:title"])]
+    for tag in ("h1", "title"):
+        match = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", html, re.I | re.S)
+        candidates.append(match.group(1) if match else "")
+    for value in candidates:
+        title = clean_html(value)
+        title = re.sub(r"\s*[-|]\s*(보험저널|보험매일|한국보험신문|보험신보|뉴스포트)\s*$", "", title).strip()
+        if not is_fragment_title(title):
+            return title
+    return ""
 
 
 def extract_article_description_from_html(html: str) -> str:
@@ -871,18 +872,25 @@ def extract_article_description_from_html(html: str) -> str:
     return description[:600]
 
 
+class _ArticleMetadata(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.values = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta":
+            return
+        attrs = dict(attrs)
+        name = str(attrs.get("property") or attrs.get("name") or "").strip().lower()
+        content = clean_html(attrs.get("content") or "")
+        if name and content:
+            self.values.setdefault(name, content)
+
+
 def extract_meta_content(html: str, names: list[str]) -> str:
-    for name in names:
-        escaped = re.escape(name)
-        patterns = [
-            rf'<meta[^>]+(?:property|name)=["\']{escaped}["\'][^>]+content=["\']([^"\']+)["\']',
-            rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']{escaped}["\']',
-        ]
-        for pattern in patterns:
-            match = re.search(pattern, html, re.I | re.S)
-            if match:
-                return clean_html(match.group(1))
-    return ""
+    metadata = _ArticleMetadata()
+    metadata.feed((html or "")[:2_000_000])
+    return next((metadata.values[name.lower()] for name in names if metadata.values.get(name.lower())), "")
 
 
 def parse_korean_datetime_from_html(html: str) -> datetime | None:

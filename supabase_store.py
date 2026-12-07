@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 import analyzer
 import article_body
 import publisher_identity
+from article_quality import is_fragment_title
 from article_aliases import article_link_aliases, collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
 
 load_dotenv()
@@ -1229,10 +1230,10 @@ def normalize_article(article: dict, archive_payload: dict) -> dict:
         article.pop("_source_evidence_scope", None)
         if proof:
             article["_source_evidence_scope"] = proof
-    identity_article = publisher_identity.normalize_article(article)
     window = archive_payload.get("window", {})
     metrics = archive_payload.get("metrics", {})
     context = normalized_article_context(article)
+    identity_article = publisher_identity.normalize_article(article)
     discovered_at = article.get("discovered_at") or article.get("_discovered_at")
     row = {
         "article_hash": article_hash(article),
@@ -1317,6 +1318,13 @@ def normalized_article_context(article: dict) -> dict:
             "negative_target": negative_target,
         },
     )
+    if contract["classification_decision_path"].get("own_reference_type") == "credit_only" and not article.get("_feedback_applied"):
+        context = analyzer.apply_classification_contract(article, {
+            **context, "category": context.get("category") or article.get("_category") or article.get("category") or "other",
+            "tone": context.get("tone") or article.get("_tone") or article.get("tone") or "neutral",
+        })
+        contract = analyzer.build_classification_contract(article, context)
+        negative_target = "none"
     return {
         "own_mentioned": bool(own_mentioned),
         "negative_target": negative_target,
@@ -1447,6 +1455,13 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
 
 def save_news_article_rows(rows: list[dict]) -> None:
     """Persist articles without silently discarding classification metadata."""
+    # Older archives must not overwrite a repaired full headline with a fragment.
+    valid_rows = [row for row in rows if not row.get("title") or not is_fragment_title(row["title"])]
+    if len(valid_rows) != len(rows):
+        print(f"Supabase article persistence skipped fragment titles: {len(rows) - len(valid_rows)}")
+    if not valid_rows:
+        return
+    rows = valid_rows
     rows = resolve_stored_article_aliases(rows)
     prepared = []
     for row in rows:

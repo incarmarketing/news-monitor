@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 import unittest
 
 import analyzer
 import deterministic_risk
+import supabase_store
 
 
 TRUE_ALERT_CASES = [
@@ -431,6 +434,63 @@ class DeterministicRiskPrecisionTests(unittest.TestCase):
         self.assertEqual(deterministic_risk.financial_performance_tone({
             "title": "[더벨][보험경영분석] 인카금융, 매출 고성장 속 이익률 후퇴"
         }), "caution")
+
+
+class CompanyCreditReferenceTests(unittest.TestCase):
+    cases = json.loads((Path(__file__).parent / "fixtures" / "company_credit_references.json").read_text(encoding="utf-8"))
+
+    def test_only_editorial_mentions_count_as_own(self):
+        for case in self.cases:
+            with self.subTest(case=case["name"]):
+                article = case["article"]
+                self.assertEqual(analyzer.is_own_article(article), case["own"])
+                self.assertEqual(deterministic_risk.contains_own_source(article), case["own"])
+                decision = deterministic_risk.classify(article)
+                if case.get("alert"):
+                    self.assertTrue(decision["alert_eligible"])
+                if not case["own"]:
+                    self.assertFalse(decision["alert_eligible"])
+                    self.assertEqual(decision["own_role"], "absent")
+
+    def test_credit_only_overrides_stale_company_flags_at_persistence_boundary(self):
+        article = dict(self.cases[0]["article"])
+        result = analyzer.apply_classification_contract(article, {
+            "category": "own", "tone": "negative", "own_mentioned": True,
+            "negative_target": "own", "evidence": "cached stale evidence",
+        })
+        self.assertFalse(result["own_mentioned"])
+        self.assertEqual(result["provider"], "rules:source-credit-v1")
+        self.assertEqual(result["classification_decision_path"]["own_reference_type"], "credit_only")
+        self.assertNotEqual(result["category"], "own")
+        self.assertFalse(result["alert_eligible"])
+        stored = supabase_store.normalized_article_context(article)
+        self.assertFalse(stored["own_mentioned"])
+        self.assertEqual(stored["own_role"], "absent")
+
+    def test_raw_body_and_cache_flags_cannot_reintroduce_a_credit(self):
+        article = {"title": "보험 보장 비교", "raw": {"content": self.cases[0]["article"]["body"]},
+                   "_ai_context": {"own_mentioned": True, "category": "own"}}
+        self.assertFalse(analyzer.is_own_article(article))
+        self.assertFalse(supabase_store.normalized_article_context(article)["own_mentioned"])
+        stored = supabase_store.normalize_article(article, {"date": "2026-12-07", "window": {"slot": "13"}})
+        self.assertEqual(stored["classification_provider"], "rules:source-credit-v1")
+        self.assertFalse(stored["raw"]["_ai_context"]["own_mentioned"])
+
+    def test_real_activity_remains_counted_without_changing_the_primary_category(self):
+        article = dict(self.cases[5]["article"], category="other", tone="neutral")
+        stored = supabase_store.normalized_article_context(article)
+        self.assertTrue(stored["own_mentioned"])
+        self.assertEqual(article["category"], "other")
+
+    def test_old_archive_company_category_cannot_restore_a_credit_as_company_news(self):
+        article = dict(self.cases[0]["article"], _category="own", _tone="negative",
+                       _ai_context={"category": "own", "tone": "negative", "own_mentioned": True})
+        stored = supabase_store.normalize_article(article, {"date": "2026-12-07", "window": {"slot": "13"}})
+        self.assertEqual(stored["category"], "industry")
+        self.assertEqual(stored["tone"], "neutral")
+        self.assertFalse(stored["own_mentioned"])
+        self.assertEqual(stored["raw"]["_ai_context"]["category"], "industry")
+        self.assertIn("자료협조", stored["raw"]["body"])
 
 
 if __name__ == "__main__":

@@ -78,6 +78,7 @@ import { articleClock, priorityDisplayRows } from "./dashboardPresentation.js";
 import "./dashboard-workbench.css";
 import MonitoringWorkbench from "./MonitoringWorkbench.jsx";
 import { monitoringCategoryCounts, monitoringCategoryKey } from "./monitoringPresentation.js";
+import { hasSubstantiveOwnEvidence, isCreditOnlyCompanyReference, stripSourceCredits } from "./companyReference.js";
 import NewsroomChart from "./NewsroomChart.jsx";
 import { refreshFailureMessage } from "./refreshPresentation.js";
 import { headerDataStatus } from "./headerStatusPresentation.js";
@@ -7140,6 +7141,7 @@ function isUsableMonitoringArticle(article) {
 
 function isOwnArticle(article) {
   return memoizedArticleValue(article, "own", () => {
+    if (isCreditOnlyCompanyReference(article)) return false;
     if (isStockListingNoiseArticle(article)) return false;
     if (isGeneralFinanceNoiseArticle(article)) return false;
     if (isIncidentalInsuranceMentionArticle(article)) return false;
@@ -7164,19 +7166,9 @@ function isOwnArticle(article) {
 }
 
 function hasOwnArticleEvidence(article = {}) {
-  const raw = article.raw && typeof article.raw === "object" ? article.raw : {};
-  const text = [
-    article.title,
-    article.description,
-    article.summary,
-    article.content,
-    article.body,
-    raw.title,
-    raw.description,
-    raw.content,
-    raw.body,
-  ].map((value) => String(value || "")).join(" ");
-  return /인카금융서비스|인카금융/i.test(text);
+  if (isCreditOnlyCompanyReference(article)) return false;
+  return hasSubstantiveOwnEvidence(article)
+    || /인카금융서비스|인카금융/i.test(stripSourceCredits(article.summary || ""));
 }
 
 function hasOwnReference(value = "") {

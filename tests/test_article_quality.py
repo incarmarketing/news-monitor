@@ -13,10 +13,17 @@ import archiver
 import publish_report
 import supabase_store
 from tools.resolve_news_original import resolve_google_original
-from article_quality import is_non_article_result, is_media_url
+from article_quality import is_non_article_result, is_media_url, is_fragment_title
 
 
 class ArticleQualityTests(unittest.TestCase):
+    def test_year_fragments_cannot_overwrite_a_repaired_database_title(self):
+        self.assertTrue(is_fragment_title("2027년"))
+        self.assertFalse(is_fragment_title("2027년 보험시장 전망"))
+        with patch.object(supabase_store, "request") as request:
+            supabase_store.save_news_article_rows([{"article_hash": "existing", "title": "2027년"}])
+        request.assert_not_called()
+
     def test_verified_publisher_survives_stale_classification_cache(self):
         article = {"title": "금융 현황", "link": "https://v.daum.net/v/20260908143936119", "source": "언론사 확인 필요"}
         stored = {**article, "source": "아주경제", "category": "industry", "tone": "neutral", "classification_ruleset_version": "old"}

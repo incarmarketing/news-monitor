@@ -20,6 +20,20 @@ OWN_PATTERN = re.compile(
     re.I,
 )
 
+_CREDIT_COMPANY = r"(?:인카\s*금융\s*서비스|인카\s*금융)(?:\s*(?:상품전략연구소|홍보실|마케팅팀))?"
+_CREDIT_END = r"(?=$|[\s)\]}>.,;·/|])"
+SOURCE_CREDIT_PATTERN = re.compile(
+    rf"(?:(?:자료\s*(?:협조|제공|출처)|사진\s*(?:제공|출처)|이미지\s*(?:제공|출처))\s*[:=：]?|"
+    rf"(?:사진|이미지|출처|제공)\s*[:=：])\s*(?:㈜|\(주\))?\s*{_CREDIT_COMPANY}{_CREDIT_END}|"
+    rf"(?:^|[\n(\[{{<])\s*{_CREDIT_COMPANY}\s*(?:(?:사진|자료|이미지)\s*)?제공\s*(?=$|[)\]}}>])",
+    re.I | re.M,
+)
+
+
+def strip_source_credits(value: object) -> str:
+    """Remove attribution spans, never the surrounding editorial sentence."""
+    return SOURCE_CREDIT_PATTERN.sub(" ", _clean_text(value, preserve_lines=True))
+
 INCIDENTAL_PATTERN = re.compile(
     r"(?:인카금융서비스|인카금융).{0,80}(?:출신|거쳐|역임|근무|퇴직|경력)|"
     r"(?:출신|거쳐|역임|근무|퇴직|경력).{0,80}(?:인카금융서비스|인카금융)",
@@ -186,7 +200,7 @@ def _clean_text(value: object, *, preserve_lines: bool = False) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def source_values(article: dict[str, Any], *, preserve_lines: bool = False) -> list[str]:
+def source_values(article: dict[str, Any], *, preserve_lines: bool = False, include_credits: bool = False) -> list[str]:
     """Return unique source fields; never include keyword, summary, or AI output."""
     raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
     values: list[str] = []
@@ -202,7 +216,11 @@ def source_values(article: dict[str, Any], *, preserve_lines: bool = False) -> l
         raw.get("content"),
         raw.get("body"),
     ):
-        cleaned = _clean_text(value, preserve_lines=preserve_lines)
+        cleaned = _clean_text(value, preserve_lines=True)
+        if not include_credits:
+            cleaned = SOURCE_CREDIT_PATTERN.sub(" ", cleaned).strip()
+        if not preserve_lines:
+            cleaned = re.sub(r"\s+", " ", cleaned).strip()
         if cleaned and cleaned not in seen:
             seen.add(cleaned)
             values.append(cleaned)
@@ -229,9 +247,14 @@ def contains_own_source(article: dict[str, Any]) -> bool:
     return bool(OWN_PATTERN.search(source_text(article)))
 
 
+def is_credit_only_reference(article: dict[str, Any]) -> bool:
+    return (not contains_own_source(article)
+            and any(OWN_PATTERN.search(value) for value in source_values(article, include_credits=True)))
+
+
 def _title(article: dict[str, Any]) -> str:
     raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    return _clean_text(article.get("title") or raw.get("title"))
+    return _clean_text(strip_source_credits(article.get("title") or raw.get("title")))
 
 
 def _source_leads(article: dict[str, Any]) -> list[str]:
@@ -247,7 +270,7 @@ def _source_leads(article: dict[str, Any]) -> list[str]:
         raw.get("content"),
         raw.get("body"),
     ):
-        cleaned = _clean_text(value)
+        cleaned = _clean_text(strip_source_credits(value))
         if cleaned and cleaned not in seen:
             seen.add(cleaned)
             leads.append(cleaned[:500])
@@ -542,6 +565,8 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         "decision": "no_alert",
     }
     if not own_mentioned:
+        if is_credit_only_reference(article):
+            base.update(decision="credit_only_reference", matched_rule_keys=["source_credit_only"])
         return base
 
     if INCIDENTAL_PATTERN.search(text) and not OWN_PATTERN.search(title):

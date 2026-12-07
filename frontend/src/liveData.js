@@ -3,6 +3,7 @@ import { resolvePublisher } from "./publisherIdentity.js";
 import { collapsePortalArticleAliases } from "./articleAliases.js";
 import { validRegistryPayload } from "./mediaRegistryModel.mjs";
 import { isInsurerOnlyContext } from "./articleSector.js";
+import { isCreditOnlyCompanyReference } from "./companyReference.js";
 import { mapCooperatively } from "./cooperativeWork.js";
 
 const DASHBOARD_SESSION_KEY = "marketing_pr_session_v1";
@@ -1747,15 +1748,17 @@ function normalizeAiContext(row = {}) {
     clipping_recommended: source.clipping_recommended ?? source.clippingRecommended ?? row.clipping_recommended,
     clipping_reason: source.clipping_reason ?? source.clippingReason ?? row.clipping_reason,
   };
+  const creditOnly = isCreditOnlyCompanyReference(row);
+  const category = normalizeBackendCategory(merged.category);
   return {
-    category: normalizeBackendCategory(merged.category),
+    category: creditOnly && ["own", "sponsorship"].includes(category) ? "industry" : category,
     tone: normalizeBackendTone(merged.tone),
-    ownMentioned: normalizeContextBool(merged.own_mentioned),
+    ownMentioned: creditOnly ? false : normalizeContextBool(merged.own_mentioned),
     negativeTarget: normalizeNegativeTarget(merged.negative_target),
     evidence: String(merged.evidence || "").trim(),
     reason: String(merged.reason || "").trim(),
     confidence: Number(merged.confidence || 0) || 0,
-    provider: merged.provider || "",
+    provider: creditOnly ? "rules:source-credit-v1" : merged.provider || "",
     clippingRecommended: normalizeContextBool(merged.clipping_recommended) === true,
     clippingReason: String(merged.clipping_reason || "").trim(),
   };

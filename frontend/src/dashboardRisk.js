@@ -1,4 +1,5 @@
 import { monitoringCategories, monitoringCategoryKey } from "./monitoringPresentation.js";
+import { hasSubstantiveOwnEvidence, isCreditOnlyCompanyReference, stripSourceCredits } from "./companyReference.js";
 
 const TONE_RANK = Object.freeze({
   negative: 4,
@@ -133,9 +134,10 @@ export function isDashboardPriorityArticle(article = {}) {
   const title = cleanPriorityText(article.title || article.headline || "");
   const text = priorityArticleText(article);
   const category = String(article.category || article?.aiContext?.category || "");
-  const directOwn = article.ownMentioned === true
+  const directOwn = !isCreditOnlyCompanyReference(article) && (article.ownMentioned === true
     || article?.aiContext?.ownMentioned === true
-    || /인카금융서비스|인카금융/i.test(`${title} ${text}`);
+    || hasSubstantiveOwnEvidence(article)
+    || /인카금융서비스|인카금융/i.test(stripSourceCredits(`${title} ${text}`)));
 
   if (directOwn) return true;
 

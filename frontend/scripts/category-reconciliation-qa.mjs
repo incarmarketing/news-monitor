@@ -22,7 +22,7 @@ const articles = [
   makeArticle(601, "regulation", "금융위원회 보험 판매수수료 개편 기준 발표"),
   makeArticle(602, "own", "인카금융서비스 보험설계사 교육 확대", { own_mentioned: true }),
   makeArticle(603, "own", "인카금융서비스 보험 내부통제 위반 제재 검토", { own_mentioned: true, tone: "negative", negative_target: "own", classification_evidence: "인카금융서비스 내부통제 위반 제재 검토" }),
-  makeArticle(604, "other", "보험 보장 한도 안내", { own_mentioned: true, summary: "자료협조: 인카금융서비스상품전략연구소" }),
+  makeArticle(604, "other", "보험 보장 한도 안내", { own_mentioned: true, body: "보험사별 지급한도를 비교한다. 자료협조: 인카금융서비스상품전략연구소", summary: "자료협조: 인카금융서비스상품전략연구소" }),
   makeArticle(605, "other", "인카금융서비스 보험 내부통제 제재 검토", { own_mentioned: true, tone: "caution", negative_target: "own" }),
   makeArticle(606, "sponsorship", "보험회사 지역사회 후원 협약 체결"),
   makeArticle(607, "regulation", "한국은행 가계대출 기준과 은행권 대출 전망"),
@@ -54,7 +54,7 @@ try {
     await page.locator('.desk-priority[aria-busy="false"]').waitFor({ timeout: 60000 });
     const kpis = await page.locator(".editorial-kpi-strip button").evaluateAll(nodes => Object.fromEntries(nodes.map(node => [node.querySelector("small").textContent, Number(node.querySelector("b").textContent.replace(/,/g, ""))])));
     assert.ok(kpis["기사"] > 500, "home aggregates were truncated by ranking/context caps");
-    assert.equal(kpis["당사언급"], 4);
+    assert.equal(kpis["당사언급"], 3);
     assert.equal(kpis["부정"], 1, "company risk beyond the ranking candidate cap was lost");
     await page.getByRole("button", { name: "현황", exact: true }).click();
     const categories = await page.locator(".desk-delta-table tbody tr").evaluateAll(nodes => Object.fromEntries(nodes.map(node => [node.querySelector("th").textContent, Number(node.querySelector("td").textContent.replace(/\D/g, ""))])));
@@ -77,8 +77,8 @@ try {
     await page.locator('[data-section="overview"]').click();
     await page.locator(".editorial-kpi-strip button.own").click();
     await page.locator('.monitor-results[aria-busy="false"]').waitFor();
-    await page.waitForFunction(() => document.querySelectorAll(".monitor-article-row").length === 4);
-    assert.equal(await page.locator(".monitor-article-row").count(), 4, "company-mention drill-down no longer finds secondary mentions");
+    await page.waitForFunction(() => document.querySelectorAll(".monitor-article-row").length === 3);
+    assert.equal(await page.locator(".monitor-article-row").count(), 3, "company-mention drill-down must keep real secondary mentions but exclude source credits");
     await page.screenshot({ path: path.join(out, `${width}-own-mentions.png`), animations: "disabled" });
     result.scenarios.push({ width, total: kpis["기사"], ownPrimary: categories["당사"], ownMentions: kpis["당사언급"], graphCounts, categories, tabs });
     await context.close();

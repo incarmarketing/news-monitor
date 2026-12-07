@@ -284,5 +284,29 @@ class KeywordContextMatchTests(unittest.TestCase):
         self.assertTrue(news_collector.terms_match_text("GA업계 정착지원금 공시", ["GA"]))
 
 
+class ArticleMetadataTests(unittest.TestCase):
+    def test_apostrophe_inside_double_quoted_title_does_not_truncate(self):
+        title = "2027년 '고액보장' 셈법 달라진다…‘10억원 리필’부터 진단비 체증까지"
+        html = f'<meta property="og:title" content="{title} - 보험저널" />'
+        self.assertEqual(news_collector.extract_article_title_from_html(html), title)
+
+    def test_double_quote_inside_single_quoted_title_and_attribute_order(self):
+        html = "<META content='보험업계 &quot;소비자 보호&quot; 강화 - 보험매일' property='og:title'>"
+        self.assertEqual(news_collector.extract_article_title_from_html(html), '보험업계 "소비자 보호" 강화')
+
+    def test_description_keeps_both_quote_types(self):
+        html = '<meta name="description" content="보험사 \'리필\' 보장과 &quot;진단비&quot; 비교">'
+        self.assertEqual(news_collector.extract_article_description_from_html(html), '보험사 \'리필\' 보장과 "진단비" 비교')
+
+    def test_year_only_metadata_falls_back_to_visible_article_headline(self):
+        html = '<meta property="og:title" content="2027년"><h1 class="heading">고액 보험 보장 기준 비교</h1>'
+        self.assertEqual(news_collector.extract_article_title_from_html(html), "고액 보험 보장 기준 비교")
+        self.assertEqual(news_collector.extract_article_title_from_html('<meta property="og:title" content="2027년">'), "")
+
+    def test_metadata_name_priority_and_empty_values(self):
+        html = '<meta name="twitter:title" content="트위터 제목"><meta property="og:title" content=""><meta property="og:title" content="원문 제목">'
+        self.assertEqual(news_collector.extract_article_title_from_html(html), "원문 제목")
+
+
 if __name__ == "__main__":
     unittest.main()
