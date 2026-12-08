@@ -11,6 +11,22 @@ import supabase_store
 
 
 class ClassificationFeedbackTests(unittest.TestCase):
+    def test_mixed_observation_fields_are_saved_in_uniform_batches_without_null_filling(self) -> None:
+        rows = [
+            {"article_hash": "first", "title": "보험업계의 장기 영업 현황과 과제", "discovered_at": "2026-12-08T00:00:00Z"},
+            {"article_hash": "second", "title": "보험업계의 새해 영업 계획과 과제"},
+            {"article_hash": "third", "title": "보험업계의 올해 소비자 보호 현황"},
+        ]
+        with patch.object(supabase_store, "resolve_stored_article_aliases", side_effect=lambda batch: batch), patch.object(supabase_store, "request") as request:
+            supabase_store.save_news_article_rows(rows)
+        batches = [json.loads(call.kwargs["data"]) for call in request.call_args_list]
+        self.assertEqual(len(batches), 2)
+        self.assertEqual(batches[0][0]["discovered_at"], rows[0]["discovered_at"])
+        self.assertEqual([row["article_hash"] for row in batches[1]], ["second", "third"])
+        self.assertTrue(all("discovered_at" not in row for row in batches[1]))
+        for batch in batches:
+            self.assertEqual(len({tuple(sorted(row)) for row in batch}), 1)
+
     def test_restored_headline_link_dedup_uses_exact_original_url(self) -> None:
         link = "https://example.com/article?id=23&section=insurance"
         from urllib.parse import parse_qs, urlencode, urlparse

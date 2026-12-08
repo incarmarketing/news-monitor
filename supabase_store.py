@@ -1497,7 +1497,16 @@ def save_news_article_rows(rows: list[dict]) -> None:
                 raw["_portal_link"] = row["_portal_link"]
             saved["raw"] = raw
         prepared.append(saved)
-    rows = prepared
+    # PostgREST requires identical keys per batch. Omitted observation fields
+    # must remain omitted, rather than overwriting stored first-seen times.
+    batches = {}
+    for row in prepared:
+        batches.setdefault(tuple(sorted(row)), []).append(row)
+    for batch in batches.values():
+        _save_news_article_batch(batch)
+
+
+def _save_news_article_batch(rows: list[dict]) -> None:
     try:
         request("POST", "news_articles?on_conflict=article_hash", data=json.dumps(rows, ensure_ascii=False))
     except requests.HTTPError as error:
