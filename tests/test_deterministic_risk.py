@@ -494,6 +494,13 @@ class FinancialRiskPolicyTests(unittest.TestCase):
         self.assertFalse(deterministic_risk.classify(article)["alert_eligible"])
         self.assertFalse(analyzer.is_own_sponsored_sports_article(article))
 
+    def test_sponsorship_primary_story_keeps_its_track_with_financial_background(self):
+        article = {"title": "인카금융서비스, 슈퍼볼링 대회 후원", "description": "인카금융서비스는 볼링 대회를 후원한다.",
+                   "body": "인카금융서비스는 볼링 대회를 개최했다. 인카금융서비스는 과거 상장 공모자금을 확보했다."}
+        self.assertTrue(analyzer.is_own_sponsored_sports_article(article))
+        self.assertEqual(analyzer.categorize(article), "sponsorship")
+        self.assertFalse(deterministic_risk.classify(article)["alert_eligible"])
+
 
 class CompanyCreditReferenceTests(unittest.TestCase):
     cases = json.loads((Path(__file__).parent / "fixtures" / "company_credit_references.json").read_text(encoding="utf-8"))

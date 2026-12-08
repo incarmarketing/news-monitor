@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v13-financial-context-2026-12-09-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v13-financial-context-2026-12-09-r2"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -2145,7 +2145,7 @@ def is_own_sponsored_sports_article(article: dict) -> bool:
         re.search(r"후원|주최|스폰서|협찬|개최|스포츠\s*마케팅|공동\s*주관", text, re.I)
     )
     return bool((has_own_tournament or has_hosted_context)
-                and not deterministic_risk.own_financial_context(article)
+                and not deterministic_risk.own_financial_context(article, preview_only=True)
                 and not deterministic_risk.classify(article).get("alert_eligible"))
 
 

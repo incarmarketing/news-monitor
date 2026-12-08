@@ -417,7 +417,12 @@ def _own_financial_scopes(article: dict[str, Any]) -> Iterable[tuple[str, str]]:
         yield sentence, scope
 
 
-def own_financial_context(article: dict[str, Any]) -> bool:
+def own_financial_context(article: dict[str, Any], *, preview_only: bool = False) -> bool:
+    if preview_only:
+        # Later corporate background must not change a sports story's subject.
+        raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+        article = {"title": article.get("title") or raw.get("title"),
+                   "description": article.get("description") or raw.get("description")}
     return next(_own_financial_scopes(article), None) is not None
 
 
@@ -466,7 +471,7 @@ def _positive_document_override(article: dict[str, Any]) -> tuple[str, str] | No
         and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text)
     ):
         return "certified_agent", "positive"
-    if SPONSORSHIP_PATTERN.search(text) and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text) and not own_financial_context(article):
+    if SPONSORSHIP_PATTERN.search(text) and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text) and not own_financial_context(article, preview_only=True):
         return "sponsorship", "neutral"
     if PREVENTIVE_SECURITY_PATTERN.search(text) and not re.search(r"(?:인카금융서비스|인카금융).{0,80}(?:유출|해킹\s*발생|침해\s*사고)", text, re.I):
         return "industry_news", "neutral"
@@ -721,7 +726,7 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         base.update(
             own_role="primary", document_type="risk_event", risk_event_type="governance",
             alert_eligible=True, confidence=0.995, evidence=financial_evidence,
-            matched_rule_keys=["risk_alert_own_financial_loss", "same_sentence_owned_asset_loss"],
+            matched_rule_keys=["risk_alert_own_financial_loss", "owned_asset_source_binding"],
             suggested_tone="negative", negative_target="own", decision="alert",
         )
         return base
