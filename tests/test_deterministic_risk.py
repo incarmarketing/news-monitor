@@ -458,9 +458,10 @@ class FinancialRiskPolicyTests(unittest.TestCase):
                     self.assertEqual(decision["suggested_tone"], "negative")
                     self.assertTrue(decision["evidence"])
                     self.assertFalse(analyzer.is_own_sponsored_sports_article(article))
-                if case.get("sports"):
-                    self.assertTrue(analyzer.is_own_sponsored_sports_article(article))
-                    self.assertEqual(analyzer.categorize(article), "sponsorship")
+                if "sports" in case:
+                    self.assertEqual(analyzer.is_own_sponsored_sports_article(article), case["sports"])
+                    if case["sports"]:
+                        self.assertEqual(analyzer.categorize(article), "sponsorship")
 
     def test_stale_sponsorship_cache_cannot_suppress_direct_loss(self):
         article = deepcopy(self.cases[0]["article"])
@@ -486,6 +487,12 @@ class FinancialRiskPolicyTests(unittest.TestCase):
     def test_financial_portal_snippet_is_eligible_for_body_and_full_title_enrichment(self):
         article = deepcopy(self.cases[1]["article"])
         self.assertTrue(news_collector.should_enrich_article_body(article))
+
+    def test_financial_assets_get_body_review_without_a_known_loss_keyword(self):
+        article = {"title": "인카금융서비스 볼링 채널 투자 검토", "description": "인카금융서비스는 공모자금의 사용 계획을 설명했다."}
+        self.assertTrue(news_collector.should_enrich_article_body(article))
+        self.assertFalse(deterministic_risk.classify(article)["alert_eligible"])
+        self.assertFalse(analyzer.is_own_sponsored_sports_article(article))
 
 
 class CompanyCreditReferenceTests(unittest.TestCase):

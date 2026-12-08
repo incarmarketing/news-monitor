@@ -418,7 +418,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v12-financial-risk-2026-12-08-r1"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v13-financial-context-2026-12-09-r1"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -2133,8 +2133,6 @@ def own_sponsored_sports_text(article: dict) -> str:
 
 
 def is_own_sponsored_sports_article(article: dict) -> bool:
-    if deterministic_risk.classify(article).get("alert_eligible"):
-        return False
     text = own_sponsored_sports_text(article)
     if not text.strip():
         return False
@@ -2143,8 +2141,12 @@ def is_own_sponsored_sports_article(article: dict) -> bool:
     )
     has_hosted_context = contains_own_name(text) and bool(
         re.search(r"KLPGA|골프|마스터즈|더헤븐|더\s*헤븐|슈퍼볼링|볼링|대회|라운드|티샷|버디|이글|스윙|언더파|타수|선수|프로암|갤러리|관람|협찬사", text, re.I)
+    ) and bool(
+        re.search(r"후원|주최|스폰서|협찬|개최|스포츠\s*마케팅|공동\s*주관", text, re.I)
     )
-    return has_own_tournament or has_hosted_context
+    return bool((has_own_tournament or has_hosted_context)
+                and not deterministic_risk.own_financial_context(article)
+                and not deterministic_risk.classify(article).get("alert_eligible"))
 
 
 def is_own_sponsored_sports_brand_article(article: dict) -> bool:

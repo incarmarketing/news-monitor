@@ -180,12 +180,17 @@ MATERIAL_FINANCIAL_LOSS_PATTERN = re.compile(
     r"행방\s*묘연|(?:사용처|사용\s*내역|용도).{0,25}(?:불명|불투명|미공개|밝히지\s*않)",
     re.I,
 )
+CAPITAL_DESTRUCTION_PATTERN = re.compile(
+    r"(?:\d[\d,.]*\s*(?:조|억|만)\s*(?:원)?|투자금|투자\s*원금|공모\s*자금|조달\s*자금)"
+    r".{0,20}(?:산산\s*조각|증발|날렸|날려|날아갔|사라졌)",
+    re.I,
+)
 FINANCIAL_NEXT_ACTOR_PATTERN = re.compile(
     r"[A-Za-z가-힣0-9]+(?:에셋|금융서비스|금융판매|코리아|생명|화재|보험)(?=[은는이가,\s])",
     re.I,
 )
 FINANCIAL_LOSS_NEGATION_PATTERN = re.compile(
-    r"(?:손상(?:\s*처리)?|손실|회수\s*불능|휴지\s*조각)(?:은|는|이|가|사실이)?\s*"
+    r"(?:손상(?:\s*처리)?|손실|회수\s*불능|휴지\s*조각|산산\s*조각|증발)(?:은|는|이|가|사실이)?\s*"
     r"(?:없다|없었|아니다|아니라|아닌|미발생)|"
     r"(?:손상|손실)(?:을|를)?\s*(?:막았|방지했|예방했)|"
     r"전액\s*회수(?:했|완료|에\s*성공)|회수\s*완료",
@@ -393,10 +398,10 @@ def financial_performance_tone(article: dict[str, Any]) -> str | None:
     return None
 
 
-def financial_risk_evidence(article: dict[str, Any]) -> str:
-    """Bind a material loss or opaque funding use to the company's own assets."""
+def _own_financial_scopes(article: dict[str, Any]) -> Iterable[tuple[str, str]]:
+    """Keep the actor and its assets together, including a short source lead."""
     title = _title(article)
-    for sentence in source_sentences(article):
+    for sentence in dict.fromkeys(source_sentences(article) + _source_leads(article)):
         own = OWN_PATTERN.search(sentence)
         if not own or INCIDENTAL_PATTERN.search(sentence):
             continue
@@ -409,7 +414,22 @@ def financial_risk_evidence(article: dict[str, Any]) -> str:
         if FINANCIAL_NEXT_ACTOR_PATTERN.search(prefix):
             prefix = ""
         scope = prefix + clause
-        if not MATERIAL_FINANCIAL_LOSS_PATTERN.search(scope):
+        yield sentence, scope
+
+
+def own_financial_context(article: dict[str, Any]) -> bool:
+    return next(_own_financial_scopes(article), None) is not None
+
+
+def financial_risk_evidence(article: dict[str, Any]) -> str:
+    """Bind a material loss or opaque funding use to the company's own assets."""
+    title = _title(article)
+    for sentence, scope in _own_financial_scopes(article):
+        solid_loss = MATERIAL_FINANCIAL_LOSS_PATTERN.search(scope)
+        capital_loss = CAPITAL_DESTRUCTION_PATTERN.search(scope)
+        if not solid_loss and not capital_loss:
+            continue
+        if not solid_loss and re.search(r"(?:시가\s*총액|시총|주가).{0,45}(?:증발|산산\s*조각|날렸|날려|사라졌)", scope):
             continue
         if FINANCIAL_LOSS_NEGATION_PATTERN.search(scope):
             continue
@@ -446,7 +466,7 @@ def _positive_document_override(article: dict[str, Any]) -> tuple[str, str] | No
         and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text)
     ):
         return "certified_agent", "positive"
-    if SPONSORSHIP_PATTERN.search(text) and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text):
+    if SPONSORSHIP_PATTERN.search(text) and not POSITIVE_RISK_EXCEPTION_PATTERN.search(text) and not own_financial_context(article):
         return "sponsorship", "neutral"
     if PREVENTIVE_SECURITY_PATTERN.search(text) and not re.search(r"(?:인카금융서비스|인카금융).{0,80}(?:유출|해킹\s*발생|침해\s*사고)", text, re.I):
         return "industry_news", "neutral"

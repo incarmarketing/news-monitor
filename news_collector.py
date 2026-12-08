@@ -1040,7 +1040,7 @@ def should_enrich_article_body(article: dict) -> bool:
         r"(?:공모\s*자금|조달\s*자금).{0,60}(?:사용처|사용\s*내역|용도|불명|불투명)|"
         r"(?:투자금|전환\s*사채|(?<![A-Za-z])CB(?![A-Za-z])).{0,60}(?:손상|손실|자본\s*잠식)",
         text, re.I,
-    )
+    ) or analyzer.deterministic_risk.own_financial_context(article)
     return bool(own_or_ga_signal and (risk_signal or adverse_practice_signal or security_signal or financial_signal))
 
 
