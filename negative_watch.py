@@ -34,6 +34,7 @@ from supabase_store import (
     load_latest_negative_watch_run,
     load_recent_negative_articles,
     notification_already_sent,
+    negative_alert_link_already_sent,
     resolve_stored_article_aliases,
     save_dashboard_articles,
     save_negative_watch_run,
@@ -967,9 +968,9 @@ def notification_already_sent_for_article(article: dict) -> bool:
         if notification_already_sent("negative_alert", current_title, channel="slack"):
             return True
         legacy_title = f"부정기사 감지 {legacy_article_key(article)}"
-        return legacy_title != current_title and notification_already_sent(
-            "negative_alert", legacy_title, channel="slack"
-        )
+        if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, channel="slack"):
+            return True
+        return negative_alert_link_already_sent(str(article.get("link") or ""), channel="slack")
     except Exception as error:
         print("Negative alert notification lookup skipped:", error)
         return False

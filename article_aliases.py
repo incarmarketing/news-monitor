@@ -74,6 +74,7 @@ def verified_full_headline(row: dict, document: str, source_url: str) -> str:
     candidates = {}
     for value in page.titles:
         title = publisher_identity.display_headline({**row, "title": value})
+        title = re.sub(r"^\s*\[" + re.escape(expected) + r"\]\s*", "", title)
         normalized = " ".join(unicodedata.normalize("NFKC", title).split())
         compact = "".join(character for character in normalized.lower() if character.isalnum())
         if not TRUNCATED.search(title) and compact.startswith(prefix) and len(normalized) <= 500:
@@ -81,6 +82,20 @@ def verified_full_headline(row: dict, document: str, source_url: str) -> str:
             candidates[normalized] = title
     verified = [candidates[key] for key, count in counts.items() if count >= 2]
     return verified[0] if len(verified) == 1 else ""
+
+
+def cached_full_headline(article: dict, cached: dict) -> str:
+    """Recover only an exact extension from the same stored publisher URL."""
+    current = publisher_identity.display_headline(article)
+    full = publisher_identity.display_headline(cached)
+    link = str(article.get("link") or "")
+    if not link or link != cached.get("link") or publisher_identity.is_portal(link):
+        return ""
+    if not TRUNCATED.search(current) or TRUNCATED.search(full) or len(full) > 500:
+        return ""
+    compact = lambda text: "".join(c for c in unicodedata.normalize("NFKC", text).lower() if c.isalnum())
+    prefix = compact(TRUNCATED.sub("", current))
+    return full if len(prefix) >= MIN_PREFIX_LENGTH and compact(full).startswith(prefix) else ""
 
 
 def publication_timestamp(row: dict) -> datetime | None:

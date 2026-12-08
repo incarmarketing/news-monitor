@@ -18,6 +18,22 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_cached_full_headline_requires_same_url_and_exact_truncated_prefix(self):
+        full = {**ORIGINAL, "title": FULL_TITLE}
+        self.assertEqual(article_aliases.cached_full_headline(ORIGINAL, full), FULL_TITLE)
+        for candidate in ({**full, "link": PORTAL["link"]}, {**full, "title": "다른 기사의 제목입니다"}, ORIGINAL):
+            self.assertEqual(article_aliases.cached_full_headline(ORIGINAL, candidate), "")
+        self.assertEqual(article_aliases.cached_full_headline(full, ORIGINAL), "")
+        row = {**full, "category": "own", "tone": "negative"}
+        article = dict(ORIGINAL)
+        supabase_store.apply_article_analysis_cache(article, {supabase_store.article_hash(article): row})
+        self.assertEqual(article["title"], FULL_TITLE)
+
+    def test_full_metadata_headline_can_include_its_own_publisher_prefix(self):
+        document = f'<meta property="og:title" content="[한국금융신문] {FULL_TITLE}"><h1>{FULL_TITLE}</h1>'
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document, ORIGINAL["link"]), FULL_TITLE)
+        self.assertEqual(article_aliases.verified_full_headline(ORIGINAL, document.replace("[한국금융신문]", "[다른신문]"), ORIGINAL["link"]), "")
+
     def test_archived_portal_copies_use_reviewed_db_identity_and_tone(self):
         canonical = {**ORIGINAL, "title": FULL_TITLE, "category": "own", "tone": "negative", "own_mentioned": True,
                      "negative_target": "own", "classification_evidence": "원문에 제재 사실 확인", "articleAliases": [{"articleHash": "portal", "link": PORTAL["link"]}],

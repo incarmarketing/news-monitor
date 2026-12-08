@@ -11,6 +11,21 @@ import supabase_store
 
 
 class ClassificationFeedbackTests(unittest.TestCase):
+    def test_restored_headline_link_dedup_uses_exact_original_url(self) -> None:
+        link = "https://example.com/article?id=23&section=insurance"
+        from urllib.parse import parse_qs, urlencode, urlparse
+        from types import SimpleNamespace
+
+        for saved_link, expected in ((link, True), (link + "2", False)):
+            response = SimpleNamespace(json=lambda: [{"link_url": "https://dashboard.example/?" + urlencode({"article_link": saved_link})}])
+            with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=response) as request:
+                self.assertEqual(supabase_store.negative_alert_link_already_sent(link), expected)
+                query = parse_qs(urlparse(request.call_args.args[1]).query)
+                self.assertEqual(query["status"], ["eq.success"])
+                self.assertEqual(query["message_type"], ["eq.negative_alert"])
+                self.assertEqual(query["channel"], ["eq.slack"])
+                self.assertEqual(query["link_url"], ["like.*" + urlencode({"article_link": link}) + "*"])
+
     def test_recent_negative_lookup_uses_final_alert_contract(self) -> None:
         class Response:
             @staticmethod

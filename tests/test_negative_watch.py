@@ -44,6 +44,14 @@ class NegativeWatchRefreshTests(unittest.TestCase):
 
 
 class NegativeWatchDelayedExposureTests(unittest.TestCase):
+    def test_restored_headline_reuses_successful_alert_for_same_article_link(self) -> None:
+        article = {"title": "인카금융서비스 공모자금 사용처 불투명", "link": "https://example.com/article?id=23"}
+        with patch.object(negative_watch, "notification_already_sent", return_value=False), patch.object(
+            negative_watch, "negative_alert_link_already_sent", return_value=True
+        ) as by_link:
+            self.assertTrue(negative_watch.notification_already_sent_for_article(article))
+            by_link.assert_called_once_with(article["link"], channel="slack")
+
     def test_risk_query_window_defaults_to_24_hours(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(negative_watch.risk_query_minutes_back(10), 1440)

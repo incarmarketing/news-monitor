@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 import requests
 from dotenv import load_dotenv
@@ -18,7 +18,7 @@ import analyzer
 import article_body
 import publisher_identity
 from article_quality import is_fragment_title
-from article_aliases import article_link_aliases, collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
+from article_aliases import article_link_aliases, cached_full_headline, collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
 
 load_dotenv()
 KST = timezone(timedelta(hours=9))
@@ -560,6 +560,9 @@ def apply_article_analysis_cache(article: dict, cache_index: dict[str, dict]) ->
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
     # Reuse original evidence, not the cached verdict. Metadata-only sources
     # keep a bounded verified sentence; full bodies remain subject to policy.
+    full_headline = cached_full_headline(article, row)
+    if full_headline:
+        article["title"] = full_headline
     if not (article.get("body") or article.get("content")):
         if article_body.verified_body(raw):
             article.update(article_body.replace_source_fields(
@@ -1012,6 +1015,23 @@ def notification_already_sent(
         if strict:
             raise
         return False
+
+
+def negative_alert_link_already_sent(link: str, *, channel: str = "slack") -> bool:
+    """A restored headline must not resend a successful alert for the same URL."""
+    if not is_enabled() or not re.match(r"https?://", link or ""):
+        return False
+    encoded_link = urlencode({"article_link": link})
+    query = (
+        "notification_sends?select=link_url"
+        "&message_type=eq.negative_alert&status=eq.success"
+        f"&channel=eq.{quote(channel, safe='')}"
+        f"&link_url=like.{quote('*' + encoded_link + '*', safe='')}"
+        "&order=id.desc&limit=100"
+    )
+    rows = request("GET", query).json()
+    return any(link in parse_qs(urlparse(str(row.get("link_url") or "")).query).get("article_link", [])
+               for row in rows if isinstance(row, dict))
 
 
 def repair_daily_notification_links(base_url: str = "https://incarmarketing.github.io/news-monitor/") -> int:
