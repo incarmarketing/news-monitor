@@ -10,6 +10,7 @@ import re
 from collections import Counter
 
 import deterministic_risk
+import insurance_scope
 
 
 OWN_NAMES = ["인카금융", "인카금융서비스"]
@@ -21,7 +22,7 @@ REGULATION_WORDS = [
     "근로자성", "특수고용", "설계사 고용", "수수료", "불완전판매",
 ]
 
-COMPETITOR_WORDS = [
+GA_COMPETITOR_WORDS = [
     "굿리치", "에이플러스에셋", "리치앤코", "한화생명금융서비스", "마이금융파트너",
     "DB금융서비스", "메가", "메가금융서비스", "글로벌금융판매", "지에이코리아", "GA코리아",
     "한국보험금융", "프라임에셋", "리더스금융판매", "유퍼스트",
@@ -31,6 +32,8 @@ COMPETITOR_WORDS = [
     "동양생명금융서비스", "더비금융서비스", "에즈금융서비스", "맘스",
     "베라금융서비스", "서울법인재무설계센터", "시에프에셋", "에이비엘라이프",
     "우리인슈맨라이프", "인슈코아", "인스밸리", "인포유금융서비스",
+]
+INSURER_WORDS = [
     "삼성생명", "한화생명", "교보생명", "신한라이프", "미래에셋생명",
     "KB라이프생명", "NH농협생명", "농협생명", "흥국생명", "동양생명",
     "ABL생명", "AIA생명", "라이나생명", "메트라이프생명", "DB생명",
@@ -40,6 +43,12 @@ COMPETITOR_WORDS = [
     "롯데손보", "NH농협손해보험", "농협손보", "MG손해보험", "AXA손해보험",
     "악사손보", "AIG손해보험", "캐롯손해보험", "카카오페이손해보험",
 ]
+COMPETITOR_WORDS = GA_COMPETITOR_WORDS + INSURER_WORDS
+_INSURER_SUBJECTS = (*INSURER_WORDS, "카카오페이손보", "AXA손보", "DB생보", "KB라이프",
+                     "푸본현대생명", "iM라이프", "IM라이프")
+_AGENCY_SUBJECTS = tuple(name for name in GA_COMPETITOR_WORDS if name not in {"메가", "맘스"}) + (
+    "키움에셋플래너", "아이에프에이", "서울법인금융센터", "지금융코리아",
+)
 
 AMBIGUOUS_COMPETITOR_WORDS = {"메가"}
 
@@ -287,8 +296,13 @@ INCIDENTAL_INSURANCE_OVERRIDE_RE = re.compile(
     re.I | re.S,
 )
 
+# The agency shorthand is also embedded in 종신보험 and publisher names like 보험신보.
+_CREDIT_GUARANTEE_ABBR = re.compile(
+    r"(?<![가-힣A-Za-z0-9])(?:지역|서울|경기|인천|부산|대구|울산|광주|대전|세종|강원|충북|충남|전북|전남|경북|경남|제주)?"
+    r"신보(?:중앙회|재단)?(?:에서|에는|부터|까지|와의|와|가|는|의|도|를|에|만|로)?(?![가-힣A-Za-z0-9])"
+)
 ADMIN_AGENCY_NOISE_RE = re.compile(
-    r"선관위|선거관리위원회|정부\s*위원회|위원회\s*수당|셀프증액|공공기관\s*경영평가|금융\s*공공기관\s*경영평가|예금보험공사|주택금융공사|주금공|신용보증기금|신보",
+    r"선관위|선거관리위원회|정부\s*위원회|위원회\s*수당|셀프증액|공공기관\s*경영평가|금융\s*공공기관\s*경영평가|예금보험공사|주택금융공사|주금공|신용보증기금",
     re.I,
 )
 INSURANCE_GA_MATERIAL_KEEP_RE = re.compile(
@@ -367,8 +381,10 @@ OWN_SPONSORED_SPORTS_PREVIEW_TITLE_RE = re.compile(
     r"KLPGA|골프|우승\s*후보|개막|디펜딩\s*챔피언|방어|노승희|안송이|400경기|금자탑|기념보드|꽃다발|선수|티샷|포토|청사진|액티브Shot|인생이야기|별들의\s*격돌|주차|셔틀|날씨|관람\s*정보|갤러리|프로암|이모저모|러프|웃음꽃|하루틴|팬심|협찬사|일상\s*침투|PREVIEW|프리뷰|3승\s*사냥|사냥|더헤븐리조트|커뮤니티\s*시설|샬롬\s*뷰|품격\s*높인다",
     re.I,
 )
+# '지배구조' and '분배구조' are not volleyball stories.
+_VOLLEYBALL = r"배구(?!조)|V[- ]?리그"
 GENERAL_SPORTS_NOISE_RE = re.compile(
-    r"프로야구|프로농구|프로배구|KBO|월드컵|축구|야구|농구|배구|골프|KLPGA|US오픈|우천취소|구장|경기\s*진행|비거리|스포츠\s*바|비키니\s*미녀|황금\s*패치",
+    _VOLLEYBALL + r"|프로야구|프로농구|KBO|월드컵|축구|야구|농구|골프|KLPGA|US오픈|우천취소|구장|경기\s*진행|비거리|스포츠\s*바|비키니\s*미녀|황금\s*패치",
     re.I,
 )
 GENERAL_SPORTS_KEEP_RE = re.compile(
@@ -418,7 +434,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v13-financial-context-2026-12-09-r2"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r77"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -600,6 +616,11 @@ def original_article_title(article: dict) -> str:
     ).strip()
 
 
+_CHANNEL_NOTICE = re.compile(
+    r"^[※▶\s]*(?:(?:유튜브|YouTube)\s*채널(?:\s*$|.{0,55}(?:구독|https?://))"
+    r"|(?:새\s*)?영상(?:은|을)?\s*채널\s*구독.{0,20}(?:만나|확인|보세요))", re.I)
+
+
 def original_article_lead(article: dict, limit: int = 480) -> str:
     """Return the source lead without generated summaries or retrieval metadata."""
     raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
@@ -618,6 +639,16 @@ def original_article_lead(article: dict, limit: int = 480) -> str:
         ),
         "",
     )
+    if _CHANNEL_NOTICE.match(lead):
+        for value in (article.get("content"), raw.get("content"), article.get("body"), raw.get("body")):
+            if not value:
+                continue
+            paragraphs = str(value).strip().splitlines()
+            if len(paragraphs) > 1 and _CHANNEL_NOTICE.match(paragraphs[0]):
+                paragraphs = paragraphs[1:]
+            if any(line.strip() for line in paragraphs):
+                lead = " ".join(paragraphs)
+                break
     return re.sub(r"\s+", " ", lead).strip()[:limit]
 
 
@@ -739,6 +770,40 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
     """Enforce alert gates and downgrade stale/ambiguous direct-negative labels."""
     result = dict(context or {})
     contract = build_classification_contract(article, result)
+    if (not article.get("_feedback_applied") and not contract["alert_eligible"]
+            and not contract["classification_decision_path"]["review_required"]):
+        signal = routine_company_signal(article)
+        if (not signal and _market_title_subject(article)
+                and not contract["classification_decision_path"]["matched_rule_keys"]):
+            signal = ("neutral", source_headline(article), "시황 제목에 당사가 명시됐지만 당사의 등락 방향은 확인되지 않습니다.")
+        if signal:
+            tone, evidence, reason = signal
+            result.update(category="own", tone=tone, own_mentioned=True, negative_target="none",
+                          provider="rules:company-subject", evidence=evidence[:500], reason=reason,
+                          clipping_recommended=False, clipping_reason="")
+            contract = build_classification_contract(article, result)
+        elif (not contract["classification_decision_path"]["matched_rule_keys"]
+                and _passive_stock_listing(article)):
+            result.update(category="industry", tone="neutral", own_mentioned=False, negative_target="none",
+                          provider="rules:market-listing", clipping_recommended=False, clipping_reason="",
+                          reason="시황의 종목 나열이며 제목이나 등락률 선두에 당사가 없습니다.",
+                          evidence=source_headline(article)[:500])
+            contract["own_role"] = "incidental"
+            contract["classification_decision_path"].update(own_is_primary=False, own_reference_type="market_listing")
+    if (contract["classification_decision_path"]["decision"] == "non_incident_role"
+            and not article.get("_feedback_applied")):
+        result.update(category="own", tone="neutral", own_mentioned=True, negative_target="none",
+                      provider="rules:source-event-role", evidence="", clipping_recommended=False,
+                      reason="교육·외부 사건 신고 또는 무혐의 종결 문맥으로 당사 위반 근거와 구분했습니다.",
+                      clipping_reason="")
+        contract = build_classification_contract(article, result)
+    if ("own_governance_review" in contract["classification_decision_path"]["matched_rule_keys"]
+            and not article.get("_feedback_applied")):
+        result.update(category="own", tone="caution", own_mentioned=True, negative_target="none",
+                      provider="rules:governance-review", evidence=original_article_title(article)[:500],
+                      reason="당사의 경영·관리상 부담을 지적한 기사로, 구체적 피해나 처분과 구분합니다.",
+                      clipping_recommended=False, clipping_reason="")
+        contract = build_classification_contract(article, result)
     if ("guardrail_own_social_contribution" in contract["classification_decision_path"]["matched_rule_keys"]
             and not article.get("_feedback_applied")):
         result.update(category="own", tone="positive", own_mentioned=True, negative_target="none",
@@ -748,9 +813,15 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
                       clipping_recommended=True, clipping_reason="당사 사회공헌 활동을 다룬 긍정 보도입니다.")
         contract = build_classification_contract(article, result)
     if contract["classification_decision_path"]["own_reference_type"] == "credit_only" and not article.get("_feedback_applied"):
+        # Rebuild from original evidence: the incoming reason can be a cached
+        # company alert, and this contract also runs during persistence.
+        reason = "회사명은 자료협조·자료제공·사진 출처에만 있으며 당사를 다룬 본문 언급이 아닙니다."
+        if result.get("category") == "regulation" and result.get("tone") == "caution":
+            title, lead = source_headline(article), original_article_lead(article)
+            if insurance_scope.coverage_limit_change(title, lead):
+                reason = insurance_scope.headline_reason(title, lead, "", "regulation", "caution") + " " + reason
         result.update(own_mentioned=False, negative_target="none", provider="rules:source-credit-v1",
-                      reason="회사명은 자료협조·자료제공·사진 출처에만 있으며 당사를 다룬 본문 언급이 아닙니다.",
-                      evidence="", clipping_recommended=False, clipping_reason="")
+                      reason=reason, evidence="", clipping_recommended=False, clipping_reason="")
         if result.get("category") in {"own", "sponsorship"}:
             result.update(category="industry", tone="neutral")
         contract = build_classification_contract(article, result)
@@ -1121,11 +1192,13 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
             if result["clipping_recommended"]
             else ""
         )
-        result["evidence"] = "보험사별 월간 GA 채널 신계약 실적·점유율·순위 통계"
-        result["reason"] = (
-            "정기 실적 통계의 순위 상승·하락은 제재·위법·소비자 피해와 다른 시장 지표이므로 "
-            "당사 직접 부정으로 판정하지 않습니다."
-        )
+        result["evidence"] = str(article.get("title") or "")[:500]
+        table_reason = {
+            "own": "당사의 실적 또는 순위가 직접 언급된 통계입니다.",
+            "competitor": "특정 GA의 실적 또는 판매 순위 경쟁이 중심인 통계입니다.",
+            "industry": "보험사의 판매 채널별 실적을 비교한 통계입니다.",
+        }
+        result["reason"] = table_reason[result["category"]] + " 순위 등락 자체는 당사 부정 경보 사유가 아닙니다."
         result["confidence"] = 1.0
         result["provider"] = "rules:routine_ga_channel_performance_v1"
         article["_category"] = result["category"]
@@ -1140,8 +1213,10 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
             result["category"] = "own"
         elif source_own_role == "primary" and result["category"] in {"other", "exclude"}:
             result["category"] = "own"
-        elif source_own_role in {"secondary", "incidental"} and result["category"] in {"own", "sponsorship"}:
-            result["category"] = rule_category if rule_category not in {"own", "sponsorship"} else "other"
+        elif (source_own_role in {"secondary", "incidental"} and result["category"] in {"own", "sponsorship"}
+              and not is_substantive_list_mention(article, source_own_role)):
+            result["category"] = (rule_category if rule_category not in {"own", "sponsorship"}
+                                  else insurance_subject_category(article) or "other")
 
     if is_own_brand_reputation_leader_article(article):
         result["category"] = "own"
@@ -1221,6 +1296,30 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
 
     quality_decision = deterministic_risk.classify(article)
     if (not article.get("_feedback_applied") and not quality_decision["alert_eligible"]
+            and source_own_role != "primary" and not own_in_title
+            and not is_substantive_list_mention(article, source_own_role)
+            and result.get("provider") != "rules:source-role-v1"):
+        focus = insurance_headline_focus(article)
+        if focus:
+            category, tone = focus
+            lead = original_article_lead(article)
+            result.update(category=category, tone=tone, negative_target="none",
+                          provider="rules:insurance-headline",
+                          evidence=f"{article.get('title') or ''} {lead}".strip()[:500],
+                          reason=insurance_scope.headline_reason(source_headline(article), lead,
+                                                                str(article.get("source") or ""), category, tone),
+                          clipping_recommended=False, clipping_reason="")
+    if (not article.get("_feedback_applied")
+            and "contextual_risk_reference" in quality_decision["matched_rule_keys"]):
+        topic = rule_category
+        if not deterministic_risk.OWN_PATTERN.search(str(article.get("title") or "")):
+            topic = ("regulation" if re.search(r"등록\s*취소|영업\s*정지|과태료|과징금|제재", str(article.get("title") or ""))
+                     else insurance_subject_category(article) or "industry")
+        result.update(category=topic, tone="caution", negative_target="none",
+                      evidence=quality_decision["evidence"], provider="rules:risk-background-v1",
+                      reason="과거 제재나 향후 가능성을 인용한 보도이며, 새로운 당사 사건의 근거는 확인되지 않았습니다.",
+                      clipping_recommended=False, clipping_reason="")
+    if (not article.get("_feedback_applied") and not quality_decision["alert_eligible"]
             and "guardrail_sales_quality_improvement" in quality_decision["matched_rule_keys"]):
         result.update(tone=quality_decision["suggested_tone"], negative_target="none", clipping_recommended=False,
                       clipping_reason="", provider="rules:sales-quality-statistics-v1",
@@ -1232,6 +1331,13 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
                       clipping_recommended=earnings_tone == "positive", provider="rules:earnings-context-v1",
                       evidence=original_article_title(article)[:500], confidence=0.995,
                       reason="당사 실적 성장 중심 보도" if earnings_tone == "positive" else "당사 실적의 수익성 감소·악화 지표를 함께 다룬 보도")
+
+    if (not article.get("_feedback_applied") and not quality_decision["alert_eligible"]
+            and not quality_decision["review_required"] and is_confirmed_shareholder_return(article)):
+        result.update(category="own", tone="positive", own_mentioned=True, negative_target="none",
+                      clipping_recommended=True, provider="rules:shareholder-return-v1",
+                      evidence=str(article.get("title") or "")[:500],
+                      reason="당사가 자사주 소각을 결정했거나 주주환원 목적의 매입을 확정한 보도입니다.")
 
     if result["tone"] == "positive" and result["category"] != "own":
         result["tone"] = "neutral"
@@ -1359,6 +1465,26 @@ def score_article(article: dict) -> int:
     return score
 
 
+def is_substantive_list_mention(article: dict, own_role: str) -> bool:
+    if own_role != "secondary" or not has_own_evidence(article):
+        return False
+    if is_investment_downgrade_article(article) or is_preventive_security_article(article):
+        return True
+    # Only an attributable, completed agreement, not a list of prospective partners.
+    return bool(re.search(
+        r"인카금융(?:서비스)?(?:와|과|는|가)\s*[^.!?…]{0,65}?(?:(?:업무|서비스|사업|제휴)\s*협약|MOU|공동\s*개발\s*계약)"
+        r"(?:\s*\(MOU\))?[을를]?\s*(?:체결했|맺었|체결하였)(?!다는\s*(?:사실이\s*없|보도는\s*사실무근))",
+        original_article_lead(article), re.I,
+    ))
+
+
+def _is_authority_release(article: dict) -> bool:
+    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+    # The stored projection retains the issuing department only in the source payload.
+    return (article.get("source") in {"금융위원회", "금융감독원"}
+            and bool(article.get("regulator_department") or raw.get("regulator_department")))
+
+
 def categorize(article: dict) -> str:
     text = article_summary_text(article)
     if is_external_insurance_noise_article(article):
@@ -1374,11 +1500,13 @@ def categorize(article: dict) -> str:
     if is_settlement_support_list_article(article):
         return "regulation"
     own_role = classify_own_role(article)
-    if own_role == "primary":
+    if own_role == "primary" or is_substantive_list_mention(article, own_role):
         return "own"
-    preferred = normalize_keyword_category(article.get("keyword_category"))
-    if preferred == "own" and own_role == "secondary":
-        return "own"
+    focus = insurance_headline_focus(article)
+    if focus:
+        return focus[0]
+    if _is_authority_release(article):
+        return "regulation"
     rule = matched_context_rule(text)
     rule_category = rule.get("category")
     if rule_category in {"exclude", "other"}:
@@ -1389,38 +1517,527 @@ def categorize(article: dict) -> str:
         return "regulation"
     if subject_category and rule_category != "regulation" and not is_sales_conduct_context_text(text):
         return subject_category
-    if rule_category in KEYWORD_CATEGORIES:
+    if rule_category in KEYWORD_CATEGORIES and rule_category != "own":
         return rule_category
     if is_competitor_brand_reputation_against_own(article):
         return "competitor"
     if is_sales_conduct_context_text(text):
         return "regulation"
-    if preferred in {"regulation", "competitor", "industry"} and has_domain_context(text):
-        return preferred
-    if preferred == "other":
-        return "other"
-    if contains_competitor_word(text):
+    # The historic competitor list also contains carriers. Never use an insurer
+    # name or the collection channel alone to infer a competing agency.
+    if (_GA_SUBJECT.search(original_article_lead(article))
+            and re.search(r"순위|선두|매출\s*\d+위|생산성|시장점유율", source_headline(article))
+            and not _POLICY_ACT.search(text)):
         return "competitor"
+    if any(name in text for name in _AGENCY_SUBJECTS):
+        return "competitor"
+    if any(name in text for name in _INSURER_SUBJECTS):
+        return "industry"
     if any(keyword in text for keyword in REGULATION_WORDS):
         return "regulation"
-    if any(keyword in text for keyword in INDUSTRY_WORDS):
+    if any(keyword in text for keyword in INDUSTRY_WORDS) or insurance_scope.product_language(source_headline(article)):
         return "industry"
     return "other"
 
 
+def source_headline(article: dict) -> str:
+    """A syndicated publisher suffix is not part of the subject."""
+    title = str(article.get("title") or "").strip()
+    source = str(article.get("source") or "").strip()
+    if source and title.endswith(" - " + source):
+        return title[:-(len(source) + 3)].rstrip()
+    return title
+
+
+_GA_SUBJECT = re.compile(r"(?<![A-Za-z])GA(?![A-Za-z])|보험\s*대리점|보험판매전문회사|한보금|토스인슈어런스", re.I)
+_POLICY_ACT = re.compile(
+    r"과징금|과태료|제재|처분|등록\s*취소|업무\s*정지|법제화|보험업법|감독규정|규제\s*강화|"
+    r"수수료.{0,20}(?:한도|상한|분급|공시|과당경쟁)|판매전문회사.{0,25}(?:논의|도입|책임|입법)|"
+    r"권한.{0,18}당국\s*제동|광고\s*위반|제도\s*개선|준법\s*감시|감독국|감독\s*강화|"
+    r"영업\s*실태\s*점검|계약체결비용.{0,24}(?:제동|한도|상한|공개)|위험계수")
+_DATA_BREACH = re.compile(
+    r"(?:개인|고객|계약자|가입자|설계사)\s*정보(?:가|도|까지|를)?\s*"
+    r"(?:(?:[\d,.]+(?:만|천)?|수(?:십|백|천|만|십만|백만)|여러)\s*여?\s*(?:명|건)(?:분|의)?\s*)?"
+    r"(?:유출|누출|노출|빠져나)"
+)
+_INSURANCE_DISTRESS = re.compile(
+    r"(?:해킹|정보\s*유출|보안\s*(?:사고|점검)|개인정보\s*침해|고객\s*DB.{0,12}(?:유출|무단))|"
+    r"(?:손해율|건전성|자본\s*확충|지급여력|보험업계|보험사|손보|생보).{0,38}(?:악화|부족|우려|한계|추가\s*손실|급락|뚫렸)|"
+    r"(?:보험\s*사기|고의\s*사고|보험금.{0,10}(?:편취|꿀꺽)|꼼수\s*영업|실손24.{0,10}(?:차질|가로막))")
+_BUSINESS_PRESSURE = re.compile(
+    r"(?:성장|매출|실적|영업|투자손익|수익성|이익|배당|신계약).{0,14}(?:제약|부진|답보|둔화|출렁|정체|악화|차질|내리막|딜레마|할\s*수\s*없)|"
+    r"손해율.{0,14}(?:급등|치솟|악화|배\s*높)|(?:적자|손실).{0,14}(?:지속|확대|키운|불어|늘어)|적자에도|"
+    r"(?:연체율|부실률).{0,12}(?:상승|급증|두\s*배|쑥|치솟)|"
+    r"보험금\s*청구.{0,8}(?:폭증|급증)|보험업계.{0,20}긴장|"
+    r"(?:설계사|노조).{0,20}(?:갈등|분쟁).{0,10}(?:격화|재점화|확산)"
+)
+_INSURANCE_BUSINESS = re.compile(r"보험\s*(?:사|회사|금|료|모집|판매|계약|영업|설계사|업계|업법|협회|건전성|약관|상품)|"
+                                 r"생보|손보|손해보험|생명보험|실손|종신보험|손해율|간병보험|퇴직연금")
+
+
+def _insurer_financial_tone(title: str) -> str | None:
+    """Assess the insurer's results, not sector regulation mentioned as background."""
+    if (re.search(r"위반|과태료|제재|당국|금감원|금융위|보험업법|보험사기|불완전판매|분급제|감독규정", title)
+            or _GA_SUBJECT.search(title) or any(name in title for name in _AGENCY_SUBJECTS)):
+        return None
+    if not (any(name in title for name in _INSURER_SUBJECTS)
+            or re.search(r"보험사|손보사|생보사|손해보험|생명보험|실손|보험업계|신계약.{0,28}CSM", title)):
+        return None
+    if re.search(r"(?:자본\s*확충|자본\s*구조|흑자\s*전환).{0,25}(?:부담|과제|난항)", title) and not re.search(
+            r"(?:부담|과제|난항).{0,10}(?:해소|극복|해결|마무리)", title):
+        return "caution"
+    if re.search(r"흑자\s*전환|적자\s*(?:폭\s*)?(?:축소|해소|탈출)|손실.{0,10}(?:축소|감소|만회)", title):
+        return None
+    if re.search(r"순손실|적자\s*(?:전환|지속|확대)|매각\s*무산|"
+                 r"(?:실적|매출|수익|손보사|생보사).{0,30}역성장|투자(?:손익|수익)?\s*꺾였|"
+                 r"적자.{0,14}(?:후순위채|자본확충|유상증자)|사업\s*철수.{0,15}실적\s*방어|"
+                 r"(?:CSM|순이익|영업이익|보험손익|순익|이익률|지급여력).{0,18}(?:감소|하락|급감|악화|↓)|"
+                 r"(?:실손|비급여).{0,12}손실.{0,12}(?:키우|늘어|확대)", title):
+        return "caution"
+    if (re.search(r"신계약\s*(?:건수|단가|규모)", title)
+            and re.search(r"단가|판매량|보장성", title)
+            and not re.search(r"급감|적자|악화|역성장|부진|논란|위기|우려|제재", title)):
+        return "neutral"
+    if (re.search(r"분기|상반기|하반기|결산|잠정\s*실적|반등|회복|개선|호조|증가|성장", title)
+            and re.search(r"순이익|순익|영업이익|누적\s*매출|보험손익", title)
+            and not re.search(r"부진|둔화|역성장|적자|악화|논란|의혹|우려|손실|하향|쇼크|실패|난항|무산|과제|부담|정체", title)):
+        return "neutral"
+    return None
+
+
+def _pension_transfer_reform(title: str) -> bool:
+    return bool(re.search(r"퇴직연금|개인형\s*퇴직연금|(?<![a-z])IRP(?![a-z])", title, re.I)
+                and re.search(r"실물\s*이전|계좌\s*전환|이전\s*길|갈아타기|갈아탄다", title)
+                and re.search(r"도입|허용|개선|열린다|확대|내년|시행|가능(?:해|$|[. …])", title)
+                and not re.search(r"반대|실패|무산|금지|위반|제재|피해|사기|논란|불가능|가능성|안\s*돼|어렵", title))
+
+
+def _insurance_action_focus(title: str, lead: str, insurance_subject: bool) -> tuple[str, str] | None:
+    """Distinguish an administrative measure, a criminal case and a relief program."""
+    authority = r"(?:금융감독원|금감원|금융위(?:원회)?|금융당국|감독당국)"
+    if _pension_transfer_reform(title):
+        return "regulation", "neutral"
+    if (re.search(r"보험(?:상품)?\s*판매", title) and re.search(r"점검|검사", title)
+            and re.search(authority + r"|(?<![가-힣])당국", title)):
+        # Inspections of sales conduct are distinct from reviewing sales
+        # statistics or maintaining the sales system.
+        if (re.search(r"(?:점검|검사)(?:할)?\s*(?:계획|사실|예정)(?:이|은)?\s*없|"
+                      r"(?:점검|검사)(?:을|를)?\s*(?:철회|취소)|(?:점검|검사)\s*보도.{0,8}(?:부인|사실무근)", title + " " + lead)
+                or (re.search(r"판매(?:량|액|\s*(?:통계|시스템))\s*점검", title)
+                    and not re.search(r"사고|위반|제재|차질|부실|중단|피해|적발|유출|불완전판매", title + lead))):
+            return "regulation", "neutral"
+        if (re.search(r"판매\s*(?:실태|관행|채널|과정)?\s*(?:현장|집중|특별)?\s*(?:점검(?!표)|검사)", title)
+                and not re.search(r"모의|자율|자체|예방\s*교육|검토\s*중|계획\s*없|오보|사실무근", title)):
+            return "regulation", "caution"
+    if (_GA_SUBJECT.search(title) and re.search(r"법률|법적\s*책임|법령", title)
+            and re.search(r"개인정보|고객정보|설명\s*의무", title)
+            and re.search(r"책임|의무|위반", title)):
+        return "regulation", "caution"
+    if (re.search(r"의무보험|보험\s*의무화", title)
+            and re.search(r"보험.{0,12}(?:가입|도입).{0,10}의무화|의무\s*가입.{0,10}시행", lead)):
+        return "regulation", "caution"
+    if (re.search(r"실손", title) and re.search(r"할인|반값", title)
+            and re.search(authority + r".{0,120}(?:할인제도|할인\s*특약)", lead)
+            and not re.search(r"위반|논란|제재|제한|중단|폐지|미흡|반발|갈등", title)):
+        return "regulation", "neutral"
+    if (re.search(r"보험.{0,14}대신.{0,20}(?:직접지원|공공지원)", title)
+            and re.search(r"전환|추진|계획", lead) and "논란" in title):
+        return "regulation", "caution"
+    if (re.search(r"(?:보험)?판매전문회사.{0,16}(?:제도화|도입|입법)", title)
+            and re.search(r"보험|법인보험대리점|GA\b", title + " " + lead, re.I)):
+        return "regulation", "caution"
+    if ("보험사기" in title and re.search(r"결격|자격\s*제한", title)
+            and re.search(r"도입|강화|확대", title) and re.search(r"정부|금융위|금감원|당국", lead)
+            and not re.search(r"무산|철회|오보|부인", title)):
+        return "regulation", "caution"
+    if (re.search(r"보험사기.{0,12}(?:전력|전과|이력)", title)
+            and re.search(r"모집|설계사|진입|결격|자격", title)):
+        return "regulation", "caution"
+    if (re.search(r"비급여.{0,12}(?:관리|규제).{0,10}(?:강화|개편)", title) and "실손" in lead
+            and re.search(r"규제|제도|정부|당국", lead)):
+        return "regulation", "caution"
+    if (re.search(r"보험|실손", title) and re.search(r"(?:규약|규정).{0,8}개정", lead)
+            and re.search(r"제도\s*도입|후속\s*조치", lead) and not re.search(r"위반|제재|논란", title)):
+        return "regulation", "neutral"
+    if (re.search(r"전\s*업권|全\s*업권|모든\s*업권", title)
+            and re.search(r"해킹|보안|정보\s*유출", title)
+            and re.search(r"보험업|보험사|보험대리점", lead)
+            and re.search(authority, title + " " + lead)):
+        return "regulation", "caution"
+    if (re.search(authority, title)
+            and ((insurance_subject and re.search(r"제한.{0,10}논란|과잉\s*제한|부당\s*규제", title))
+                 or re.search(r"금융상품.{0,50}판매\s*규제", title))):
+        return "regulation", "caution"
+    if re.search(r"(?:손해사정사?|보험모집|보험대리점)법.{0,14}(?:발의|제정|개정)", title):
+        return "regulation", "caution"
+    if insurance_subject:
+        if (re.search(authority, title) and
+                re.search(authority + r"[^.!?]{0,75}(?:등록\s*취소|업무\s*정지|과징금|과태료|영업\s*정지)", lead)
+                and not re.search(r"무혐의|무죄|철회|취소\s*처분\s*취소|피했", title)):
+            return "regulation", "caution"
+        if (re.search(r"보험(?:상품|사|금|모집|판매).{0,30}점검", title)
+                and re.search(authority + r"(?:이|은|가|는)\s*[^.!?]{0,80}(?:실태\s*점검|현장\s*검사|점검에\s*나)", lead)):
+            return "regulation", "caution"
+        if re.search(r"보험사.{0,15}(?:위험관리|건전성|자본적정성)\s*공시.{0,12}(?:의무|강화|개편)", title):
+            return "regulation", "caution"
+        if (re.search(r"실손보험(?:금|료)?.{0,35}(?:부담\s*완화|환급|청구\s*간소화)", title)
+                and re.search(r"숙려기간|전환.{0,15}권유.{0,12}금지|제도\s*개선", lead)
+                and not re.search(r"위반|제재|피해|분쟁|거절", title)):
+            return "regulation", "neutral"
+    if (re.search(r"종신|저축성보험|보험상품", title) and re.search(r"절판\s*(?:마케팅|몰이)", title)
+            and re.search(authority + r"[^.!?]{0,50}(?:판매\s*중단|경고|단속|점검)", lead)):
+        return "regulation", "caution"
+    if (re.search(r"검거|기소|송치|구속", title)
+            and not re.search(authority + r"|과징금|과태료|등록\s*취소|영업\s*정지|제재|보험업법", title)
+            and (re.search(r"브로커|페이백|알선|리베이트|뒷돈|허위|편취|보험사기", title)
+                 or re.search(r"브로커.{0,65}보험설계사", lead))
+            and (re.search(r"보험\s*(?:가입|모집|계약|사기|금)", title)
+                 or re.search(r"보험설계사.{0,40}(?:모집책|고용|가담|알선|연루|일당|경찰에\s*적발)|허위\s*보험금", lead))):
+        return "industry", "caution"
+    return None
+
+
+_DIGEST_COMPANY = re.compile("|".join(map(re.escape, sorted(
+    {*_AGENCY_SUBJECTS, *_INSURER_SUBJECTS, "토스인슈어런스"}, key=lambda name: (-len(name), name)
+))))
+
+
+def _sector_digest(title: str, lead: str) -> bool:
+    """A list of companies in an industry bulletin has no single GA subject."""
+    tag = re.match(r"^\[(?:보험|생보|손보)(?:업계|권|업권)?\s*(?:동향|소식|브리핑|뉴스|단신)\]\s*", title)
+    if not tag or re.search(r"제재|위반|고발|적발|영업정지|거부|피해|논란|해킹|과징금|유출|"
+                            r"공시\s*의무|과태료|규제|현장\s*검사|시정\s*명령|실태\s*점검", lead):
+        return False
+    # Use longest matches: a carrier's name may be the prefix of a GA's name.
+    names = set(_DIGEST_COMPANY.findall(title[tag.end():]))
+    return bool(len(names) > 1 and names.intersection(_INSURER_SUBJECTS)
+                and not re.search(r"[가-힣A-Za-z]", _DIGEST_COMPANY.sub("", title[tag.end():])))
+
+
+_OPERATING_SUBJECT = re.compile(
+    r"^(?:\[[^\]]{1,45}\]\s*)*(?:대형|중소형|주요|국내|독립)?\s*"
+    r"(?:(?P<ga>(?:법인\s*)?보험\s*대리점|GA(?:협회)?|" + "|".join(map(re.escape, _AGENCY_SUBJECTS))
+    + r")|(?:생명|손해)?보험(?:회사|사|협회|업계)|(?:생보|손보)(?:사|업계|협회)|" + "|".join(map(re.escape, _INSURER_SUBJECTS))
+    + r")(?=[,，…\s은는이가])", re.I
+)
+
+
+def insurance_headline_focus(article: dict) -> tuple[str, str] | None:
+    """Specific headline evidence outranks a publisher suffix or a query routing hint."""
+    title = source_headline(article)
+    if deterministic_risk.OWN_PATTERN.search(title) or re.search(_VOLLEYBALL + r"|프로야구|선수단|경기장|시구|농구|스폰서|연예", title, re.I):
+        return None
+    ga = bool(_GA_SUBJECT.search(title))
+    carrier = any(name in title for name in _INSURER_SUBJECTS)
+    material = bool(_INSURANCE_BUSINESS.search(title)) or carrier
+    regulator = bool(re.search(r"금감원|금융위(?:원회)?|금융감독원|금융당국", title))
+    lead = original_article_lead(article)
+    if (re.match(r"^\[(?:사회|사건|지역|뉴스|오늘의)?\s*(?:pick|픽|단신|브리핑|사건사고|뉴스종합)\]", title, re.I)
+            and not regulator):
+        # Only use a direct event in the digest, never an adjacent story or a generated summary.
+        text = article.get("body") if deterministic_risk.article_body.verified_body(article) else lead
+        text = re.split(r"관련\s*기사|함께\s*본|인기\s*(?:뉴스|기사)|많이\s*본|추천\s*기사", text or "", 1)[0]
+        if (re.search(r"(?:경찰|검찰)[^.!?\n]{0,100}보험\s*사기\s*혐의[^.!?\n]{0,36}"
+                      r"(?:검찰에\s*넘겼|구속했|적발했|기소했|송치했)", text)
+                and not re.search(r"무혐의|무죄|오보|정정보도|사실무근", title + lead)):
+            return "industry", "caution"
+    if insurance_scope.confirmed_insurance_ad_finding(title, lead):
+        return "regulation", "caution"
+    if (ga or material or re.search(r"생보사|손보사", title)) and insurance_scope.enforcement_result(title, lead):
+        return "regulation", "caution"
+    if insurance_scope.aggregate_ga_performance(title):
+        return "industry", _aggregate_ga_tone(title)
+    subject = _OPERATING_SUBJECT.match(title)
+    carrier_actor = bool(subject and not subject["ga"] and carrier)
+    event = insurance_scope.reported_event(
+        title, lead, carrier=carrier, carrier_actor=carrier_actor, ga=ga,
+    )
+    if event:
+        return event
+    if subject and not regulator and insurance_scope.ordinary_operation(title, lead):
+        return ("competitor" if subject["ga"] else "industry"), "neutral"
+    if not regulator and not _POLICY_ACT.search(title):
+        if (re.search(r"브랜드\s*평판|평판\s*지수", title)
+                and re.search(r"\d+\s*위|상위권|선두|정상|순위|톱\s*\d+", title)
+                and (ga or carrier or re.search(r"생보사|손보사|보험사|생명보험|손해보험", title))
+                and not is_competitor_brand_reputation_against_own(article)
+                and not re.search(r"의혹|하락|급락|논란|조작|경고|제재|실추|추락|폭락|부실", title)):
+            return ("competitor" if ga else "industry"), "neutral"
+        if (carrier and re.search(r"무상\s*감자|자본\s*잠식|지급여력.{0,10}(?:하락|미달)", title)
+                and not re.search(r"해소|탈출|철회|무산|부인|사실무근", title)):
+            return "industry", "caution"
+        if (re.search(r"보험\s*계약\s*대출|보험을?\s*깼|해약\s*환급금", title)
+                and re.search(r"급전|생활고|생계비|불황|불가피|불황형", title)
+                and re.search(r"증가|급증|돌파|급감|깼|해지|늘어", title)):
+            return "industry", "caution"
+        if (not ga and re.search(r"보험", title) and re.search(r"리베이트|불법\s*모집|허위\s*계약|보험\s*사기", title)
+                and re.search(r"일당.{0,14}(?:구속|검거|적발|송치|기소|덜미)|편취.{0,14}(?:구속|검거|적발|송치)", title)):
+            return "industry", "caution"
+    if _is_authority_release(article) and re.search(r"보험사기.{0,25}예방", title):
+        if (re.search(r"고의\s*(?:충돌|접촉|사고)|표적\s*(?:사고|충돌)|사고\s*유발|허위\s*입원", title)
+                and not re.search(r"모의|가상|무혐의|훈련|오해|사실무근", title)):
+            return "regulation", "caution"
+        return "regulation", "neutral"
+    if ((carrier or re.search(r"생보사|손보사|보험사", title))
+            and re.search(r"보험사기.{0,10}(?:탐지|예방|방지).{0,10}(?:시스템|솔루션|프로그램|기술로\s*방어)", title)
+            and not re.search(r"실패|위반|적발|피해|미흡|제재|사고|오류|논란|부실|의혹|검거|편취|송치|기소", title + lead)):
+        return "industry", "neutral"
+    action = _insurance_action_focus(title, lead, ga or material)
+    if action:
+        return action
+    if carrier and _sector_digest(title, lead):
+        return "industry", "neutral"
+    if (not _POLICY_ACT.search(title)
+            and insurance_scope.consumer_fee_commentary(title, lead, str(article.get("source") or ""))):
+        return "industry", "caution"
+    impact_lead = lead
+    if (re.search(r"(?:영업|업무)\s*정지|등록\s*취소", title)
+            and re.search(r"검사|조사|모집\s*질서", title)):
+        # The issuer of a sanction may first appear after a generic news deck.
+        impact_lead = " ".join(deterministic_risk.source_values(article))[:900]
+    impact = insurance_scope.insurance_impact(title, impact_lead, carrier=carrier, ga=ga)
+    if impact:
+        return impact
+    if not ga and not carrier and lead and not any(name in title for name in _AGENCY_SUBJECTS):
+        raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+        if (not any(source.get(key) for source in (article, raw) for key in ("body", "content"))
+                and not deterministic_risk.article_body.verified_source_evidence(article)
+                and not contains_own_name(lead)
+                and insurance_scope.secondary_reference(title, lead, str(article.get("pub_date") or ""))):
+            return "other", "neutral"
+    # Quantities and particles can separate the affected records from the incident.
+    if not regulator and not _POLICY_ACT.search(title):
+        if (material or ga) and insurance_scope.security_nonincident(title, lead):
+            return ("competitor" if ga else "industry"), "neutral"
+        if (material or ga) and _DATA_BREACH.search(title):
+            prevention = re.search(r"(?:유출|노출|누출).{0,10}(?:예방|방지|차단|훈련|미발생|사실무근|부인)|"
+                                   r"(?:유출|노출|누출)\s*(?:사실|정황|흔적)?(?:이|은|도)?\s*(?:없|아니)", title)
+            incident = re.search(r"(?:예방|방지|차단)\s*실패|피해자|유출\s*확인|유출.{0,12}적발|"
+                                 r"\d+\s*명.{0,16}유출(?:돼|됐|되었)", title)
+            return ("competitor" if ga else "industry"), ("neutral" if prevention and not incident else "caution")
+        if (re.search(r"해킹|해커|정보\s*유출|보안\s*사고", title) and _DATA_BREACH.search(lead)
+                and re.search(r"(?:생명보험|손해보험|보험사|손보사|생보사)[^.!?]{0,75}(?:유출|누출)(?:됐|되었|됐다)", lead)
+                and not re.search(r"모의|가정|훈련|만약|예방|사실무근|오보", title + " " + lead)):
+            return "industry", "caution"
+    if material and re.search(r"기본\s*자본.{0,16}(?:규제|공시|의무)|사업비.{0,16}(?:공시|공개)", title):
+        return "regulation", "caution"
+    if (not regulator and not _POLICY_ACT.search(title)
+            and not re.search(r"위반|제재|비위|분쟁|영업\s*정지|횡령|논란|조사|당국|의혹|정보\s*유출|사기", title)):
+        if ((carrier or re.search(r"보험|생보|손보", title))
+                and (re.search(r"(?:협회장|부회장|대표|사장).{0,24}(?:임기\s*만료|연임|재신임|인선|취임)", title)
+                     or re.search(r"표창|포상|공로상|수상", title))
+                and not re.search(r"무산|좌절|과제|불발|사퇴|우려|취소|급감|급락|감봉|징계|문책|위기|경고|"
+                                  r"빨간불|피해|갈등|적발|부담|손실|부실|의결|해임|배임|하락|해킹", title)
+                and not _BUSINESS_PRESSURE.search(title) and not _INSURANCE_DISTRESS.search(title)
+                and _insurer_financial_tone(title) != "caution"):
+            return "industry", "neutral"
+    if (not regulator and not _POLICY_ACT.search(title)
+            and not re.search(r"제재|위반|확정|무혐의|반박|철회|오보|무산된", title)):
+        if (ga and re.search(r"보상체계|지점\s*운영비|M&A|인수합병", title, re.I)
+                and re.search(r"과제|압박|올스톱|불확실|지연|난항", title)):
+            return "competitor", "caution"
+        if (re.search(r"보험료", title) and re.search(r"과다\s*(?:납부|징수)|더\s*냈|초과\s*징수|이중\s*납부", title)
+                and not re.search(r"조회|찾아주기|돌려받는\s*법|정산\s*안내", title)):
+            return "industry", "caution"
+        if (re.search(r"특약.{0,14}(?:하향|축소|폐지)", title) and re.search(r"보험료.{0,10}(?:인상|부담|상승)", title)):
+            return "industry", "caution"
+        if (re.search(r"장애|복구|중단|차질", title)
+                and re.search(r"손실.{0,30}보험금\s*청구|보험금\s*청구.{0,15}(?:급증|손실)", lead)):
+            return "industry", "caution"
+        if (re.search(r"병원|의원|성형외과", title)
+                and re.search(r"보험설계사.{0,100}(?:모집책|환자\s*알선)", lead)
+                and (re.search(r"진료(?:비|금액|비용)|수수료|리베이트", lead.replace(" ", ""))
+                     or (re.search(r"브로커|일당|알선", title)
+                         and re.search(r"경찰|검찰|범행", lead) and re.search(r"검거|구속|덜미|적발|송치", title)))):
+            return "industry", "caution"
+        if (ga and re.search(r"광고심의|협회", title) and "갈등" in title
+                and not re.search(r"당국|규제|개정|법안", title)):
+            return "competitor", "caution"
+        if (re.search(r"보험대리점.{0,16}(?:인수|합병)", lead)
+                and re.search(r"블라인드펀드|인수합병|사모펀드", title)
+                and not re.search(r"무산|중단|반대|차질|우려|갈등|의혹", title + " " + lead)):
+            return "competitor", "neutral"
+    if re.search(r"손해율.{0,12}\d+(?:\.\d+)?배\s*높", title) and not regulator:
+        return "industry", "caution"
+    if (ga or material) and re.search(r"건전성\s*규제|보험업감독규정|보험\s*모집.{0,25}제재", title):
+        return "regulation", "caution"
+    if (re.search(r"보험|설계사|금소법|불완전판매", title)
+            and re.search(r"과징금|과태료|제재|업무\s*정지|광고.{0,12}위반", title)
+            and not re.search(r"무죄|혐의없음|제재\s*(?:취소|철회)|처분\s*취소", title)):
+        return "regulation", "caution"
+    if (re.search(r"보험|GA\b", title, re.I) and re.search(r"보험업법|보험\s*감독|금융청|금융당국|금융위", title)
+            and re.search(r"계약자\s*보호|소비자\s*보호", title) and re.search(r"상시화|개편|제도\s*도입", title)):
+        return "regulation", "neutral"
+    if (material and not regulator and not _POLICY_ACT.search(title)
+            and not re.search(r"철회|해결|해소|오해|무혐의|무죄|완화", title)):
+        if (re.search(r"고지\s*의무.{0,8}위반", title) and re.search(r"쟁점|분쟁|논란|갈등", title)):
+            return "industry", "caution"
+        if (re.search(r"설계사.{0,12}환수|환수.{0,24}설계사", title)
+                and re.search(r"기준|불투명|도마|분쟁|논란|일방", title + " " + lead)):
+            return "industry", "caution"
+        if (re.search(r"금통위|기준금리", title) and re.search(r"자본건전성|차환\s*비용|평가손익|지급여력", title)
+                and re.search(r"긴장|촉각|불안|숨죽|부담|위기", title)):
+            return "industry", "caution"
+    if (re.search(r"장애|사고|재해|재난", title)
+            and re.search(r"보험\s*(?:업계\s*)?손실.{0,90}\d+(?:억|조)", lead)):
+        return "industry", "caution"
+    if (not regulator and not _POLICY_ACT.search(title)
+            and not re.search(r"위반|규제|당국|과징금|조사|적발|사고|논란|제도|불법", title)):
+        if not re.search(r"피해|갈등|철회|규정|제재|허위|부진|우려|위기|부담|악화|분쟁|실패|무산|유출|위법|징계|해임", title):
+            # Identify the operating company before interpreting its distribution channel.
+            if (re.match(r"^(?:손해보험사|생명보험사|보험사|생보사|손보사)(?:들)?(?:가|는|,|\s)", title)
+                    and (re.search(r"신임.{0,18}(?:전무|상무|임원|대표|부사장).{0,20}(?:선임|취임|임명)", title)
+                         or re.search(r"GA(?:에\s|에$|\s*(?:담당|전용|영업망|전담)).{0,30}(?:제공|인수\s*완료|선임|확대|배치|지원)", title))):
+                return "industry", "neutral"
+            if (ga and re.search(r"(?:지원금|모집수수료).{0,10}지급.{0,10}(?:방식\s*비교|결정|앞당|변경)", title)
+                    and not re.search(r"금융위|금감원|당국|의무|규제|분급|1200|과열|과당|상한|한도", title + lead)):
+                return "competitor", "neutral"
+        # A GA receiving education or support from a named carrier is not the actor.
+        if (carrier and ga and re.search(r"제휴\s*GA|GA\s*(?:대상|와|(?:\d+\s*개사\s*)?초청)", title)
+                and re.search(r"교육|세미나|협력|지원", title)
+                and not re.search(r"피해|분쟁|급증|위기|경고|부실|중단|유출|적발|미흡|실패", title)):
+            return "industry", "neutral"
+        if (re.search(r"불완전판매|보험사기|민원", title)
+                and re.search(r"사전\s*차단|원천\s*차단|예방|방지", title)
+                and not re.search(r"실패|미흡|급증|피해|발생|유출|부실|줄지\s*않|갈등", title)):
+            return ("competitor" if ga else "industry"), "neutral"
+        if (carrier and not re.search(r"불법|부당|위반|제재|위기|부실|경고|사기|유출|적발|분쟁|급감|갈등|구멍", title)
+                and (re.search(r"(?:고객|소비자)보호(?:지수|평가).{0,14}(?:우수|최고|선정)", title)
+                     or (re.search(r"인사|프로필|신임\s*(?:부사장|임원|상무)", title)
+                         and re.search(r"GA.{0,24}(?:거친|거쳐|경험|담당)", title)
+                         and not re.search(r"보험대리점\s*대표|GA\s*대표", title))
+                     or (re.search(r"세미나|발표회|설명회|교육", title)
+                         and re.search(r"불완전판매.{0,18}(?:예방|차단|방지)", lead))
+                     or (ga and re.search(r"(?:지분\s*투자|채널\s*총괄|채널\s*전담)", title)
+                         and any(name in title.split("GA", 1)[0] for name in _INSURER_SUBJECTS)))):
+            return "industry", "neutral"
+        if (re.search(r"실손.{0,14}자기부담", title) and re.search(r"의료비\s*감소|진료비\s*감소", title)
+                and not re.search(r"피해|부담\s*급증|반발", title)):
+            return "industry", "neutral"
+        if (re.search(r"실손", title) and re.search(r"\d+\s*%.{0,8}(?:오를|올라|인상|뛴다)", title)
+                and re.search(r"보험료|손해율|적자상품", title + " " + lead)
+                and not re.search(r"보험금|보장률|가입률|이익률|인상\s*(?:제한|억제|철회)", title)):
+            return "industry", "caution"
+        if ga and re.search(r"수수료.{0,10}(?:협상|교섭)", title):
+            if re.search(r"판매전문회사.{0,18}(?:제도|도입|법안)|입법\s*예고|감독규정\s*개정", lead):
+                return "regulation", "caution"
+            if not re.search(r"협상권|교섭권|갈등|결렬|압박|차질|부담|급감|난항|위기|반발|불공정|논란|제재|과징금", title + " " + lead):
+                return "competitor", "neutral"
+        if ((ga or material) and _BUSINESS_PRESSURE.search(title)
+                and not re.search(r"갈등\s*해소|급증\s*(?:억제|방지)|(?:부실|연체)률.{0,15}(?:개선|하락|안정)", title)):
+            return ("competitor" if ga else "industry"), "caution"
+        if (material and not ga and re.search(r"상품\s*경쟁|신상품\s*출시|임원\s*인사|인선|연임\s*추천|신임\s*대표", title)
+                and not re.search(r"과제|우려|적자|부담|손실|경고", title)):
+            return "industry", "neutral"
+        if not material and not ga:
+            if (re.search(r"영업|고객\s*매칭|설계사", title)
+                    and any(name in lead[:90] for name in (*_AGENCY_SUBJECTS, "토스인슈어런스"))
+                    and re.search(r"설계사.{0,40}(?:보장\s*분석|고객|보험상품)", lead)
+                    and not re.search(r"제재|위반|민원|부당|불법|유출|사기|매매|불완전", title + lead)):
+                return "competitor", "neutral"
+            if (re.search(r"신입\s*(?:보험)?설계사.{0,8}(?:양성|교육)", title)
+                    and _GA_SUBJECT.search(lead[:100]) and not re.search(r"실패|부실|논란|제재|위반", lead)):
+                return "competitor", "neutral"
+            if (re.search(r"인물|대표이사|인터뷰|인선", title) and _GA_SUBJECT.search(lead[:100])
+                    and re.search(r"(?:강소|독립|대형|중소형)\s*GA|법인보험대리점", lead[:100])
+                    and not re.search(r"보험사|생보사|손보사|은행|부실|분쟁|제재|위법|피해|환수", title + " " + lead)):
+                return "competitor", "neutral"
+            if (re.search(r"(?:책임보험|단체보험).{0,12}(?:사업자|주관사).{0,22}(?:선정|낙찰)", lead)
+                    and not re.search(r"취소|특혜|논란|불공정|무효|수사|비리", title + " " + lead)):
+                return "industry", "neutral"
+            if (re.search(r"인공지능|AI\s*(?:도입|전환|활용)", title)
+                    and re.search(r"보험금.{0,12}(?:심사|청구)|보험사기\s*탐지", lead)
+                    and re.search(r"탐지|사전\s*예방|위험\s*예측", lead)
+                    and not re.search(r"적발|제재|조사|실패|침해|피해|급증|과태료|당국|위반", title + " " + lead)):
+                return "industry", "neutral"
+            if re.search(r"내년|전망|예측", title) and insurance_scope.adverse_outlook(lead):
+                return "industry", "caution"
+            if (_GA_SUBJECT.search(lead[:95]) and re.search(r"영업\s*생산성|설계사\s*수|인당\s*생산성|정착률", lead)
+                    and not re.search(r"제재|위반|과태료|불법|위법|환수|피해|과징금", lead)):
+                return "competitor", "neutral"
+    financial_tone = _insurer_financial_tone(title)
+    if financial_tone:
+        return "industry", financial_tone
+    if not regulator and not _POLICY_ACT.search(title):
+        if (re.search(r"보험사.{0,16}(?:책임.{0,8}(?:실종|회피)|폭리|불신)", title)
+                or re.search(r"(?:종신|저축성보험|단기납).{0,38}환급률\s*(?:인하|하락|축소)", title)):
+            return "industry", "caution"
+    if re.search(r"(?:단체|개인)보험.{0,8}강요.{0,20}(?:의결|조사|제재)|"
+                 r"보험사.{0,10}(?:건전성\s*평가|판매위탁\s*점검)|"
+                 r"(?:금융권|보험업계|보험사).{0,30}예보료율.{0,10}(?:인상|낮춰|부담)", title):
+        return "regulation", "caution"
+    if re.search(r"보험료\s*체계\s*(?:정비|개편)|저축성보험.{0,32}전환\s*기한\s*확대", title):
+        return "regulation", "neutral"
+    if re.search(r"실시간\s*청구|치료\s*담보|여행\s*할인|해외\s*로밍", title):
+        if (re.search(r"보험료|여행보험|보험상품", original_article_lead(article))
+                and not re.search(r"제재|사기|청구\s*거절|문제|논란|피해|불법|위반", title)):
+            return "industry", "neutral"
+    if (re.search(r"마감시황|업앤다운|보험주\s*(?:시황|종가)", title)
+            and (re.search(r"보험주|보험\s*(?:주요|관련|\d+\s*종목)", title) or contains_competitor_word(title))
+            and re.search(r"등락|상승|하락|급등|폭등|반등|급락|폭락|거래일|↑|↓", title)
+            and not re.search(r"제재|의혹|횡령|위반|매각|과징금|적발", title)):
+        return "industry", "neutral"
+    if (re.search(r"보험업감독규정.{0,16}(?:개정|시행)|계약체결비용.{0,24}(?:상한|한도|공개)", title)
+            or (regulator and re.search(r"보험료|보험사|위험률", title) and re.search(r"지적|미흡|심사\s*기준", title))):
+        return "regulation", "caution"
+    if re.search(r"보험범죄|보험사기", title) and not regulator and re.search(r"조작|공모|편취|노린다", title):
+        return "industry", "caution"
+    if re.search(r"보험설계|보험모집|보험\s*판매", title) and re.search(r"무자격\s*모집|모집\s*자격|모집\s*규제", title):
+        return "regulation", "caution"
+    if ga and not regulator and not _POLICY_ACT.search(title):
+        if re.search(r"수익\s*구조|인당\s*수수료|수수료\s*비중", title):
+            return "competitor", "caution" if re.search(r"감소|압박|악화|부담", title) else "neutral"
+        if re.search(r"(?:수수료|생산성).{0,24}(?:순위|톱\s*\d+)|실적.{0,28}(?:이연|수당).{0,12}부담", title):
+            return "competitor", "caution" if "부담" in title else "neutral"
+    if re.search(r"법안|규정|보안|입법|규율|법제화", title):
+        if (re.search(r"발의|시행령|입법|법안|개정안", lead)
+                and re.search(r"(?:보험대리점|보험회사|보험사에)[^.!?]{0,35}(?:보안규율|보안\s*의무|보안\s*규제)[^.!?]{0,15}(?:적용|부과|확대)", lead)
+                and not re.search(r"적용\s*(?:제외|대상이\s*아니)|면제", lead)):
+            return "regulation", "caution"
+    if (ga or material) and (_POLICY_ACT.search(title)
+            or (regulator and re.search(r"보험사기|유의|주의보|실태|제3자|분쟁|반성문|부당|검사|점검|보험료.{0,25}받았", title))):
+        return "regulation", "neutral" if "위험계수" in title and "낮" in title else "caution"
+    if (re.search(r"(?:보험약관|실손보험금|보험료).{0,32}(?:간소화|찾아준|찾아주기|환급금\s*찾기)", title)
+            or re.search(r"퇴직연금.{0,25}실물이전.{0,20}개선|예금자\s*보호\s*한(?:도|\.\.\.)", title)):
+        return "regulation", "neutral"
+    if re.search(r"시민안전보험|도민안전보험|구민안전보험|주민안전보험", title):
+        return "industry", "neutral"
+    if re.search(r"보험설계사.{0,15}(?:매입|구매|산)\s*(?:고객\s*)?DB|고객\s*DB.{0,15}(?:매매|불법\s*거래)", title):
+        return "industry", "caution"
+    if (re.search(r"실손보험료.{0,15}(?:아끼|할인|부담된다면)", title)
+            and not re.search(r"피해|분쟁|민원|인상|위반", title)):
+        return "industry", "neutral"
+    if re.search(r"GA와\s*(?:손잡|협력)|설계사용.{0,12}(?:비서|플랫폼|시스템)|세전이익", title):
+        if insurance_subject_category({"title": title.replace("GA와", "")}) == "industry":
+            return "industry", "neutral"
+    if _INSURANCE_DISTRESS.search(title):
+        if (re.search(r"(?:유출|해킹|보험사기).{0,12}(?:예방|방지|모의훈련|차단)|유출\s*(?:없|아니)", title)
+                and not re.search(r"(?:예방|방지|차단)\s*실패|피해자|유출\s*확인|유출.{0,12}적발|\d+\s*명.{0,16}유출", title)):
+            return ("competitor" if ga else "industry", "neutral") if ga or material else None
+        if ga:
+            return "competitor", "caution"
+        if material or insurance_subject_category({"title": title}) == "industry":
+            return "industry", "caution"
+    if ga and re.search(r"설계사\s*(?:교육|양성)|토스인슈어런스\s*대표", title):
+        return "competitor", "neutral"
+    # A description of how commissions work is not itself a new regulatory act.
+    if not ga and not regulator and not material:
+        if (re.search(r"보험설계사|보험계약", lead) and re.search(r"수수료|선지급", lead)
+                and (re.search(r"해외\s*진출|현지화|해외\s*시장", title)
+                     or re.search(r"^(?:과거|당시|예전).{0,100}(?:쓰였다|했었다|관행이었다)", lead))
+                and not re.search(r"금융위|금감원|법안|제도|당국|규제|분급제|1200\s*%|위반|불법|논란|"
+                                  r"시행|과징금|피해|강요|과도한|제재|적발|민원|불완전판매", title + " " + lead)):
+            return "industry", "neutral"
+    return None
+
+
 def insurance_subject_category(article: dict) -> str:
     """Separate a publisher's main subject from search terms and old GA labels."""
-    title = str(article.get("title") or "")
-    insurers = COMPETITOR_WORDS[COMPETITOR_WORDS.index("삼성생명"):] + [
-        "카카오페이손보", "AXA손보", "DB생보", "KB라이프", "푸본현대생명", "iM라이프", "IM라이프",
-    ]
-    insurer_subject = any(name in title for name in insurers) or bool(re.search(
-        r"보험사|보험업계|보험주|생보사|손보사|생보협회|손보협회|생명보험협회|손해보험협회|보험계약대출", title
+    title = source_headline(article)
+    insurer_subject = any(name in title for name in _INSURER_SUBJECTS) or bool(re.search(
+        r"보험사|보험업계|보험주|생보사|손보사|(?:생보|손보)(?:협회|업계)|생명보험협회|손해보험협회|보험계약대출", title
     ))
-    ga_names = COMPETITOR_WORDS[:COMPETITOR_WORDS.index("삼성생명")] + ["키움에셋플래너", "아이에프에이"]
-    ga_subject = bool(re.search(r"(?<![A-Za-z])GA(?![A-Za-z])|보험대리점", title, re.I)) or any(
-        name in title for name in ga_names if name not in {"메가", "맘스"}
-    )
+    ga_subject = bool(_GA_SUBJECT.search(title)) or any(name in title for name in _AGENCY_SUBJECTS)
     insurance_subject = insurer_subject or ga_subject
     if not insurance_subject:
         return ""
@@ -1607,20 +2224,24 @@ def is_external_insurance_noise_text(text: str) -> bool:
     return not any(word in text for word in EXTERNAL_INSURANCE_KEEP_TERMS)
 
 
-def is_external_insurance_noise_article(article: dict) -> bool:
+def source_intro_text(article: dict) -> str:
+    """Source excerpts for noise checks. Do not use routing keys or generated summaries."""
     raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_external_insurance_noise_text(text)
+    return " ".join(str(value) for value in (
+        article.get("title"), article.get("description"), raw.get("title"), raw.get("description"),
+    ) if value)
+
+
+def is_external_insurance_noise_article(article: dict) -> bool:
+    text = source_intro_text(article)
+    if not is_external_insurance_noise_text(text):
+        return False
+    # A responder at a warehouse accident is not a story about shipping insurance.
+    if ("물류" in text and not re.search(r"해운|선박|항로|통항|보험료|보험증권|보험\s*가입", text)
+            and insurance_scope.secondary_reference(source_headline(article), original_article_lead(article),
+                                                    str(article.get("pub_date") or ""))):
+        return False
+    return True
 
 
 def is_general_finance_noise_text(text: str) -> bool:
@@ -1638,36 +2259,20 @@ def is_non_insurance_finance_disclosure_noise_text(text: str) -> bool:
 
 
 def is_non_insurance_finance_disclosure_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            raw.get("content"),
-            raw.get("body"),
-        )
-    )
-    return is_non_insurance_finance_disclosure_noise_text(text)
+    return is_non_insurance_finance_disclosure_noise_text(original_article_text(article))
+
+
+def _insurance_is_headline_subject(article: dict) -> bool:
+    headline = source_headline(article)
+    if re.search(r"보험료|실손보험|보험금|보험약관|보험계약|보험상품", headline):
+        return True
+    if any(name in headline for name in _INSURER_SUBJECTS) or re.search(r"생보사|손보사", headline):
+        return bool(re.search(r"인사|임원|프로필|선임|수상|선정|소비자보호|특약|진단비|급부|간병|채권|신상품", headline))
+    return False
 
 
 def is_general_finance_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_general_finance_noise_text(text)
+    return is_general_finance_noise_text(source_intro_text(article)) and not _insurance_is_headline_subject(article)
 
 
 def is_non_insurance_financial_legal_noise_text(text: str) -> bool:
@@ -1680,23 +2285,117 @@ def is_non_insurance_financial_legal_noise_text(text: str) -> bool:
 
 
 def is_non_insurance_financial_legal_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("summary"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            raw.get("content"),
-            raw.get("body"),
-            article.get("keyword"),
-            article.get("source"),
-        )
-    )
-    return is_non_insurance_financial_legal_noise_text(text)
+    return is_non_insurance_financial_legal_noise_text(original_article_text(article))
+
+
+def _nonbusiness_format(headline: str, lead: str, text: str) -> str:
+    """Recognize bulletins, fixtures and personal profiles before generic keyword matches."""
+    if re.search(r"보험대리점|보험업법|보험상품|보험금|보험료|보험계약|실손|GA\b|방카슈랑스", headline, re.I):
+        return ""
+    if (re.search(r"(?:경제부처|금융당국|정부부처|금융위|금감원).{0,32}(?:주요\s*)?일정", headline)
+            and (re.search(r"\d{1,2}:\d{2}|▲|※|조간|석간", lead)
+                 or re.search(r"대출\s*중개(?:법인|업체)?.{0,15}(?:워크숍|간담회|연수)", text))
+            and not re.search(r"제재|위반|과징금|보험사기|지급|손해율", headline)
+            and not re.search(r"(?:보험|설계사|대리점|GA\b).{0,35}(?:제재|과징금|시정\s*명령|검사\s*착수|규제\s*강화)", text)):
+        return "관계기관 일정표에서 단순 예고한 행사로, 별도 정책 발표가 아닙니다."
+    if (re.search(r"대리점|불완전판매|부가\s*서비스|민원|분쟁|위약금", text)
+            and re.search(r"유심|통신사|이동통신|\b통신\b|통신\s*(?:요금|서비스|대리점|분쟁|민원)|휴대폰|휴대전화|스마트폰", headline)
+            and not re.search(r"보험|생보|손보|보상|배상|설계사|금융당국|금감원|금융위|방카슈랑스|GA\b", text, re.I)):
+        return "통신 상품 판매점의 계약 관련 기사로 보험 모집과 구분했습니다."
+    if re.search(r"보험료|보험금|보험사기|보험계약|보험모집|보험영업|방카슈랑스|손해율|퇴직연금|보험업법|"
+                 r"법인보험대리점|실손|등록\s*취소|과징금|위반|정보\s*유출|기부(?!제)|후원|스폰서|협찬|보장|"
+                 r"보험\s*판매|판매\s*(?:수수료|채널|위탁)|협약", text):
+        return ""
+    if (not re.search(r"보험|손보|생보|설계사", headline)
+            and re.search(r"문장에서|기사에서", lead)
+            and re.search(r"(?:보험사|생보사|손보사).{0,30}(?:표현|용어|표기)", lead)):
+        return "보험사 명칭을 예로 든 기사 표현·용어에 관한 의견입니다."
+    if (re.search(_VOLLEYBALL + r"|홈경기|경기에서|경기\s*후|풀세트|원정경기|셧아웃|아웃사이드\s*히터", text, re.I)
+            and re.search(r"\d+\s*득점|공격\s*성공률|팀\s*승리|연승|풀세트\s*접전|블로킹|세트\s*스코어|"
+                          r"복귀전|상대\s*경기|패배.{0,16}\d+점|(?:외국인|신인)\s*선수", text)
+            and not re.search(r"보험사|손보사|생보사|경영|실적|매각", headline)):
+        return "보험사명이 스포츠 구단 또는 상대 팀을 가리킵니다."
+    if (re.search(r"공모전|시상식|기념식|개막식", headline)
+            and not re.search(r"보험|손보|생보|보장|협약|대리점", headline)
+            and len(re.findall(r"회장|사장|국장|전무|원장|이사장", lead)) >= 3
+            and not re.search(r"보험상품|모집질서|보험산업|불완전판매|감독규정|보험업법", text)):
+        return "여러 기관 관계자를 열거한 행사 소개로 보험업 자체가 주제는 아닙니다."
+    if (re.search(r"(?:대체|외국인|신인)\s*선수", headline) and re.search(r"영입|반등|승리|출전|선발", headline)
+            and not re.search(r"선수\s*보험|후원|계약금|보험\s*가입|보상", text)):
+        return "보험사명이 스포츠 구단으로 언급된 선수 관련 기사입니다."
+    if (re.search(r"(?:도|시|군|구|청|협회|농협)[·,，\s].{0,25}(?:생명보험|손해보험)에서", headline)
+            and re.search(r"홍보\s*캠페인|유치\s*행사", headline)
+            and not re.search(r"금융교육|금융사기|소비자|보험업|설계사|보험상품|주최|공동\s*주관|공동\s*개최|동참", text)):
+        return "보험사가 다른 기관의 행사 장소로 등장합니다."
+    if ("보험설계사" in text and not re.search(r"자격시험|모집|위촉|설계사|보험|영업|수수료", headline)
+            and (re.search(r"자격증.{0,8}취득|사연자|소개팅|열애|출연자|예능|호감", text)
+                 or re.search(r"보험설계사\s*사무실.{0,40}(?:입주|시설|업종)", lead))):
+        return "보험설계사가 인물의 직업 또는 입주 업종의 예로만 등장합니다."
+    if (re.search(r"리스트|상위\s*\d+선|종목\s*편입", headline)
+            and re.search(r"편입된\s*종목|편입\s*종목|종목에\s*포함", lead)
+            and lead.count(",") >= 3 and not re.search(r"보험|생보|손보", headline)):
+        return "여러 종목을 나열한 투자 목록으로 보험사 개별 분석이 아닙니다."
+    if (re.search(r"운전\s*경험률|음주운전\s*경험", headline)
+            and re.search(r"응답|통계|조사", lead) and not re.search(r"특약|약관|자동차보험", text)):
+        return "운전 습관 조사로 보험 계약이나 보상 사안이 아닙니다."
+    if (re.search(r"전단채|상장폐지|저신용자|서민금융", headline)
+            and re.search(r"상장규정|채권|투자자|자금\s*공급|가계부채", lead)
+            and not re.search(r"보험|손보|생보|설계사|GA\b|전\s*금융권|전\s*업권", text, re.I)
+            and not contains_competitor_word(text)):
+        return "증권 상장·투자 또는 신용공급에 한정된 기사입니다."
+    return ""
+
+
+def _incidental_sector_role(headline: str, lead: str, text: str) -> str:
+    """Only exclude a clearly unrelated subject when the insurer's role is incidental."""
+    if (re.search(r"보험사\s*(?:CEO|대표|임원|직원).{0,8}(?:살해|살인)", headline)
+            and re.search(r"피고인|탄원서|재판부|선고", lead)
+            and not re.search(r"보험금|지급\s*거절|보상\s*분쟁|보험사기|보험계약|보장\s*거부", text)):
+        return "개인 형사사건을 다루며 보험사는 사건 관계자의 직장으로만 등장합니다."
+    if (_GA_SUBJECT.search(headline) or contains_competitor_word(headline)
+            or re.search(r"보험|설계사|손보|생보|실손|퇴직연금|보상금|공제회|IRP", headline, re.I)
+            or re.search(r"보험계약|보험금|보험료|실손|방카슈랑스|손해율|보험사기|보험모집|보험업법|"
+                         r"불법\s*모집|등록\s*취소|과징금|정보\s*유출|보험사.{0,20}(?:손실|매각|제재|소송)", text)):
+        return ""
+    if not re.search(r"공동\s*사업|협약|업무\s*제휴|기부|기탁|후원|보험\s*(?:판매|가입|상품)|배상책임|위반|제재", text):
+        if (re.search(r"기고|사설|칼럼|오피니언", headline)
+                and re.search(r"(?:필자|글쓴이|저자)(?:는|가)\s*전직\s*보험\s*설계사", text)
+                and not re.search(r"보험|설계사|수수료|금융|계약|영업|소비자|당국|연금|재무",
+                                  re.sub(r"전직\s*보험\s*설계사", "", text))):
+            return "필자의 과거 직업만 언급하며 보험 영업이나 상품에 관한 보도는 아닙니다."
+        if (re.search(r"직장인|부업|자산가|재테크", headline) and re.search(r"투자|저축|재테크|월급", headline)
+                and re.search(r"보험설계사.{0,14}(?:병행|부업|겸업)", lead)
+                and not re.search(r"모집|수수료|위촉|영업|민원", lead)):
+            return "개인 자산 형성 사례이며 설계사는 부업 또는 직업으로만 소개됩니다."
+        if (re.search(r"은행장|은행\s*인사", headline) and re.search(r"인선|차기|후보|선임", headline)
+                and re.search(r"생명보험|손해보험|생보사|손보사", lead)
+                and re.search(r"전\s*행장|재임|역임|거쳐|지낸", lead)
+                and not re.search(r"보험.{0,25}(?:취임|내정|겸직|신임)", lead)):
+            return "은행 임원 인선에서 보험사 경력만 인용합니다."
+        if (re.search(r"문학상|예술상|문화상|시상식|전시회", headline)
+                and re.search(r"(?:생명|화재|손보|보험)의\s*(?:공익|문화|장학|복지)재단", lead)
+                and re.search(r"재단.{0,60}(?:개최|주관|시상)", lead)):
+            return "재단이 주관한 문화 행사로 보험사는 재단의 설립 배경입니다."
+        if (re.search(r"해외\s*(?:진출|법인|점포)|국외\s*(?:점포|법인)", headline)
+                and re.search(r"금융사|금융권|금융회사", headline)
+                and re.search(r"보험|생보|손보", lead) and re.search(r"증권|카드|은행", lead)
+                and len(re.findall(r"[,·]", lead)) >= 3 and re.search(r"등\s*\d+\s*(?:곳|개사|사)", lead)
+                and not re.search(r"보험.{0,25}(?:실적|수익|투자|계약|매각|인수|규제)", lead)):
+            return "전체 금융권의 해외 진출 기업 명단에만 보험사가 등장합니다."
+    if (re.search(r"상조\s*서비스|장례용품|장례식장", headline) and re.search(r"장례|의전\s*인력", lead)
+            and not re.search(r"보험|생보|손보|약관", text)):
+        return "상조 서비스의 소비자 보호에 관한 보도이며 보험 계약을 다루지 않습니다."
+    if (re.search(r"신분증|주민등록증|본인\s*인증|진위\s*확인", headline)
+            and re.search(r"기존.{0,30}보험사.{0,20}(?:동일한|같은)\s*수준", lead)):
+        return "보험사는 새 서비스의 비교 기준으로만 등장합니다."
+    if (re.search(r"운전|면허|교통사고", headline) and re.search(r"손해보험.{0,35}(?:의식|설문|실태)\s*조사", lead)
+            and not re.search(r"손해배상|보장|담보|특약|약관|자동차보험", text)):
+        return "보험사는 교통 관련 설문조사의 출처입니다."
+    if (re.search(r"매출|영업익|영업이익|분기\s*실적", headline)
+            and re.search(r"보험사.{0,65}(?:포털|시스템|솔루션).{0,12}공급하고\s*있", lead)
+            and not re.search(r"계약\s*체결|공동개발|업무협약|신규\s*도입|보험상품", text)):
+        return "공급업체의 자체 실적 보도에서 보험사를 기존 고객으로 소개했습니다."
+    return ""
 
 
 def source_role_noise_reason(article: dict) -> str:
@@ -1704,19 +2403,216 @@ def source_role_noise_reason(article: dict) -> str:
     text = original_article_text(article)
     title = original_article_title(article)
     if contains_own_name(text):
+        if _player_record_only(source_headline(article), text):
+            return "선수의 과거 성적에 대회명이 등장할 뿐 회사의 주최·후원 소식은 아닙니다."
         return ""
+    headline = source_headline(article) or title
+    lead = original_article_lead(article)
+    incidental = _nonbusiness_format(headline, lead, text) or _incidental_sector_role(headline, lead, text)
+    if incidental:
+        return incidental
+    if (not _GA_SUBJECT.search(headline) and not contains_competitor_word(headline)
+            and not re.search(r"보험|실손|손보|생보|연금|설계사", headline)
+            and not re.search(r"보험(?:계약|금|사기|모집|영업|판매|대리점|료|업법)|방카슈랑스|손해율|"
+                              r"실손|부당승환|정보\s*유출|보험사.{0,20}(?:제재|위반|보상|매각|피해)", text)):
+        reason = insurance_scope.incidental_role(headline, lead)
+        if reason:
+            return reason
+    if (re.search(r"저축은행|카드사|증권사", headline) and re.search(r"조달비용|순익|이자마진", headline)
+            and not re.search(r"보험|방카|설계사|GA\b", headline, re.I)
+            and re.search(r"보험대리점.{0,14}중심.{0,35}(?:영업\s*시장|경쟁력|경쟁\s*환경)", lead)
+            and not re.search(r"제휴|판매\s*계약|영업\s*개시|등록|인수|피해|제재|위반|보험료|방카슈랑스", text)):
+        return "다른 금융사의 수익성 기사에서 보험대리점을 경쟁 환경으로만 언급했습니다."
+    if not re.search(r"보험금|보험계약|보험상품|보험사기|보험모집|보험판매|보험대리점|방카슈랑스|약관|특약|보험업법|손해율", text):
+        if (re.search(r"국민연금", headline) and re.search(r"가입기간|보험료\s*납부|가입\s*기간|추납", headline)
+                and not re.search(r"개인연금|퇴직연금|연금보험|보험사|실손|변액보험", text)):
+            return "국민연금의 납부와 가입기간을 설명하며 민영보험 사안은 없습니다."
+        if (re.search(r"보험설계사\s*자격증", text)
+                and re.search(r"취미|일상|연예|바리스타|미용사", text)
+                and not re.search(r"영업|등록|자격\s*요건|시험|모집|전속|위촉", headline)):
+            return "보험설계사 자격증은 인물의 취미와 자격 소개에 불과합니다."
+        if ("보험설계사" in lead and not re.search(r"설계사|보험|수수료|영업|GA\b", headline, re.I)
+                and not re.search(r"알선|모집책|브로커|범죄|일당|공모|검거|가담|연루|송치", headline + " " + lead)
+                and ((lead.count("·") + lead.count(",") >= 4
+                      and re.search(r"직종|직업군|종사자|특수고용|특고|프리랜서", headline + " " + lead)
+                      and re.search(r"조사|설문|응답|직업군|노동자", headline + " " + lead))
+                     or (re.search(r"불법사금융|고금리\s*대출", headline)
+                         and re.search(r"보험설계사(?:가|로\s*일하[던는]).{0,40}(?:빌렸|대출을\s*받)", lead)))):
+            return "설계사는 직업군 열거 또는 대출 피해자의 직업으로 등장합니다."
+        if (re.search(r"시상식|기념\s*사진|단체\s*사진", headline)
+                and re.search(r"왼쪽부터|오른쪽부터|앞줄|뒷줄", lead)
+                and not re.search(r"보험|설계사|손보|생보|GA\b", headline, re.I)):
+            return "보험 관계자가 기념사진의 참석자로만 등장합니다."
+        if (re.search(r"온도탑|지역\s*모금|이웃돕기|나눔\s*열기|사랑의\s*열차", headline) and re.search(r"성금|기탁", lead)
+                and len(re.findall(r"\d[\d,]*\s*만\s*원", lead)) >= 2
+                and not re.search(r"보험|설계사|손보|생보|GA\b", headline, re.I) and not contains_competitor_word(headline)):
+            return "지역 모금 행사에서 다른 기부자들과 함께 열거됐습니다."
+    if (re.search(r"국민연금|고용보험|산재보험", headline)
+            and re.search(r"보험설계사.{0,32}(?:프리랜서|특수고용|라이더)", text)
+            and ("보험설계사" not in headline or re.search(r"납부예외|납부\s*서류|수급\s*자격", headline))
+            and not re.search(r"보험계약|보험대리점|보험모집|설계사.{0,10}(?:민원|수수료)", text)):
+        return "공적 사회보험 대상 직업군의 예시로 보험설계사를 열거했습니다."
+    if not re.search(r"보험사기|보험금|계약자|보험계약|보험대리점|방카슈랑스|보험업법|보험상품", text):
+        if ((re.search(r"드라마|예능", headline) and re.search(r"시청률|자체\s*최고|최종회|첫\s*방송", headline))
+                or (re.search(r"형사들|방송|예능", headline)
+                    and re.search(r"보험설계사.{0,12}(?:살인|살해|실종)", headline))):
+            return "방송 줄거리나 출연 인물의 직업에 관한 보도입니다."
+        if (re.search(r"은행", headline) and re.search(r"학회|연구\s*논문|논문.{0,10}발표", headline)
+                and not re.search(r"보험|생보|손보|설계사|전\s*금융권|전\s*업권", text)
+                and not _GA_SUBJECT.search(text) and not contains_competitor_word(text)):
+            return "은행의 연구 발표에서 금융소비자보호 의무가 예시로 등장합니다."
+    # The shareholder action must be about the named firm in the same sentence.
+    if re.search(r"지분|감사위원|주주환원", text):
+        for sentence in re.split(r"(?<=[.!?。])\s+|\.\.\.|…", text):
+            if (contains_unambiguous_competitor_word(sentence)
+                    and re.search(r"지분.{0,20}(?:매입|담고|인수|보유)|감사위원.{0,10}선임|주주환원.{0,8}요구", sentence)):
+                return ""
+    # An occupation, a previous employer or a sponsor in a guest list is not
+    # a business subject. Require two contextual clues, not a blacklist of names.
+    if not re.search(r"보험(?:상품|계약|금|사기|모집|영업|판매|대리점|료)|소비자\s*피해|설계사.{0,8}수수료|방카슈랑스", text):
+        if (re.search(r"보험설계사(?:로\s*일했|\s*일을\s*병행|\s*자격증을?\s*땄|의\s*(?:죽음|참혹한))", text)
+                and re.search(r"택시\s*기사|헌혈|사연자|방송|예능|형사들|생계를\s*이어", text)
+                and not re.search(r"겸업|겸직|모집\s*자격|설계사\s*(?:수입|소득)", headline)):
+            return "보험설계사라는 직업이 인물 소개나 방송 사연에만 등장합니다."
+        if (re.search(r"손해보험|생명보험|보험협회", text)
+                and re.search(r"연구소.{0,70}참여|전\s*.{0,10}보험협회.{0,55}출연|초청.{0,10}공연", text)
+                and not re.search(r"보험|설계사|후원|협약", headline)):
+            return "보험 업계 인사가 행사 참여자나 출연자로만 소개됐습니다."
     # A named insurer alone is not product, distribution, or regulatory evidence.
+    if (re.search(r"은행.{0,20}(?:인사|임원|승진)", headline) and text.count("▲") >= 2
+            and not re.search(r"보험|손보|생명|설계사|GA", headline, re.I)):
+        # An agency channel in a department name is not the subject of a bank reshuffle.
+        text = re.sub(r"(?:법인)?보험대리점\s*(?:\(GA\))?\s*사업부장|GA사업부장", "", text, flags=re.I)
     material = re.search(
         r"보험(?:상품|계약|료|금|사기|업법|대리점|설계사|소비자)|"
         r"(?:사이버|실손|펫|연금|자동차|배상책임|안심)보험|"
         r"방카슈랑스|금융소비자보호법|금소법|보험\s*(?:판매|모집|보장)|"
         r"손해배상책임공제|손해율|지급여력|K-ICS|CSM|IFRS\s*17|"
         r"1200\s*%|정착지원금|모집질서|부당승환|법인보험대리점|\bGA\b|"
-        r"(?:보험사|보험업계|보험회사).{0,35}(?:제재|민원|인수|매각|실적|자본|내부통제)",
+        r"(?:보험사|보험업계|보험회사)[^.!?。…]{0,35}(?:제재|민원|인수|매각|실적|자본|내부통제)",
         text, re.I,
     )
     if material:
         return ""
+    if (re.search(r"KPGA|KLPGA|프로골프|골프\s*시상식", headline, re.I)
+            and re.search(r"신인상|상금왕|적중률|선수|수상자|트로피", text)
+            and not re.search(r"스폰서|후원|주최|기부|보험\s*보장", text)):
+        return "골프 기사에서 보험사명이 선수의 소속으로만 나옵니다."
+    if (re.search(_VOLLEYBALL + r"|외국인\s*선수|\d+연승|\d+점\s*합작|\d+\s*[-:]\s*\d+\s*완파", headline, re.I)
+            and re.search(r"선수\s*교체|외국인\s*선수|선수단|아시아쿼터|자유계약|세트|블로킹|"
+                          r"\d+승\s*\d+패|\d+점\s*합작|완승|역전승|연승\s*행진|"
+                          r"\d+\s*[-:]\s*\d+\s*완파|대표팀.{0,10}(?:감독|코치)|감독.{0,8}부임", text)
+            and not re.search(r"협찬|후원|스폰서|기부|보험\s*보장|과징금|불완전판매|위반", text)):
+        return "보험사가 참여하는 종목의 경기·선수 소식입니다."
+    if (re.search(r"투표|선거|결선", headline)
+            and re.search(r"노총|금융\s*노조|노조\s*위원장|상급\s*단체", text)
+            and re.search(r"(?:보험(?:사|회사)?|생명|손보)\s*(?:노조|노동조합)?\s*지부", text)
+            and not re.search(r"보험(?:사|회사).{0,16}(?:선거\s*개입|부당노동행위|투표\s*강요)|"
+                              r"(?:영업|모집|계약|보험금\s*지급)(?:\s*업무)?(?:에|이|가|을|도)?\s*"
+                              r"(?:차질|중단|지연|마비)|보험사기|불완전판매|고객정보\s*유출", text)):
+        return "보험사 노조 지부가 상급 단체의 선거 참여자로 등장합니다."
+    if (not _GA_SUBJECT.search(headline) and not contains_competitor_word(headline)
+            and not re.search(r"보험|실손|보험료|생보|손보|설계사|퇴직연금|공제회", headline)):
+        if (insurance_scope.cross_sector_policy(headline, lead)
+                or insurance_scope.insurer_funding_commitment(headline, lead)):
+            return ""
+        if ("대출중개" in headline and not re.search(r"보험|방카슈랑스|전\s*업권|금융권\s*전반", text)
+                and not _GA_SUBJECT.search(text)):
+            return "대출 중개업체 대상의 조치이며 보험모집과 관련된 근거가 확인되지 않습니다."
+        if (re.search(r"금융.{0,6}\d+\s*(?:개)?사|금융\s*계열", headline)
+                and re.search(r"참가|출전|공동\s*진출|공동\s*개최", headline)
+                and re.search(r"손해보험|생명보험|손보사|생보사", lead)
+                and re.search(r"(?:계열|그룹).{0,12}(?:개사|회사).{0,80}(?:참가|공동\s*진출|공동\s*개최)", lead)
+                and not insurance_scope.insurer_not_participating(lead)):
+            return ""
+        if (re.search(r"금융|은행|회장|지주", headline)
+                and re.search(r"(?:손해보험|손보|생명보험|생명)\s*(?:대표|사장).{0,40}(?:지주|은행|금융그룹).{0,20}역임", lead)
+                and re.search(r"이임|퇴임|취임|역임", headline + " " + lead)
+                and not re.search(r"보험.{0,20}(?:실적|보장|판매|인수|매각|제재|사고|손실)", text)):
+            return "보험사 직함이 금융지주 임원의 과거 이력에만 등장합니다."
+        if (re.search(r"지주사|계열사|자회사", lead) and len(re.findall(r"\(\d+(?:\.\d+)?%\)", lead)) >= 3
+                and re.search(r"증권|뱅크|은행", lead) and not re.search(r"지분|인수|투자|매각|증자", headline)):
+            return "금융지주 산하 여러 계열사의 보유 비율만 열거했습니다."
+        if (re.search(r"(?:보험|생명|손보).{0,6}(?:대표|사장|,)", lead)
+                and (lead.count("대표") >= 3 or (lead.count("사장") >= 3 and re.search(r"승계|인사|인선", headline))
+                     or ("계열사" in lead and re.search(r"포럼|행사|참여", lead)))
+                and re.search(r"카드|증권|은행|자산운용", lead)
+                and not re.search(r"보험.{0,28}(?:인수|매각|제재|손실|실적|판매|보장|합병)", text)):
+            return "금융 계열사 대표 또는 행사 참가사 명단에서 보험사를 열거했습니다."
+        if (re.search(r"(?:은행장|금융지주|[가-힣A-Z]{2,6}금융)", headline)
+                and not insurance_scope.customer_rollout(headline, lead)
+                and not re.search(r"보험.{0,20}(?:보장|판매|인수|매각|제재|사고|실적|손실)", text)
+                and ((lead.count("·") >= 2 and re.search(r"(?:\d+개사|자회사|공동브랜드)", lead))
+                     or ("은행장" in headline and re.search(r"한편|이외|이밖", lead)
+                         and re.search(r"(?:보험|생명).{0,30}연임", lead)))):
+            return "보험사는 금융그룹의 계열사·인사 명단에만 등장합니다."
+        if (re.search(r"은행|금융|지주", headline)
+                and re.search(r"보험사|생보사|손보사|손해보험|생명보험", lead)
+                and insurance_scope.insurer_not_participating(lead)
+                and not re.search(r"보험금|보험료|보험상품|보험사기|약관|계약|거절|제재|피해|논란|분쟁", text)):
+            return "보험 계열사는 명단과 달리 실제 서비스 참여 대상이 아닙니다."
+        if (re.search(r"모금|이웃돕기|온도탑|나눔\s*캠페인", headline)
+                and len(re.findall(r"[△▲][^△▲]{1,45}(?:만\s*원|억\s*원)", lead)) >= 2):
+            return "지역 모금 기사의 기부자 명단에만 나옵니다."
+        retail_finance = re.search(
+            r"증권|투자\s*성?\s*상품|은행|銀|금융\s*회장|증시|개인\s*(?:회생|파산)|채무\s*조정", headline
+        )
+        group_incident = ("금융" in headline and re.search(r"횡령|배임|부정\s*결제", headline)
+                          and re.search(r"본사|직속|지주사|은행|카드사", headline + " " + lead))
+        if ((retail_finance or group_incident)
+                and not re.search(r"보험|생보|손보|설계사|약관|방카|모집인|전\s*금융권|전\s*업권|금융권\s*전반", text)
+                and not _GA_SUBJECT.search(text) and not contains_competitor_word(text)
+                and not any(name in text for name in _INSURER_SUBJECTS)):
+            if retail_finance:
+                return "은행·증권·개인 채무에 한정된 보도로 보험업에 대한 원문 근거가 없습니다."
+            return "금융그룹 내부 사고이며 보험 계열사의 관여나 업권 공통 조치가 없습니다."
+        if (re.search(r"(?:금융감독원|금감원)(?:\s*(?:직원|관계자|검사역|기관))?(?:을|를)?\s*(?:막연히\s*)?사칭", text)
+                and "피싱" in text
+                and not re.search(r"보험|생보|손보|설계사|금융회사", text)
+                and not _GA_SUBJECT.search(text) and not contains_competitor_word(text)):
+            return "금융감독원이 감독 주체가 아닌 사칭 대상으로만 등장합니다."
+        if (re.search(r"운전면허|면허.{0,8}(?:반납|갱신)", headline)
+                and re.search(r"고령\s*운전|고령자|운전자", text)
+                and not re.search(r"보험사|특약|보험금|보상|보장|교통사고\s*처리|보험업계.{0,45}(?:지원|보급|대책)", text)):
+            return "운전면허 제도에 관한 기사로 보험 보장이나 계약 사안은 없습니다."
+        if (re.search(r"(?:어머니|아버지|가족|부모).{0,65}(?:생명보험|들었던\s*보험).{0,30}(?:깼다|깼어|해약했다)", text)
+                and not re.search(r"해지환급|가입자|계약자|보험사|민원|분쟁", text)):
+            return "가족 생계 사연에서 개인 보험을 언급했을 뿐 보험업을 다루지 않습니다."
+        if (re.search(r"유언장|유서", text) and re.search(r"(?:가족|아이들|자녀).{0,20}생명보험", text)
+                and not re.search(r"증여|상속|수익자|재무설계|가입|지급", text)):
+            return "개인 가족사에서 보험을 언급한 것으로 계약·보험업 사안이 아닙니다."
+        if (re.search(r"(?:입행|주요\s*보직|거쳐|이후).{0,65}(?:손해보험|손보|생명보험|생명)\s*(?:대표|사장)", text)
+                and re.search(r"이후.{0,35}(?:지주|은행|그룹).{0,20}(?:역임|취임|지냈)", text)
+                and not re.search(r"매각|인수|실적|감독|제재|검사", headline)):
+            return "보험사 경력은 은행·금융지주 임원의 이전 보직입니다."
+        if (re.search(r"금감원|금융감독원", headline) and "금융위" in headline
+                and re.search(r"노조|노동조합", text) and re.search(r"기관\s*구성|민주적\s*통제|조직\s*개편", text)
+                and not re.search(r"보험|설계사|생보|손보", text)):
+            return "감독기관 내부의 조직·권한에 관한 기사입니다."
+        if (re.search(r"주식\s*거래|증권.{0,22}(?:NCR|매각|인수)|디지털\s*자산\s*(?:기본법|법|발행)|"
+                      r"오늘의\s*은행|투자증권.{0,15}증자", headline, re.I)
+                and not re.search(r"보험업계|지급여력|보험사.{0,25}(?:투자손실|매각|경영권)|금융복합기업집단", text)):
+            return "주식·증권·가상자산 또는 은행이 주제이며 보험 영업이나 계약과 연결되지 않습니다."
+        if (re.search(r"지분\s*제한|지배구조|자회사|임원\s*책무", headline)
+                and re.search(r"지배구조법|초과\s*지분", text)
+                and not re.search(r"보험|손보|생보|설계사|GA\b", text, re.I) and not contains_competitor_word(text)):
+            return "보험업 적용 근거가 없는 지분 보유·지배구조 관련 보도입니다."
+        if (re.search(r"\bIR\b|기업설명회", headline, re.I)
+                and re.search(r"증권이\s*(?:중심|주력)|증권사를\s*주력", text)):
+            return "보험사는 증권사 실적 설명을 위한 비교 대상으로만 등장합니다."
+        if re.search(r"은행연합회장|은행\s*(?:고위험|영업점|인사|여성\s*임원)|은행\s*뉴스브리핑|"
+                     r"계좌\s*이체|카드사|체크카드|회계사\s*시험|내부회계|회계감리|"
+                     r"랩어카운트|헤지펀드|(?:해외|부동산)\s*펀드|증안펀드|금융투자업|"
+                     r"(?<![A-Za-z])(?:ELS|DLS|ETF|IB)(?![A-Za-z])|증권.{0,14}(?:지배력|지주)", headline, re.I):
+            return "은행·증권·회계가 주제이며 보험 영업이나 보험계약에 대한 구체적 근거가 없습니다."
+        if (re.search(r"금융지주|[가-힣A-Z]{2,6}금융|은행장", headline)
+                and re.search(r"콘서트|세대교체|인적\s*쇄신|신임\s*회장|보고서.{0,8}발간", headline)):
+            return "금융그룹 소식에서 계열 보험사는 배경으로만 언급됐습니다."
+        if (re.search(r"건보공단|국민건강보험|의료기기|인슐린\s*펌프", headline)
+                and re.search(r"법정\s*건강보험|의료계|건보공단|국민건강보험", text)):
+            return "건강보험 행정·의료기기 관련 기사로 민영보험과의 관계가 확인되지 않습니다."
+        if re.search(r"주요\s*일정", headline) and re.search(r"한은|장관|차관", headline):
+            return "기관 일정표에만 보험 관련 기관이 나옵니다."
     if (re.search(r"은행|증권|\bA?IBK\b", title, re.I)
             and re.search(r"펀드|투자자|여신|대출|금융사고|불완전판매", text)
             and not contains_competitor_word(text)):
@@ -1726,10 +2622,7 @@ def source_role_noise_reason(article: dict) -> str:
             and re.search(r"연구소|연구원|의뢰|인용", text)
             and re.search(r"손해보험|생명보험|보험사", text)):
         return "보험사 연구·설문을 출처로 인용한 연애·결혼 기사로 보험업 주제가 아님"
-    if (re.search(r"통신|휴대폰|이동통신", title)
-            and re.search(r"민원|분쟁|불완전판매|위약금", text)):
-        return "통신 상품의 판매·민원 기사이며 원문에 보험 상품·모집 관련 근거가 없음"
-    if (re.search(r"배구|V[- ]?리그|아시아선수권", title, re.I)
+    if (re.search(_VOLLEYBALL + r"|아시아선수권", title, re.I)
             and re.search(r"세터|미들블로커|블로킹|서브\s*에이스|아포짓|세트|홈경기장", text)
             and re.search(r"KB손해보험|삼성화재|흥국생명", text)
             and not re.search(r"스폰서|후원|협찬|사회공헌|기부", text)):
@@ -1751,44 +2644,20 @@ def is_incidental_insurance_mention_noise_text(text: str) -> bool:
 
 
 def is_incidental_insurance_mention_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("summary"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            raw.get("content"),
-            raw.get("body"),
-            article.get("keyword"),
-            article.get("source"),
-        )
+    text = original_article_text(article)
+    return is_incidental_insurance_mention_noise_text(text) and (
+        bool(INCIDENTAL_INSURANCE_OVERRIDE_RE.search(text)) or not _insurance_is_headline_subject(article)
     )
-    return is_incidental_insurance_mention_noise_text(text)
 
 
 def is_admin_agency_noise_text(text: str) -> bool:
     text = str(text or "")
-    return bool(ADMIN_AGENCY_NOISE_RE.search(text)) and not bool(INSURANCE_GA_MATERIAL_KEEP_RE.search(text))
+    agency = ADMIN_AGENCY_NOISE_RE.search(text) or ("신보" in text and _CREDIT_GUARANTEE_ABBR.search(text))
+    return bool(agency and not INSURANCE_GA_MATERIAL_KEEP_RE.search(text))
 
 
 def is_admin_agency_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_admin_agency_noise_text(text)
+    return is_admin_agency_noise_text(source_intro_text(article))
 
 
 def is_public_health_insurance_noise_text(text: str) -> bool:
@@ -1797,19 +2666,7 @@ def is_public_health_insurance_noise_text(text: str) -> bool:
 
 
 def is_public_health_insurance_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_public_health_insurance_noise_text(text)
+    return is_public_health_insurance_noise_text(source_intro_text(article))
 
 
 def is_non_insurance_investment_misconduct_noise_text(text: str) -> bool:
@@ -1822,19 +2679,7 @@ def is_non_insurance_investment_misconduct_noise_text(text: str) -> bool:
 
 
 def is_non_insurance_investment_misconduct_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_non_insurance_investment_misconduct_noise_text(text)
+    return is_non_insurance_investment_misconduct_noise_text(source_intro_text(article))
 
 
 def is_ambiguous_competitor_homonym_noise_text(text: str) -> bool:
@@ -1845,19 +2690,7 @@ def is_ambiguous_competitor_homonym_noise_text(text: str) -> bool:
 
 
 def is_ambiguous_competitor_homonym_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_ambiguous_competitor_homonym_noise_text(text)
+    return is_ambiguous_competitor_homonym_noise_text(source_intro_text(article))
 
 
 def is_sports_occupation_insurance_agent_noise_text(text: str) -> bool:
@@ -1872,19 +2705,7 @@ def is_sports_occupation_insurance_agent_noise_text(text: str) -> bool:
 
 
 def is_sports_occupation_insurance_agent_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_sports_occupation_insurance_agent_noise_text(text)
+    return is_sports_occupation_insurance_agent_noise_text(source_intro_text(article))
 
 
 def is_stock_market_sector_noise_text(text: str) -> bool:
@@ -1897,19 +2718,7 @@ def is_stock_market_sector_noise_text(text: str) -> bool:
 
 
 def is_stock_market_sector_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_stock_market_sector_noise_text(text)
+    return is_stock_market_sector_noise_text(source_intro_text(article))
 
 
 def is_entertainment_marketing_noise_text(text: str) -> bool:
@@ -1920,19 +2729,7 @@ def is_entertainment_marketing_noise_text(text: str) -> bool:
 
 
 def is_entertainment_marketing_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_entertainment_marketing_noise_text(text)
+    return is_entertainment_marketing_noise_text(source_intro_text(article))
 
 
 def is_celeb_insurance_agent_noise_text(text: str) -> bool:
@@ -1945,19 +2742,7 @@ def is_celeb_insurance_agent_noise_text(text: str) -> bool:
 
 
 def is_celeb_insurance_agent_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_celeb_insurance_agent_noise_text(text)
+    return is_celeb_insurance_agent_noise_text(source_intro_text(article))
 
 
 def is_political_media_digest_noise_text(text: str) -> bool:
@@ -1968,19 +2753,7 @@ def is_political_media_digest_noise_text(text: str) -> bool:
 
 
 def is_political_media_digest_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_political_media_digest_noise_text(text)
+    return is_political_media_digest_noise_text(source_intro_text(article))
 
 
 def is_community_event_attendee_noise_text(text: str) -> bool:
@@ -1991,19 +2764,7 @@ def is_community_event_attendee_noise_text(text: str) -> bool:
 
 
 def is_community_event_attendee_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_community_event_attendee_noise_text(text)
+    return is_community_event_attendee_noise_text(source_intro_text(article))
 
 
 def is_sports_sponsorship_incidental_noise_text(text: str) -> bool:
@@ -2018,20 +2779,7 @@ def is_sports_sponsorship_incidental_noise_text(text: str) -> bool:
 
 
 def is_sports_sponsorship_incidental_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("source"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_sports_sponsorship_incidental_noise_text(text)
+    return is_sports_sponsorship_incidental_noise_text(source_intro_text(article))
 
 
 def is_overseas_local_insurance_noise_text(text: str) -> bool:
@@ -2042,20 +2790,7 @@ def is_overseas_local_insurance_noise_text(text: str) -> bool:
 
 
 def is_overseas_local_insurance_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("source"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_overseas_local_insurance_noise_text(text)
+    return is_overseas_local_insurance_noise_text(source_intro_text(article))
 
 
 def is_foreign_macro_insurance_incidental_noise_text(text: str) -> bool:
@@ -2066,20 +2801,7 @@ def is_foreign_macro_insurance_incidental_noise_text(text: str) -> bool:
 
 
 def is_foreign_macro_insurance_incidental_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("source"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_foreign_macro_insurance_incidental_noise_text(text)
+    return is_foreign_macro_insurance_incidental_noise_text(source_intro_text(article))
 
 
 def is_external_geopolitical_shipping_noise_text(text: str) -> bool:
@@ -2092,37 +2814,11 @@ def is_external_geopolitical_shipping_noise_text(text: str) -> bool:
 
 
 def is_external_geopolitical_shipping_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("source"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("summary"),
-            article.get("keyword"),
-        )
-    )
-    return is_external_geopolitical_shipping_noise_text(text)
+    return is_external_geopolitical_shipping_noise_text(source_intro_text(article))
 
 
 def is_general_sports_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    text = " ".join(
-        str(value or "")
-        for value in (
-            article.get("title"),
-            article.get("description"),
-            article.get("source"),
-            raw.get("title"),
-            raw.get("description"),
-            raw.get("summary"),
-            article.get("keyword"),
-        )
-    )
+    text = source_intro_text(article)
     return bool(GENERAL_SPORTS_NOISE_RE.search(text)) and not bool(GENERAL_SPORTS_KEEP_RE.search(text))
 
 
@@ -2130,6 +2826,18 @@ def own_sponsored_sports_text(article: dict) -> str:
     # Own sponsorship is an entity claim, so retrieval keywords and generated
     # summaries must never be allowed to create it.
     return original_article_text(article)
+
+
+def _player_record_only(title: str, text: str) -> bool:
+    """An athlete's past results do not make an interview a new sponsor event."""
+    if not re.search(r"내년|다음\s*시즌|전관왕|다승왕|은퇴|인터뷰", title):
+        return False
+    if (re.search(r"인카|더\s*헤븐|마스터[즈스]|주최|후원|협찬|개막|개최|기부", title)
+            or re.search(r"제재|위반|피해|논란|사기|의혹|주최|후원|협찬|기부|스폰서|업무협약", text)):
+        return False
+    event = r"인카금융(?:서비스)?\s*더\s*헤븐\s*마스터[즈스]"
+    return bool(re.search(event + r".{0,24}(?:\d+승|우승|정상에|제패|다승)", text)
+                and not contains_own_name(re.sub(event, "", text)))
 
 
 def is_own_sponsored_sports_article(article: dict) -> bool:
@@ -2144,9 +2852,16 @@ def is_own_sponsored_sports_article(article: dict) -> bool:
     ) and bool(
         re.search(r"후원|주최|스폰서|협찬|개최|스포츠\s*마케팅|공동\s*주관", text, re.I)
     )
-    return bool((has_own_tournament or has_hosted_context)
-                and not deterministic_risk.own_financial_context(article, preview_only=True)
-                and not deterministic_risk.classify(article).get("alert_eligible"))
+    if not (has_own_tournament or has_hosted_context):
+        return False
+    if _player_record_only(source_headline(article), text):
+        return False
+    # A past tournament expense in the body does not turn an earnings release into sports coverage.
+    if (deterministic_risk.financial_performance_tone(article)
+            and not re.search(r"대회|마스터즈|골프|볼링|KLPGA|후원|스폰서|스포츠|협찬", original_article_title(article), re.I)):
+        return False
+    return (not deterministic_risk.own_financial_context(article, preview_only=True)
+            and not deterministic_risk.classify(article).get("alert_eligible"))
 
 
 def is_own_sponsored_sports_brand_article(article: dict) -> bool:
@@ -2240,19 +2955,22 @@ def monitor_rule_matches(text: str, rule_key: str = "") -> bool:
     return False
 
 
+def _matches_context_terms(text: str, terms: list[str], mode: str = "any") -> bool:
+    match = all if mode == "all" else any
+    return match(term in text and (term != "신보" or _CREDIT_GUARANTEE_ABBR.search(text)) for term in terms)
+
+
 def context_rule_matches(text: str, rule: dict) -> bool:
     triggers = rule.get("trigger_terms") or []
     required = rule.get("required_terms") or []
     excluded = rule.get("exclude_terms") or []
-    if excluded and any(term in text for term in excluded):
+    if excluded and _matches_context_terms(text, excluded):
         return False
     trigger_mode = str(rule.get("trigger_mode") or "any").lower()
     required_mode = str(rule.get("required_mode") or "any").lower()
-    trigger_matched = all(term in text for term in triggers) if trigger_mode == "all" else any(term in text for term in triggers)
-    required_matched = all(term in text for term in required) if required_mode == "all" else any(term in text for term in required)
-    if triggers and not trigger_matched:
+    if triggers and not _matches_context_terms(text, triggers, trigger_mode):
         return False
-    if required and not required_matched:
+    if required and not _matches_context_terms(text, required, required_mode):
         return False
     return True
 
@@ -2376,7 +3094,7 @@ def is_non_business_noise(article: dict) -> bool:
         return True
     if is_short_incar_noise_text(text):
         return True
-    if matched_context_rule(text, {"exclude"}):
+    if matched_context_rule(text, {"exclude"}) and not _pension_transfer_reform(source_headline(article)):
         return True
     if is_sales_conduct_noise_text(text):
         return True
@@ -2416,6 +3134,8 @@ def analyze_tone(article: dict) -> str:
         return "neutral"
     if is_own_direct_negative_article(article):
         return "negative"
+    if is_confirmed_shareholder_return(article) and not deterministic_risk.classify(article)["review_required"]:
+        return "positive"
     if "guardrail_own_social_contribution" in deterministic_risk.classify(article)["matched_rule_keys"]:
         return "positive"
     earnings_tone = deterministic_risk.financial_performance_tone(article)
@@ -2543,6 +3263,8 @@ def is_own_positive_focus_article(article: dict) -> bool:
         return False
     if classify_own_role(article) != "primary":
         return False
+    if is_confirmed_shareholder_return(article):
+        return True
     if "guardrail_own_social_contribution" in deterministic_risk.classify(article)["matched_rule_keys"]:
         return True
     if is_own_sales_performance_positive_article(article):
@@ -2561,8 +3283,7 @@ def is_own_positive_focus_article(article: dict) -> bool:
     if any(name in title for name in OWN_NAMES):
         return any(word in text for word in positive_signals)
 
-    preferred = normalize_keyword_category(article.get("keyword_category"))
-    if preferred == "competitor" and contains_competitor_word(title):
+    if contains_competitor_word(title):
         return False
 
     sentence_parts = re.split(r"[.!?。！？\n]|(?<=[가-힣])\s{2,}", text)
@@ -2570,6 +3291,165 @@ def is_own_positive_focus_article(article: dict) -> bool:
         if any(name in sentence for name in OWN_NAMES) and any(word in sentence for word in positive_signals):
             return True
     return False
+
+
+_DIRECT_PRICE = re.compile(
+    r"인카(?:금융(?:서비스)?)?(?:는|가|의)?\s*(?:주가\s*)?"
+    r"(?:\d+(?:\.\d+)?\s*(?:%|만원선|원선)\s*)?['‘“]?"
+    r"(?P<move>하락|떨어|밀려|급락|↓|뚝|상승|급등|회복|반등|↑)"
+)
+
+
+_OWN_PRICE_LEADER = re.compile(
+    r"(?<![가-힣A-Za-z])인카금융(?:서비스)?(?:는|가|의)?\s*(?:주가(?:가|는)?\s*)?"
+    r"(?P<sign>[+-]?)(?P<percent>\d{1,3}(?:\.\d+)?)\s*%\s*"
+    r"(?:(?P<rise>올라|상승해?|급등해?|↑)\s*상승률|(?:내려|하락해?|급락해?|↓)\s*하락률)"
+    r"\s*(?:1위|선두)(?!\d|권|(?:가|는)?\s*(?:실패|아니|아닌|못|정정|오보|탈락))"
+)
+
+_OWN_CLOSING_PRICE_LEADER = re.compile(
+    r"(?<![가-힣A-Za-z])인카금융(?:서비스)?(?:는|가|의)?\s*(?:전\s*거래일\s*)?"
+    r"(?:\d[\d,만]*원에서\s*)?\d[\d,]*원\s*\([+-]?\d+(?:\.\d+)?%\)\s*"
+    r"(?P<move>내린|떨어진|오른)\s*\d[\d,만]*원(?:에|으로)\s*마감(?:해|하며|하면서)\s*"
+    r"(?P<dir>하락|상승)\s*폭이\s*가장\s*(?:컸다|컸습니다)(?![가-힣])"
+)
+
+
+_COMPANY_SUBJECT = re.compile(r"^(?:\[[^\]]+\]\s*)*인카금융(?:서비스)?(?:[,，\s]|[은는이가]\s)")
+
+
+_MARKET_ROUNDUP = re.compile(r"마감시황|업앤다운|보험주\s*(?:종가|시황|등락|상승|하락|\d+\s*종목)")
+
+
+def _market_title_subject(article: dict) -> bool:
+    if not _MARKET_ROUNDUP.search(str(article.get("title") or "")):
+        return False
+    title = source_headline(article)
+    return bool(deterministic_risk.OWN_PATTERN.search(title)
+                and not re.search(r"제재|과징금|의혹|위반|피해|논란|사기|횡령|공시|부실|유출", title))
+
+
+def _passive_stock_listing(article: dict) -> bool:
+    """Exclude only stock commentary. Keep the unmodified source available to the risk engine."""
+    if not _MARKET_ROUNDUP.search(str(article.get("title") or "")):
+        return False
+    title = source_headline(article)
+    if deterministic_risk.OWN_PATTERN.search(title):
+        return False
+    mentions = [s for s in deterministic_risk.source_sentences(article)
+                if deterministic_risk.OWN_PATTERN.search(s)]
+    if not mentions or not re.search(r"보험|손보|생보|상장\s*GA|인카금융", title + " " + " ".join(mentions)):
+        return False
+    return all(re.search(r"%|종목|종가|거래일|주가|등락|상승|하락|급등|급락|보합|반등|오름세|낙폭|[↑↓]", s)
+               and not re.search(r"제재|위반|과징금|영업정지|사기|불법|혐의|횡령|부실|피해|해킹|유출|징계|"
+                                 r"공시|실적|목표가|투자의견|매출|영업이익|순이익|기부|수상|협약|계약\s*체결", s)
+               for s in mentions)
+
+
+def _market_leader(article: dict) -> tuple[str, str, str] | None:
+    # Keep the move and the ranking in the same clause. Skip yesterday's
+    # rank and recommendations appended after the body.
+    for value in deterministic_risk.source_values(article, preserve_lines=True):
+        source = re.split(r"관련\s*기사|인기\s*기사|많이\s*본|함께\s*본|추천\s*기사", value, 1)[0]
+        for sentence in re.split(r"(?<=[.!?。])\s+|\n", source):
+            if "인카" not in sentence or re.search(r"전날|지난주|어제|전일에는|지난\s*\d+일", sentence):
+                continue
+            leader = _OWN_PRICE_LEADER.search(sentence)
+            if leader and float(leader["percent"]) > 0 and leader["sign"] != ("-" if leader["rise"] else "+"):
+                return ("positive" if leader["rise"] else "caution", leader[0],
+                        "당사의 주가 등락과 해당 등락률 1위가 함께 확인됩니다.")
+            close = _OWN_CLOSING_PRICE_LEADER.search(sentence)
+            if close and (close["move"] == "오른") == (close["dir"] == "상승"):
+                return ("positive" if close["dir"] == "상승" else "caution", close[0],
+                        "시황에서 당사의 종가와 가장 큰 등락 폭이 함께 확인됩니다.")
+            rank = re.search(r"(?<![가-힣A-Za-z])인카금융(?:서비스)?(?:는|가)?\s*(상승|하락)률\s*"
+                             r"(?:1위|선두)(?!\d|권|(?:가|는)?\s*(?:실패|아니|아닌|못|정정|오보|탈락))", sentence)
+            if rank:
+                return ("positive" if rank[1] == "상승" else "caution", rank[0], "시황에서 당사의 등락률 선두가 명시됐습니다.")
+    return None
+
+
+def routine_company_signal(article: dict) -> tuple[str, str, str] | None:
+    """Decide routine own-company news from its subject, not other firms or query terms."""
+    title = deterministic_risk.strip_source_credits(article.get("title") or original_article_title(article))
+    market_roundup = re.search(r"마감시황|업앤다운|보험주", title)
+    if "인카" not in title and not market_roundup:
+        return None
+    # A rise in expenses is not a rise in profit, even in a sales article.
+    if (_COMPANY_SUBJECT.match(title)
+            and re.search(r"(?:인건비|사업비|고정비|조달\s*비용|운영비|비용|판관비)\s*(?:부담(?:이)?\s*)?"
+                          r"(?:확대|급증|가중|증가|상승|커져|커진)", title)
+            and not re.search(r"위반|제재|피해|적발|불법|해소|완화|아니|경쟁사|타사|고객|계약자|보험사|부인|무관", title)):
+        return "caution", title, "당사의 비용 부담이 늘어나는 경영 신호로, 매출 증가나 직접 위반과 구분했습니다."
+    if re.search(
+        r"의혹|제재|위반|논란|과징금|과태료|질타|국감|해임|불법|강요|손실|악화|우려|부담|구멍|사기|철회", title
+    ):
+        return None
+    if not deterministic_risk.OWN_PATTERN.search(title) and market_roundup:
+        return _market_leader(article)
+    if (re.search(r"(?:수익성|영업이익률|생산성)(?:은|는)\s*인카(?:금융(?:서비스)?)?(?:\s|[·…,]|$)", title)
+            and re.search(r"GA|보험대리점", title, re.I)
+            and re.search(r"비교|양강|성적표|우위|실적", title)
+            and contains_own_name(original_article_lead(article))
+            and not re.search(r"감소|낮|하락|뒤처|뒤쳐|꼴찌|밀려|적자|감점|부진|부족|최하|둔화|약점|부정", title)):
+        return "positive", title, "GA 비교 보도에서 당사의 상대적 성과가 제목에 명시됐습니다."
+    if (re.match(r"^인카금융서비스\s+.{1,24}(?:사업단|지점|영업본부)[,，\s]", title)
+            and re.search(r"(?:인재|전문가|직원|설계사|FP)\s*(?:채용|모집)", title)
+            and not re.search(r"급증|성과|수상|달성|돌파|감축|위기|난항|갈등|부진|비판", title)):
+        return "neutral", title, "당사 영업 조직의 채용 안내로 확정된 실적이나 수상 보도와 구분했습니다."
+    if market_roundup and deterministic_risk.OWN_PATTERN.search(title):
+        for sentence in [title, *deterministic_risk.source_sentences(article)]:
+            move = _DIRECT_PRICE.search(sentence)
+            if move and not re.match(r"\s*(?:실패|못|아닌|하지\s*않)", sentence[move.end():]):
+                up = move["move"] in {"상승", "급등", "회복", "반등", "↑"}
+                return ("positive" if up else "caution", sentence, "시황에서 당사 종목에 직접 연결된 등락만 반영했습니다.")
+    if (not contains_own_name(title) and deterministic_risk.OWN_PATTERN.search(title)
+            and _GA_SUBJECT.search(title) and re.search(r"브랜드\s*평판|평판\s*순위", title)
+            and re.search(r"에이플러스|프라임에셋|지에이코리아|한화생명금융서비스", title)):
+        if not re.search(r"1위|선두|급락|하락|탈환|상승|떨어", title):
+            return "neutral", title, "GA 평판 비교에 당사 약칭이 등장하나 순위·등락은 단정할 수 없습니다."
+    if not contains_own_name(title):
+        return None
+    if (_COMPANY_SUBJECT.match(title)
+            and re.search(r"(?:불완전\s*판매\s*(?:비율|율|률)|불판율).{0,12}\d+\s*(?:년|분기|개월)\s*연속\s*(?:하락|감소|개선)", title)
+            and re.search(r"(?:불완전\s*판매|불판율).{0,32}(?:낮아|감소|줄어|절반|하락)", original_article_lead(article))
+            and not re.search(r"부실|문제|적발|오보|허위|실패|목표|조작|은폐|피해|반면|급증|악화|사실무근", title + original_article_lead(article))):
+        return "positive", title, "당사 판매 품질 지표가 연속 개선됐으며, 본문에도 비율 하락이 확인됩니다."
+    if _COMPANY_SUBJECT.match(title) and insurance_scope.ordinary_operation(title, original_article_lead(article), own=True):
+        return "neutral", title, "당사의 통상적인 업무 절차·예방 도구 변경으로 사고 발생이나 성과 보도와 구분했습니다."
+    if (re.search(r"(?:협약|제휴|공동\s*사업|사업|계약|인수)\s*(?:추진\s*)?(?:무산|결렬|중단)", title)
+            and re.search(r"무산|결렬|차질|불발", original_article_lead(article))
+            and not re.search(r"위기\s*해소|재개|아니|부인|극복|반전|타사|경쟁사", title)):
+        return "caution", title, "당사 사업의 중단·결렬 사실이 제목과 본문에서 함께 확인됩니다."
+    if (re.search(r"(?:유동성|자금)\s*(?:경색|압박|부족).{0,35}(?:연기|보류|지연|차질)", title)
+            and re.search(r"이익.{0,8}감소|연기|보류|늦췄|차질", original_article_lead(article))
+            and not re.search(r"해소|극복|아니|부인|타사|경쟁사", title)):
+        return "caution", title, "당사 자금 사정에 따른 사업 지연이 확인됩니다."
+    if (re.search(r"처분\s*이익(?:을)?\s*(?:기록|실현|확보)", title)
+            and re.search(r"(?:지분|자산|주식|부동산).{0,14}매각", original_article_lead(article))
+            and not re.search(r"예상|가능|기대|전망|목표|실패|불발|허위|적자|하락|감소|반면|경쟁사", title)):
+        return "positive", title, "당사 자산 매각에 따른 실현 이익으로, 행정 처분이 아닙니다."
+    if re.search(r"조직\s*(?:개편|재편)|임원\s*인사|각자\s*대표.{0,14}(?:선임|체제|승진)|"
+                 r"(?:회장|사장|전무|상무|이사)\s*(?:승진|선임)|영업\s*체계\s*손질", title):
+        return "neutral", title, "정기 인사 및 조직 운영 소식으로, 분급제 대비나 역량 강화 문구와 구분했습니다."
+    if re.search(r"소각.{0,18}변경\s*상장|(?:상무|전무|이사).{0,12}소유\s*주식\s*수량", title):
+        return "neutral", title, "변경상장 또는 임원 보유 수량을 알리는 공시입니다."
+    return None
+
+
+def is_confirmed_shareholder_return(article: dict) -> bool:
+    title = str(article.get("title") or "")
+    if not re.match(r"^(?:\[[^\]]{1,50}\]\s*)*인카금융(?:서비스)?(?:\s*[,，]|[이가은는]\s|\s+)\s*"
+                    r"(?:주주\s*(?:환원|가치\s*제고)(?:을|를)?\s*(?:위해|위한|목적(?:으로)?)\s*)?"
+                    r"[\d.,억만천원\s]{0,32}(?:규모\s*)?(?:보유\s*)?(?:자사주|자기\s*주식|보통주)", title):
+        return False
+    if (re.search(r"검토|추진|요구|무산|철회|취소|해지|보류|의혹|논란|부담|우려|검증|대신|불발|미정|부인|거부|하지\s*않|\?", title)
+            or any(p.search(title) for _, _, p in deterministic_risk.EVENT_PATTERNS)):
+        return False
+    if re.search(r"(?:자사주|자기\s*주식|보통주)\s*(?:[\d,.]+(?:[만억][\d,]*)?\s*주?\s*)?소각(?:\s*결정|을?\s*완료|[·ㆍ])", title):
+        return True
+    return bool(re.search(r"주주\s*(?:환원|가치\s*제고)", title)
+                and re.search(r"(?:자사주|자기\s*주식)\s*(?:매입|취득).{0,30}(?:계약\s*체결|소각|완료|결정)", title))
 
 
 def is_routine_ga_channel_performance_article(article: dict) -> bool:
@@ -2603,20 +3483,83 @@ def is_routine_ga_channel_performance_article(article: dict) -> bool:
     return has_period and has_ga_channel and has_sales_metric and not direct_risk_in_title
 
 
-def routine_ga_channel_performance_tone(article: dict) -> str:
-    """Tone for a recurring GA performance table, based on title-level focus."""
-    if not has_own_name_in_title(article):
-        return "neutral"
-    compact = re.sub(r"\s+", "", str(article.get("title") or ""))
-    if re.search(r"하락|밀려|내려앉|후퇴|부진|감소|급감|추락|최하위", compact, re.I):
+# Only numeric measures and their modifiers may connect an actor to a ranking.
+# An intervening publisher, insurer, or GA name ends the attribution.
+_RANK_MEASURES = (
+    r"^(?:(?:\d+(?:\.\d+)?\s*(?:%p?|계단|개월|위)(?:로|를|에|에서)?|"
+    r"점유율|연속|압도적|독보적|나란히|공동|전월\s*대비|안팎|수직)\s*){0,8}"
+)
+_OWN_RANK_DOWN = re.compile(_RANK_MEASURES + r"(?:급락|하락|밀려|내려앉|후퇴|부진|감소|급감|추락|최하위|↓)")
+_OWN_RANK_UP = re.compile(_RANK_MEASURES + r"(?:1위|선두(?!권)|선두권\s*형성|수성|탈환|도약|급등|상승|껑충|굳히기|호실적|증가|회복|↑)")
+
+
+def _aggregate_ga_tone(title: str) -> str:
+    if (re.search(r"급감|급락|반토막|영업적자|적자전환|적자\s*확대", title)
+            and not re.search(r"흑자\s*전환|적자\s*(?:해소|축소|탈출)|회복|급감설\s*부인", title)):
         return "caution"
-    if re.search(r"1위|선두|수성|탈환|도약|상승|껑충|굳히기|호실적|증가|회복", compact, re.I):
+    return "neutral"
+
+
+def routine_ga_channel_performance_tone(article: dict) -> str:
+    """Attribute the reported change to Incar, not the winner of the table."""
+    title = deterministic_risk.strip_source_credits(article.get("title"))
+    own = deterministic_risk.OWN_PATTERN.search(title)
+    if not own:
+        return _aggregate_ga_tone(title) if insurance_scope.aggregate_ga_performance(title) else "neutral"
+    clause = re.sub(r"^(?:은|는|이|가|와|과|도)?\s*,?\s*", "", title[own.end():])
+    clause = re.sub(r"^\.\s+(?=나란히\s|공동\s)", "", clause)
+    clause = re.sub(r"^[·ㆍ]\s*[가-힣A-Za-z]{2,14}\s+(?=\d+\s*계단|나란히)", "", clause)
+    clause = re.split(r"[,·ㆍ…;|]|\.\.\.|\s+-\s+", clause, maxsplit=1)[0]
+    clause = re.sub(r"""['"‘’“”]""", "", clause)
+    if _OWN_RANK_DOWN.match(clause):
+        return "caution"
+    if _OWN_RANK_UP.match(clause) and not re.search(r"실패|못했|못해|내줘|내줬|탈락", clause):
         return "positive"
     return "neutral"
 
 
 def routine_ga_channel_performance_category(article: dict) -> str:
-    return "own" if has_own_name_in_title(article) else "industry"
+    # A bare abbreviation in a list of percentages is a mention, not the
+    # subject of the table. Promote it only with an attributable performance.
+    title = deterministic_risk.strip_source_credits(article.get("title"))
+    if contains_own_name(title):
+        return "own"
+    if not deterministic_risk.OWN_PATTERN.search(title) and insurance_scope.aggregate_ga_performance(title):
+        return "industry"
+    if routine_ga_channel_performance_tone(article) != "neutral":
+        return "own"
+    # In a GA-by-carrier table, the first firm after the label is the agency.
+    # The reverse carrier-by-GA table remains a carrier/industry statistic.
+    agency_table = re.match(
+        r"^\s*\[[^]]{0,22}\bGA\s+(?:생보|손보)사?\s*(?:실적\s*)?M/?S\]\s*([^….,·\s]+)", title, re.I
+    )
+    if agency_table:
+        return "own" if deterministic_risk.OWN_PATTERN.fullmatch(agency_table[1]) else "competitor"
+    # Labels can be reversed. Prefer the subject shared by publisher and RSS
+    # over a denominator only the full article carries.
+    carrier_table = re.match(
+        r"^\s*\[[^]]{0,22}(?:생보|손보)사?\s+GA\s*(?:실적\s*)?M/?S\]\s*([^….,·\s]+)(.*)", title, re.I
+    )
+    if carrier_table:
+        subject, ranking = carrier_table.groups()
+        if _named_ga(subject):
+            return "competitor"
+        # A rank alone is a table entry. Taking or defending the lead
+        # must be attributed to a named agency in the same clause.
+        change = r"(?:1위|선두)\s*(?:탈환|복귀|역전|독주|등극|수성)(?!\s*(?:실패|무산))"
+        leader = re.match(change + r"\s*[,·ㆍ]\s*([^\s,·ㆍ]+)", ranking.lstrip(".… "))
+        if leader and _named_ga(leader[1]):
+            return "competitor"
+        for clause in re.split(r"[,·ㆍ…]|\.\.\.", ranking):
+            named = re.match(r"\s*(\S+)\s+(?:[‘']?\d+(?:\.\d+)?%p?(?:\s*차)?[’']?\s+)?" + change, clause)
+            if named and _named_ga(named[1]):
+                return "competitor"
+    return "industry"
+
+
+def _named_ga(name: str) -> bool:
+    return (name in _AGENCY_SUBJECTS or bool(_GA_SUBJECT.fullmatch(name) and len(name) > 5)
+            or bool(re.fullmatch(r"[가-힣A-Za-z0-9]+(?:금융서비스|보험대리점|금융판매)", name)))
 
 
 def is_own_sales_performance_positive_article(article: dict) -> bool:
@@ -2787,7 +3730,17 @@ def is_own_caution_article(article: dict) -> bool:
 
 def has_own_evidence(article: dict) -> bool:
     """Use only original article fields as own-company evidence, not generated summaries."""
-    return contains_own_name(deterministic_risk.source_text(article))
+    if contains_own_name(deterministic_risk.source_text(article)):
+        return not ((_passive_stock_listing(article) and not routine_company_signal(article))
+                    or _player_record_only(source_headline(article), original_article_text(article)))
+    # A standalone '인카' in a GA league table names the company. Do not
+    # expand the abbreviation globally (e.g. a stock, product or place name).
+    title = str(article.get("title") or "")
+    if "인카" in title and (_market_title_subject(article) or routine_company_signal(article)
+                           or deterministic_risk.governance_review_headline(article)):
+        return True
+    return ("인카" in title and is_routine_ga_channel_performance_article(article)
+            and bool(deterministic_risk.OWN_PATTERN.search(deterministic_risk.strip_source_credits(title))))
 
 
 def contains_own_reference(value: object) -> bool:
@@ -3172,7 +4125,6 @@ def article_summary_text(article: dict) -> str:
     description = (
         article.get("description")
         or raw.get("description")
-        or raw.get("summary")
         or ""
     )
     body = (
@@ -3182,7 +4134,17 @@ def article_summary_text(article: dict) -> str:
         or raw.get("body")
         or ""
     )
-    return f"{article.get('title', '')} {description} {body}"
+    # Google RSS repeats the headline followed by two non-breaking spaces
+    # and the outlet. A publisher named 보험OO isn't evidence of insurance.
+    title = source_headline(article)
+    source = str(article.get("source") or "").strip()
+    if source and description:
+        excerpt = str(description).rstrip()
+        if excerpt.endswith(source):
+            prefix = excerpt[:-len(source)]
+            if prefix.endswith((" - ", "&nbsp;&nbsp;", "\xa0\xa0")):
+                description = prefix.removesuffix(" - ").removesuffix("&nbsp;&nbsp;").rstrip()
+    return f"{title} {description} {body}"
 
 
 def is_sales_conduct_article(article: dict) -> bool:

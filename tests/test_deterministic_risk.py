@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 
 import analyzer
 import deterministic_risk
@@ -440,6 +441,219 @@ class DeterministicRiskPrecisionTests(unittest.TestCase):
         }), "caution")
 
 
+class SourceAttributionReplayTests(unittest.TestCase):
+    def test_operating_news_does_not_inherit_tone_from_policy_or_promotion(self):
+        title = "인카금융서비스, 부회장 승진 및 조직개편…현장경영 강화"
+        for preview in ("", "분급제에 대응하고 성장 역량을 확보한다고 밝혔다."):
+            item = {"title": title, "description": preview}
+            ctx = analyzer.apply_context_safety_guardrails(item)
+            self.assertEqual((ctx["category"],ctx["tone"]), ("own","neutral"))
+            item["body"] = "금감원이 인카금융서비스에 과태료를 부과했다."
+            self.assertTrue(analyzer.apply_context_safety_guardrails(item)["alert_eligible"])
+
+    def test_quotes_only_attribute_a_direct_move_to_own_stock(self):
+        for move, tone in [("현대해상↓·인카금융서비스↑","positive"),
+                           ("타사 4% 급등…인카 2.8% 하락","caution"),
+                           ("인카 2.8% 급등·다른 종목 5% 급락","positive")]:
+            row = {"title":"[보험주 마감시황] "+move}
+            ctx = analyzer.apply_context_safety_guardrails(row)
+            self.assertEqual((ctx["tone"],ctx["category"],ctx["own_mentioned"]), (tone,"own",True))
+        self.assertIsNone(analyzer.routine_company_signal({"title":"[보험주 마감시황] 인카 보합·타사 1위 급등"}))
+
+    def test_staff_charity_requires_explicit_affiliation(self):
+        item = {"title": "복지관, 인카나누미 후원금 전달 받아", "keyword":"인카금융서비스"}
+        self.assertFalse(deterministic_risk.social_contribution_evidence(item))
+        item["description"] = "인카나누미는 인카금융서비스(주)의 사내 봉사단체다."
+        ctx = analyzer.apply_context_safety_guardrails(item)
+        self.assertEqual((ctx["category"],ctx["tone"]), ("own","positive"))
+
+    def test_report_period_comparison_requires_the_entire_prior_year(self):
+        prefix = "인카금융서비스, 3분기 누적 매출 100억원…"
+        self.assertEqual(deterministic_risk.financial_performance_tone({"title":prefix+"전년 연간 실적의 96%"}), "positive")
+        self.assertIsNone(deterministic_risk.financial_performance_tone({"title":prefix+"전년 동기의 96%"}))
+
+    def test_public_criticism_needs_a_company_actor(self):
+        for title in ("인카금융서비스, 법위반 보험모집 일삼아…소비자 부담",
+                      "국감 뭇매 맞은 인카금융서비스…친인척 회사 무담보 차입"):
+            item = {"title": title}
+            self.assertTrue(deterministic_risk.classify(item)["alert_eligible"])
+            self.assertTrue(classification_normalizer.normalize_article(item)["alert_eligible"])
+            self.assertTrue(negative_watch.direct_negative_articles([item]))
+        for title in ("인카금융서비스, 불법 보험모집 예방 교육",
+                      "인카금융서비스, 법위반 보험모집 일삼았다는 주장 반박",
+                      "국감 질타 받은 다른 회사, 인카금융서비스와 비교"):
+            self.assertFalse(deterministic_risk.classify({"title": title})["alert_eligible"])
+
+    def test_byline_ends_a_deck_but_does_not_hide_new_body_evidence(self):
+        item = {"title":"인카금융서비스, 분기 매출 증가…순익 1%↓",
+                "description":"영업익 증가, 과태료 확정 [사진=인카금융서비스] [경제신문=김인 기자] 인카금융서비스가 매출을 발표했다."}
+        self.assertFalse(deterministic_risk.classify(item)["alert_eligible"])
+        item["body"] = "금감원은 인카금융서비스에 과태료를 별도로 부과했다."
+        self.assertTrue(deterministic_risk.classify(item)["alert_eligible"])
+
+    def test_owner_financing_is_not_shareholder_return_or_a_company_loss(self):
+        row = {"title": "지분 전량 담보 잡힌 인카금융, 자사주 매입 후 개선 검증대"}
+        ctx = analyzer.apply_context_safety_guardrails(row)
+        self.assertEqual((ctx["tone"], ctx["alert_eligible"]), ("caution", False))
+        self.assertTrue(ctx["classification_decision_path"]["review_required"])
+
+    def test_market_share_table_subject_depends_on_breakdown_direction(self):
+        for title, expected in [
+            ("[8월 GA 생보사 실적 M/S] 굿리치…KDB생명 1위", "competitor"),
+            ("[9월 GA 손보사 실적 M/S] 인카…삼성화재 1위", "own"),
+            ("[8월 생보사 GA M/S] KDB생명…굿리치 1위", "industry"),
+        ]:
+            with self.subTest(title=title):
+                row = dict(title=title, keyword="인카금융서비스")
+                ctx = analyzer.apply_context_safety_guardrails(row)
+                self.assertEqual((ctx["category"], ctx["tone"]), (expected, "neutral"))
+                self.assertFalse(ctx["alert_eligible"])
+
+    def test_channel_leader_has_the_same_role_in_rss_and_full_articles(self):
+        prefix = "[9월 손보사 GA M/S] "
+        for ranking, category in [
+            ("굿리치…삼성화재 18% 1위", "competitor"),
+            ("한화생명금융서비스…KB손보 20% 선두", "competitor"),
+            ("현대해상…지에이코리아 1위 복귀", "competitor"),
+            ("삼성화재…선두 수성, 굿리치", "competitor"),
+            ("삼성화재…굿리치 1위, 상위 3사 점유율 40%", "industry"),
+            ("현대해상…굿리치 11위 복귀", "industry"),
+            ("현대해상…굿리치 1위 탈환 실패", "industry"),
+            ("현대해상…굿리치 2위, 다른 기업 선두 탈환", "industry"),
+            ("현대해상…상위 3사 중 첫 선두 탈환", "industry"),
+            ("현대해상…인카금융서비스 1위 복귀", "own"),
+        ]:
+            title = prefix + ranking
+            for description in (title + " - 보험전문지", "전월 대비 신계약 실적을 비교했다."):
+                with self.subTest(ranking=ranking, description=description):
+                    ctx = analyzer.apply_context_safety_guardrails(dict(title=title, description=description))
+                    self.assertEqual(ctx["category"], category)
+                    self.assertFalse(ctx["alert_eligible"])
+
+    def test_rank_changes_belong_to_the_named_ga(self):
+        prefix = "[10월 생보사 GA M/S] 푸본현대생명…"
+        for headline, category, tone in [
+            ("서울법인금융센터 5계단 상승 1위, 인카금융서비스 7위로 급락", "own", "caution"),
+            ("타사 7위로 급락, 인카금융서비스 12.2% 선두 유지", "own", "positive"),
+            ("인카금융서비스 11위, 타사 1위", "own", "neutral"),
+            ("인카금융서비스…메트라이프생명 2위로, 라이나생명 7계단 상승", "own", "neutral"),
+            ("인카 6.9% 2위, 에즈 7% 선두 탈환", "industry", "neutral"),
+            ("인카 14.6% 2개월 연속 1위, 글로벌 2위", "own", "positive"),
+            ("인카·프라임 20계단 안팎 수직상승", "own", "positive"),
+            ("사랑모아·인카. 나란히 '10.7%' 1위ㆍ타사 2위", "own", "positive"),
+            ("사랑모아·인카 10.7% 공동 1위", "own", "positive"),
+            ("사랑모아·인카. 타사 10.7% 1위", "industry", "neutral"),
+            ("인카 2위, 타사 하락", "industry", "neutral"),
+        ]:
+            with self.subTest(headline=headline):
+                article = {"title": prefix + headline}
+                ctx = analyzer.apply_context_safety_guardrails(dict(article))
+                self.assertEqual((ctx["category"], ctx["tone"], ctx["alert_eligible"]), (category, tone, False))
+                self.assertTrue(ctx["own_mentioned"])
+                output = classification_normalizer.normalize_article(dict(article, tone="positive"))
+                self.assertEqual((output["tone"], output["alert_eligible"]), (tone, False))
+        for credit in ("[자료=인카]", "[사진=인카금융서비스]"):
+            article = {"title": prefix + "타사 1위 " + credit, "keyword": "인카금융서비스"}
+            ctx = analyzer.apply_context_safety_guardrails(article)
+            self.assertFalse(ctx["own_mentioned"])
+            self.assertNotEqual(ctx["category"], "own")
+
+    def test_comparison_is_reviewed_and_independent_sanction_still_alerts(self):
+        headline = "다른 대형 GA 등록취소, 비례원칙 쟁점"
+        background = "인카금융서비스 사안이 기관경고와 과태료로 마무리된 것과 비교하면 해당 GA에는 다른 처분이다."
+        fresh = "금감원은 인카금융서비스에 별도로 과징금을 부과했다."
+        article = {"title": headline, "body": background}
+        ctx = analyzer.apply_context_safety_guardrails(dict(article))
+        self.assertEqual((ctx["category"], ctx["tone"], ctx["alert_eligible"]), ("regulation", "caution", False))
+        self.assertTrue(ctx["classification_decision_path"]["review_required"])
+        self.assertTrue(ctx["own_mentioned"])
+        stale = dict(article, category="own", tone="negative", alert_eligible=True, classification_evidence=background)
+        self.assertFalse(classification_normalizer.normalize_article(stale)["alert_eligible"])
+        self.assertFalse(negative_watch.direct_negative_articles([deepcopy(stale)]))
+        for body in (background + " " + fresh, fresh + " " + background, background[:-1] + " 그러나 " + fresh):
+            with self.subTest(body=body):
+                new = analyzer.apply_context_safety_guardrails(dict(article, body=body))
+                self.assertTrue(new["alert_eligible"])
+                self.assertIn("과징금", new["evidence"])
+
+    def test_date_alone_does_not_suppress_discovery(self):
+        article = {"title": "검사 결과 공개", "body": "인카금융서비스에는 지난달 과징금 5억원이 부과됐다."}
+        self.assertTrue(deterministic_risk.classify(article)["alert_eligible"])
+
+    def test_earnings_release_is_not_the_sport_named_in_an_expense_note(self):
+        row = {"title": "규제 재편 속 인카금융서비스, 상반기 매출 6400억 역대 최대",
+               "description": "인카금융서비스가 상반기 매출 역대 최대를 기록했다.",
+               "body": "인카금융서비스는 더헤븐 마스터즈 대회 운영비를 일회성 비용으로 반영했다."}
+        for ctx in (analyzer.apply_context_safety_guardrails(dict(row)),
+                    classification_normalizer.normalize_article(dict(row, category="sponsorship", tone="neutral"))):
+            self.assertEqual((ctx["category"], ctx["tone"], ctx["alert_eligible"]), ("own", "positive", False))
+        tournament = dict(row, title="인카금융서비스 더헤븐 마스터즈, 우승 확정")
+        self.assertTrue(analyzer.is_own_sponsored_sports_article(tournament))
+
+    def test_commission_hearing_requires_actor_terms_and_actual_criticism(self):
+        title = "청년 설계사 수수료 국감 쟁점"
+        clause = "인카금융서비스는 설계사에게 지급한 수수료의 120%를 환수하는 조항으로 국정감사에서 질타를 받았다."
+        good = deterministic_risk.classify({"title": title, "description": clause})
+        self.assertTrue(good["alert_eligible"])
+        self.assertIn("risk_own_criticized_commission_recovery", good["matched_rule_keys"])
+        for text in [clause.replace("120%", "100%"), clause.replace("질타를 받았다", "논의됐다"),
+                     clause.replace("조항으로", "조항을 폐지했으며"),
+                     clause.replace("설계사에게", "타사가 설계사에게"),
+                     clause.replace("질타를 받았다", "질타를 받지 않았다")]:
+            with self.subTest(text=text):
+                self.assertFalse(deterministic_risk.classify({"title": title, "description": text})["alert_eligible"])
+
+    def test_body_limit_prioritizes_original_preview_without_reordering_results(self):
+        general = {"title": "GA 업계 금감원 검사", "keyword": "인카금융서비스", "link": "https://example.org/1"}
+        own = {"title": "설계사 환수 국감 도마", "description": "인카금융서비스는 120% 환수 조항을 운용한다.",
+               "link": "https://example.org/2"}
+        items = [general, own]
+        with patch.dict("os.environ", {"ARTICLE_BODY_ENRICH_LIMIT": "1"}), \
+                patch.object(news_collector, "fetch_article_html", return_value=("", "")) as fetch:
+            news_collector.enrich_sensitive_article_bodies(items)
+            fetch.assert_called_once_with(own["link"], timeout=6)
+            self.assertIs(items[0], general)
+            fetch.reset_mock()
+            joined = {"title": "[국감] GA인카 '120% 수수료 환수' 도마", "link": "https://example.org/3"}
+            news_collector.enrich_sensitive_article_bodies([general, joined])
+            fetch.assert_called_once_with(joined["link"], timeout=6)
+            self.assertFalse(deterministic_risk.classify(joined)["alert_eligible"])
+            self.assertEqual(news_collector._body_review_priority({"title": "국감 GA인카드 제재"}), 2)
+            fetch.reset_mock()
+            general["_body_revalidation_required"] = True
+            news_collector.enrich_sensitive_article_bodies(items)
+            fetch.assert_called_once_with(general["link"], timeout=6)
+
+    def test_shareholder_return_requires_own_approved_action(self):
+        for tail, confirmed in [
+            ("70억 자사주 매입 후 80% 소각... 주주환원 강화", True),
+            ("56억 규모 자기주식 소각 결정", True),
+            ("자사주 매입 검토…주주환원 요구", False),
+            ("자기주식 소각 결정 철회", False),
+            ("자사주 소각분 변경상장", False),
+            ("에이플러스에셋의 자사주 소각 결정 논평", False),
+            ("자사주 매입…임직원 보상", False),
+        ]:
+            with self.subTest(tail=tail):
+                article = {"title": "인카금융서비스, " + tail}
+                self.assertEqual(analyzer.is_confirmed_shareholder_return(article), confirmed)
+                if confirmed:
+                    out = analyzer.apply_context_safety_guardrails(dict(article))
+                    self.assertEqual((out["tone"], out["alert_eligible"]), ("positive", False))
+                    self.assertEqual(classification_normalizer.normalize_article(article)["tone"], "positive")
+                    out = analyzer.apply_context_safety_guardrails(
+                        dict(article, body="금감원은 인카금융서비스에 과징금을 부과했다."))
+                    self.assertEqual((out["tone"], out["alert_eligible"]), ("negative", True))
+
+    def test_monthly_table_never_erases_real_alert_or_manual_correction(self):
+        article = {"title": "[10월 생보사 GA M/S] 신한라이프…인카금융서비스 1위",
+                   "body": "금감원은 인카금융서비스에 신규 과징금을 부과했다."}
+        auto = classification_normalizer.normalize_article(article)
+        self.assertEqual((auto["category"], auto["tone"], auto["alert_eligible"]), ("own", "negative", True))
+        manual = dict(article, raw={"_feedback_applied": True}, tone="caution", alert_eligible=False)
+        self.assertEqual(classification_normalizer.normalize_article(manual), manual)
+
+
 class FinancialRiskPolicyTests(unittest.TestCase):
     cases = json.loads((Path(__file__).parent / "fixtures" / "financial_risk_cases.json").read_text(encoding="utf-8"))
 
@@ -517,6 +731,32 @@ class CompanyCreditReferenceTests(unittest.TestCase):
                 if not case["own"]:
                     self.assertFalse(decision["alert_eligible"])
                     self.assertEqual(decision["own_role"], "absent")
+
+    def test_truncated_credit_does_not_hide_a_separate_event(self):
+        for end in ("", "...", "…"):
+            row = {"title": "운전자보험 비교", "body": "※자료협조: 인카금융서비스상품전략연구" + end}
+            self.assertFalse(analyzer.apply_context_safety_guardrails(dict(row))["own_mentioned"])
+            row["description"] = "인카금융서비스는 보험모집 위반으로 과태료 처분을 받았다."
+            self.assertTrue(analyzer.apply_context_safety_guardrails(dict(row))["alert_eligible"])
+
+    def test_past_criticism_and_corrective_plan_do_not_mask_fresh_events(self):
+        row = {"title": "대형 GA 감독 현황",
+               "description": "의원은 인카금융서비스 지급액 대비 최대 120% 환수 규정과 본사 관리책임을 지적한 바 있다."}
+        self.assertTrue(analyzer.apply_context_safety_guardrails(dict(row))["alert_eligible"])
+        row["body"] = "인카금융은 환수액을 지급액 이내로 제한하는 개선 계획을 제출했다."
+        ctx = analyzer.apply_context_safety_guardrails(dict(row))
+        self.assertFalse(ctx["alert_eligible"])
+        self.assertEqual(ctx["tone"], "caution")
+        row["body"] += " 금감원은 오늘 인카금융서비스에 과징금을 부과했다."
+        self.assertTrue(analyzer.apply_context_safety_guardrails(dict(row))["alert_eligible"])
+
+    def test_brief_ga_alias_requires_company_context(self):
+        row = {"title": "독립 보험대리점 브랜드평판 분석…인카·에이플러스·프라임"}
+        ctx = analyzer.apply_context_safety_guardrails(row)
+        self.assertTrue(ctx["own_mentioned"])
+        self.assertEqual((ctx["category"], ctx["tone"]), ("own", "neutral"))
+        unrelated = {"title": "인카 디지털, 암호화폐 해킹 조사 보고서"}
+        self.assertEqual(analyzer.classify_own_role(unrelated), "absent")
 
     def test_credit_only_overrides_stale_company_flags_at_persistence_boundary(self):
         article = dict(self.cases[0]["article"])

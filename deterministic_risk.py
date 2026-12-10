@@ -16,15 +16,15 @@ import article_body
 
 
 OWN_PATTERN = re.compile(
-    r"(?:인카금융서비스|인카금융|(?<![0-9A-Za-z가-힣])인카(?![0-9A-Za-z가-힣]))",
+    r"(?:인카금융서비스|인카금융|(?<![0-9A-Za-z가-힣])인카(?![0-9A-Za-z가-힣]|\s*디지털))",
     re.I,
 )
 
-_CREDIT_COMPANY = r"(?:인카\s*금융\s*서비스|인카\s*금융)(?:\s*(?:상품전략연구소|홍보실|마케팅팀))?"
-_CREDIT_END = r"(?=$|[\s)\]}>.,;·/|])"
+_CREDIT_COMPANY = r"인카(?:\s*금융(?:\s*서비스)?)?(?:\s*(?:상품전략연구(?:소|(?=$|\.{3}|…))|홍보실|마케팅팀))?"
+_CREDIT_END = r"(?=$|[\s)\]}>.,;·/|…])"
 SOURCE_CREDIT_PATTERN = re.compile(
     rf"(?:(?:자료\s*(?:협조|제공|출처)|사진\s*(?:제공|출처)|이미지\s*(?:제공|출처))\s*[:=：]?|"
-    rf"(?:사진|이미지|출처|제공)\s*[:=：])\s*(?:㈜|\(주\))?\s*{_CREDIT_COMPANY}{_CREDIT_END}|"
+    rf"(?:사진|자료|이미지|출처|제공)\s*[:=：])\s*(?:㈜|\(주\))?\s*{_CREDIT_COMPANY}{_CREDIT_END}|"
     rf"(?:^|[\n(\[{{<])\s*{_CREDIT_COMPANY}\s*(?:(?:사진|자료|이미지)\s*)?제공\s*(?=$|[)\]}}>])",
     re.I | re.M,
 )
@@ -55,7 +55,11 @@ EVENT_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
         "risk_alert_fraud",
         re.compile(
             r"보험\s*사기|사기|편취|횡령|배임|고의\s*사고|허위\s*(?:계약|입원|서류)|"
-            r"가공\s*계약|불법\s*사채|사채\s*놀이|보험\s*꺾기|약탈\s*영업",
+            r"가공\s*계약|불법\s*(?:보험\s*)?계약(?:을|이)?\s*(?:적발|확인)(?!\s*(?:시스템|예방|교육|방안))|"
+            r"(?:판매|계약|모집|청약|회계|영업|매출|유지율|불판율|실적)(?:\s*(?:실적|자료|수치|서류|장부))?"
+            r"(?:을|를)?\s*(?:조작|위조|변조|허위\s*보고|부풀리기)\s*(?:적발|확인|혐의|의혹|지시|드러나)"
+            r"(?!\s*(?:시스템|사례|방지|기술|교육|방법|없|부인|사실무근))|"
+            r"불법\s*사채|사채\s*놀이|보험\s*꺾기|약탈\s*영업",
             re.I,
         ),
     ),
@@ -151,12 +155,12 @@ PREVENTIVE_SECURITY_PATTERN = re.compile(
 )
 RELIEF_SUPPORT_PATTERN = re.compile(r"피해\s*(?:지원|구제)|성금|기부|후원|사회\s*공헌", re.I)
 SOCIAL_CONTRIBUTION_PATTERN = re.compile(
-    r"사회\s*공헌|봉사\s*(?:단|활동)|성금|후원금|기부|취약\s*계층|"
+    r"사회\s*공헌|봉사\s*(?:단|활동)|성금|후원금|기부|취약\s*계층|모금액|구호\s*기금|복구\s*기금|"
     r"결식\s*아동|홀몸\s*어르신|복지관|장애인\s*자립|이웃\s*돕기",
     re.I,
 )
 SOCIAL_CONTRIBUTION_ACTION_PATTERN = re.compile(
-    r"(?:기부|후원|전달|지원|봉사)(?:했|하[고며는]|한다|해\s|해왔|할\s|에\s*참여)|"
+    r"(?:기부|기탁|후원|전달|지원|봉사)(?:했|하[고며는]|한다|해\s|해왔|할\s|에\s*참여)|"
     r"(?:사회\s*공헌|나눔|봉사).{0,100}(?:이어오|실천|전개|진행|운영|참여)",
     re.I,
 )
@@ -172,6 +176,11 @@ FINANCIAL_ASSET_PATTERN = re.compile(
     r"(?<![A-Za-z])CB(?![A-Za-z])|전환\s*사채|투자금|투자\s*자산|투자\s*주식|"
     r"공모\s*자금|조달\s*자금|장부\s*(?:금액|가액)|인수\s*대금",
     re.I,
+)
+_DIVERSION = re.compile(
+    r"(?:자금|투자금|인수\s*대금|투자\s*자산)(?:을|이|의)?\s*"
+    r"(?:.{0,24}?(?:에|으로|로)\s*)?(?:유용|전용|빼돌리|빼돌렸|빼돌린|목적\s*외\s*사용)"
+    r".{0,18}?(?:의혹|혐의|정황|적발|확인|감사\s*요구|수사\s*착수)"
 )
 MATERIAL_FINANCIAL_LOSS_PATTERN = re.compile(
     r"휴지\s*조각|회수\s*(?:불능|불가|불가능)|"
@@ -205,6 +214,7 @@ PEER_LIST_PATTERN = re.compile(
 )
 
 PERFORMANCE_DISCLOSURE_TITLE_PATTERN = re.compile(
+    r"(?<![가-힣])최대\s*실적(?!\s*(?:전망|기대|예상|목표|실패|무산))|"
     r"(?:매출|영업\s*이익|순이익|실적|설계사).{0,60}"
     r"(?:역대\s*최대|사상\s*최대|최대치|최대\s*실적|증가|급증|성장|개선|회복|돌파)|"
     r"(?:역대\s*최대|사상\s*최대|최대치|최대\s*실적|호실적).{0,60}"
@@ -234,9 +244,40 @@ def configure_rules(rows: Iterable[dict[str, Any]] | None) -> None:
     _context_rules = [dict(row) for row in rows or [] if isinstance(row, dict)]
 
 
+_LINK_HEADING = re.compile(
+    r"[\[【▶▷☞◆]?\s*(?:관련\s*기사|함께\s*읽으면\s*좋은\s*기사|"
+    r"(?:가장\s*)?많이\s*본\s*(?:뉴스|기사)|추천\s*기사)\s*[\]】:：]?"
+)
+_END_NOTICE = re.compile(
+    r"^(?:copyright\b|ⓒ|©|저작권자).{0,100}(?:재배포\s*금지|전재\s*금지|all rights reserved)", re.I)
+_TAG_LIST = re.compile(r"^(?:관련\s*)?(?:키워드|태그)\s*[:：]\s*#[^\n]+$")
+
+
+def _without_link_lists(text: str) -> str:
+    """Plain-text feeds can retain a page's headline rail after DOM extraction."""
+    kept = []
+    in_links = False
+    for line in text.splitlines():
+        line = line.strip()
+        if _END_NOTICE.match(line) or _TAG_LIST.fullmatch(line) or _LINK_HEADING.fullmatch(line):
+            in_links = True
+            continue
+        if in_links:
+            # An embedded list can be followed by real reporting. Preserve prose.
+            if len(line) < 130 and not re.search(r"(?:다|요|음)[.。][”’\"']?$", line):
+                continue
+            in_links = False
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _clean_text(value: object, *, preserve_lines: bool = False) -> str:
     text = html.unescape(str(value or ""))
+    if "<" in text:
+        text = re.sub(r"<(?:br\s*/?|/p)>", "\n", text, flags=re.I)
     text = re.sub(r"<[^>]+>", " ", text)
+    if "\n" in text:
+        text = _without_link_lists(text)
     if preserve_lines:
         return "\n".join(line.strip() for line in re.sub(r"[^\S\n]+", " ", text).splitlines() if line.strip())
     return re.sub(r"\s+", " ", text).strip()
@@ -277,6 +318,8 @@ def source_sentences(article: dict[str, Any]) -> list[str]:
     sentences: list[str] = []
     seen: set[str] = set()
     for value in source_values(article, preserve_lines=True):
+        # A publisher byline separates the deck from the first body sentence.
+        value = re.sub(r"\[[^\]\n]{1,60}(?:기자|특파원)\s*\]", "\n", value)
         for sentence in re.split(r"(?<=[.!?。！？])(?:\s+|(?=[가-힣\[]))|[\r\n]+", value):
             cleaned = _clean_text(sentence)
             if cleaned and cleaned not in seen:
@@ -331,6 +374,13 @@ def _own_is_primary_subject(article: dict[str, Any]) -> bool:
         first_sentence = re.split(r"(?<=[.!?。！？])\s+|[\r\n]+", lead, maxsplit=1)[0]
         if INCIDENTAL_PATTERN.search(first_sentence):
             continue
+        # Portal snippets can start at our quote within a market-wide list.
+        # A direct, evidenced sanction still takes precedence in classify().
+        if (re.search(r"마감시황|업앤다운|보험주\s*(?:상승|하락|등락|종가|시황)", title)
+                and re.search(r"인카금융(?:서비스)?(?:는|가|도)?\s*(?:주가(?:는|가)?\s*)?"
+                              r"(?:(?:전|직전)\s*(?:거래일|영업일|일)(?:\s*(?:종가|보다|대비))?\s*)?"
+                              r"[+-]?[\d,.]+(?:만[\d,]*)?\s*(?:%|원)", first_sentence)):
+            continue
         if re.search(
             r"^(?:\[[^\]]{1,60}\]\s*)?"
             r"(?:인카금융서비스|인카금융)(?:은|는|이|가|의|에서|도|측|\s)",
@@ -352,7 +402,13 @@ def _own_is_primary_subject(article: dict[str, Any]) -> bool:
 
 def social_contribution_evidence(article: dict[str, Any]) -> str:
     """Require a source sentence binding the company to its charitable activity."""
+    title = _title(article)
+    # The staff group may be the named donor, but require an explicit employer link.
+    staff_gift = (re.search(r"인카나누미(?:가|의|는)?\s*(?:후원금|기부금|성금|봉사활동)", title)
+                  and not re.search(r"논란|의혹|중단|거부|취소|철회", title))
     for sentence in source_sentences(article):
+        if staff_gift and re.search(r"인카나누미(?:는|가).{0,45}인카금융서비스(?:\(주\))?의\s*사내\s*봉사단", sentence):
+            return f"{title} / {sentence}"[:500]
         own = OWN_PATTERN.search(sentence)
         if not own or INCIDENTAL_PATTERN.search(sentence):
             continue
@@ -365,14 +421,21 @@ def social_contribution_evidence(article: dict[str, Any]) -> str:
     return ""
 
 
-def _infer_own_role(article: dict[str, Any], *, own_mentioned: bool | None = None) -> str:
-    if own_mentioned is None:
-        own_mentioned = contains_own_source(article)
-    if not own_mentioned:
+def _infer_own_role(article: dict[str, Any], own_sentences: list[str]) -> str:
+    if not own_sentences:
         return "absent"
-    if INCIDENTAL_PATTERN.search(source_text(article)) and not OWN_PATTERN.search(_title(article)):
+    # Do not bind a prior employer in one sentence to an event in the next.
+    if (not OWN_PATTERN.search(_title(article))
+            and all(INCIDENTAL_PATTERN.search(sentence) for sentence in own_sentences)):
         return "incidental"
     return "primary" if _own_is_primary_subject(article) else "secondary"
+
+
+_SETTLED_COST = re.compile(
+    r"(?:지난해|작년|전년(?:도)?|지난\s*분기|과거)\s*(?:의\s*)?(?:일회성\s*)?"
+    r"(?:과징금|과태료|제재금)\s*(?:관련\s*)?(?:비용|부담)(?:이|을|의)?\s*"
+    r"(?:해소|소멸|반영\s*종료|기저\s*효과|사라져|털어내)(?!\s*(?:실패|불발|되지|못))"
+)
 
 
 def financial_performance_tone(article: dict[str, Any]) -> str | None:
@@ -384,12 +447,27 @@ def financial_performance_tone(article: dict[str, Any]) -> str | None:
     before = re.sub(r"^(?:\[[^\]]+\]\s*)+", "", title[:own.start()]).strip()
     if before and not re.fullmatch(r"(?:상장\s*GA|규제\s*재편\s*속)\s*", before, re.I):
         return None
+    title = _SETTLED_COST.sub(" ", title)
     if any(pattern.search(title) for _event, _key, pattern in EVENT_PATTERNS):
         return None
     if re.search(r"M/S|점유율|생보사\s*실적|생보\s*실적", title, re.I):
         return None
-    if re.search(r"(?:매출|이익|이익률|영업익|순익|실적).{0,35}(?:감소|급감|하락|악화|적자|둔화|후퇴|역성장|↓|마이너스)", title):
+    # A peer's result after a contrast marker does not describe the company.
+    title = re.split(r"(?:[,;…]|\.{2,}|반면)\s*(?:동종사|경쟁사|타사|다른\s*(?:GA|대리점|보험사))",
+                     title, maxsplit=1)[0]
+    # A decline in complaints or lapse rates isn't a decline in earnings.
+    earnings = re.split(r"(?:소비자\s*)?민원(?:건수)?|해지율|불완전\s*판매(?:율|비율)", title)
+    if any(re.search(r"(?:매출|이익|이익률|영업익|순익|실적).{0,35}"
+                     r"(?:감소|급감|하락|악화|적자|둔화|후퇴|역성장|뒷걸음|↓|마이너스)", clause)
+           for clause in earnings):
         return "caution"
+    # A cumulative figure by Q3 is compared to the *entire* previous year.
+    # A normal year-on-year ratio of 97% is not growth.
+    if re.search(r"(?:1|2|3)분기.{0,16}누적\s*매출.{0,30}(?:작년|전년|지난해)\s*연간\s*"
+                 r"(?:실적|매출)(?:의)?\s*(?:9\d|100)(?:\.\d+)?\s*%", title):
+        return "positive"
+    if re.search(r"(?:분기|연간|반기)\s+(?:사상\s*)?(?:최대|최고)\s*실적(?!\s*(?:전망|기대|예상|목표|실패|무산))", title):
+        return "positive"
     if PERFORMANCE_DISCLOSURE_TITLE_PATTERN.search(title) or any(
         OWN_PATTERN.search(lead) and PERFORMANCE_DISCLOSURE_TITLE_PATTERN.search(lead)
         for lead in _source_leads(article)
@@ -430,6 +508,10 @@ def financial_risk_evidence(article: dict[str, Any]) -> str:
     """Bind a material loss or opaque funding use to the company's own assets."""
     title = _title(article)
     for sentence, scope in _own_financial_scopes(article):
+        if (_DIVERSION.search(scope) and not re.search(
+                r"사실무근|해명|부인|정정|무혐의|아니|없(?:다|었|음)|혐의\s*없|오보|예방|방지|가정|"
+                r"(?:경쟁사|타사|외부인|상대방|관계사|거래처)(?:가|는|의)|신고|제보", scope)):
+            return sentence[:500]
         solid_loss = MATERIAL_FINANCIAL_LOSS_PATTERN.search(scope)
         capital_loss = CAPITAL_DESTRUCTION_PATTERN.search(scope)
         if not solid_loss and not capital_loss:
@@ -605,11 +687,27 @@ def _is_historical_one_off_performance_disclosure(
     title = _title(article)
     if not PERFORMANCE_DISCLOSURE_TITLE_PATTERN.search(title):
         return False
+    # Only discard the expenditure itself, never another action in the same story.
+    remainder, settled = _SETTLED_COST.subn(" ", sentence)
+    if settled:
+        return not (FRESH_ENFORCEMENT_ACTION_PATTERN.search(remainder)
+                    or any(pattern.search(remainder) for _, _, pattern in EVENT_PATTERNS))
     if any(pattern.search(title) for _event, _key, pattern in EVENT_PATTERNS):
         return False
     if not HISTORICAL_ONE_OFF_COST_PATTERN.search(sentence):
         return False
     return not FRESH_ENFORCEMENT_ACTION_PATTERN.search(sentence)
+
+
+def _adverse_judgment(sentence: str) -> bool:
+    decision = re.search(
+        r"(?:소송|재판|항소심|[12]심)(?:에서|서)?\s*(?:일부\s*)?패소|"
+        r"(?:손해\s*)?배상\s*(?:판결|명령|책임\s*인정|확정)", sentence)
+    if not decision or re.search(r"가능성|가정|위험|대비|가상|정정|오보|사실무근|취소|뒤집|아니|무관|면했", sentence):
+        return False
+    # "고객과의 소송 패소" and "고객이 소송 패소" have opposite subjects.
+    return not re.search(r"(?:원고|소비자|고객|계약자|상대방|타사)(?!과|와|을\s*상대|를\s*상대)"
+                         r"(?:이|가|는|은|측|측이)?\s*[^,;…]{0,20}$", sentence[:decision.start()])
 
 
 def _is_direct_binding(sentence: str, event_match: re.Match[str], *, is_title: bool) -> bool:
@@ -623,8 +721,10 @@ def _is_direct_binding(sentence: str, event_match: re.Match[str], *, is_title: b
     if re.fullmatch(r"불완전\s*판매|부당\s*승환", event_match.group()):
         # A sales-quality rate or interview topic is not evidence that misconduct occurred.
         occurrence = re.search(r"피해|발생|적발|위반|혐의|의혹|조사\s*착수|수사|연루|허위|강요|불법|제재|과태료|과징금|급증|증가|악화|높아|높은|반복|문제|질타", sentence)
-        if not occurrence:
+        if not occurrence and not _adverse_judgment(sentence):
             return False
+    if re.fullmatch(r"소송\s*패소", event_match.group()) and not _adverse_judgment(sentence):
+        return False
 
     for own_match in own_matches:
         distance = min(
@@ -647,6 +747,134 @@ def _is_direct_binding(sentence: str, event_match: re.Match[str], *, is_title: b
     )
 
 
+def _event_context(sentence: str) -> str:
+    """Distinguish an actor reporting or reviewing a risk from its perpetrator."""
+    own = OWN_PATTERN.search(sentence)
+    if not own or OWN_PATTERN.search(sentence, own.end()):
+        return ""
+    closed = re.search(r"(?:영업\s*정지|과태료|과징금|행정\s*처분|제재)(?:가|는|도)?"
+                       r"\s*없이\s*(?:검사|조사|점검)(?:를|을)?\s*(?:종결|종료|마무리)(?:됐다|했다)?[. ]*$", sentence)
+    if (closed and closed.start() >= own.end() and not _event_in_sentence(sentence[:closed.start()])
+            and not re.search(r"적발|위반|확정|별도|추가|반면|불복|항고|피해|불법|송치|징계", sentence[:closed.start()])):
+        return "closed"
+    if re.search(r"과징금|과태료|기관\s*경고|영업\s*정지|업무\s*정지|시정\s*명령|"
+                 r"압수\s*수색|기소|구속|재수사|고발|처분을?\s*받|제재를?\s*받|"
+                 r"위반\s*(?:사실|확인)|고객\s*피해|발생|피해자|유출|은폐", sentence):
+        return ""
+    if re.search(r"(?:검찰|경찰|수사기관).{0,12}무혐의(?:로)?\s*(?:종결|처분|결정)(?:했다|됐다)?[.\s]*$", sentence):
+        if not re.search(r"별도|일부|추가|또\s*다른|반면|불복|항고|기대|촉구", sentence):
+            return "closed"
+    if re.search(r"(?:검사|점검|조사|소명)", sentence) and re.search(
+            r"(?:제재|행정\s*처분)(?:\s*여부)?\s*(?:미정|검토(?:\s*중)?|미확정)[.\s]*$", sentence):
+        if not re.search(r"적발|위반|사기|횡령|배임|허위|확인|불법|조작|혐의|피해", sentence):
+            return "pending"
+    tail = sentence[own.end():]
+    if own.start() > 15:
+        return ""
+    if re.fullmatch(r"(?:은|는|이|가)?[\s,，]*(?:설계사|임직원|모집인)?\s*"
+                    r"(?:등록\s*취소|제재|행정\s*처분)\s*(?:절차|기준)\s*(?:관련|안내|예방)?\s*"
+                    r"(?:교육|설명회|연수)(?:\s*(?:실시|진행|개최))?[. ]*", tail):
+        return "education"
+    if re.fullmatch(r"(?:은|는|이|가)?[\s,，]*(?:(?:타사|외부|업계|해외|타\s*업체)\s*)?"
+                    r"(?:불완전\s*판매|보험\s*사기|부당\s*승환|허위\s*계약|내부통제\s*위반)"
+                    r"(?:\s*적발)?\s*사례(?:를|로|에\s*대한)?\s*(?:모아|활용한|중심으로|기반)?\s*"
+                    r"(?:사내|신입|신규|경력)?\s*(?:임직원|직원|설계사|모집인|지점장)?\s*(?:대상\s*)?"
+                    r"(?:교육|연수|강의)(?:\s*(?:실시|진행|개최))?[. ]*", tail):
+        return "education"
+    # The recipient can precede or follow the object. Require active voice and
+    # an explicit recipient, not a complaint *against* the monitored company.
+    recipient = r"(?:수사\s*기관|경찰(?:서)?|검찰|금감원|금융감독원)에\s*"
+    reported = (r"(?:보험\s*사기|보이스피싱|명의\s*도용)\s*(?:의심\s*)?"
+                r"(?:사례|정황|건|외부인|일당|의심자|용의자|피의자)(?:을|를)?\s*")
+    if re.fullmatch(r"(?:은|는|이|가)?[\s,，]*(?:" + reported + recipient + "|" + recipient + reported
+                    + r")(?:신고|제보)(?:했(?:다|다고))?[. ]*", tail):
+        return "reporter"
+    return ""
+
+
+def _background_event(article: dict, title: str, sentence: str, event_type: str) -> bool:
+    """Recognize comparisons and conditional commentary, not standalone incidents."""
+    if sentence == title or event_type not in {"sanction", "governance"}:
+        return False
+    # A separate current event in the same sentence must still pass binding.
+    if (len(OWN_PATTERN.findall(sentence)) > 1
+            or re.search(r"(?:적발|확정|부과|의결|통보|고발|기소|확인)(?:했|됐|되었|한다)|"
+                         r"(?:제재|과태료|과징금).{0,18}(?:부과|통보|의결)를?\s*결정", sentence)
+            or re.search(r"새(?:로|로운)|이번에|추가(?:로|\s*(?:제재|부과|적발|과태료))|"
+                         r"또다시|재차|재발|오늘|금일|별도로|발표했|통보했", sentence)):
+        return False
+    if event_type == "governance":
+        if (not OWN_PATTERN.search(title) and re.search(r"환수\s*(?:규정|조항|관행)", sentence)
+                and re.search(r"지적한\s*바\s*있|지적했었다", sentence)
+                and any(OWN_PATTERN.search(line) and re.search(r"환수.{0,45}개선\s*계획.{0,10}제출", line)
+                        for line in source_sentences(article))):
+            return True
+        return bool(OWN_PATTERN.search(title) and re.search(r"(?:폐지|개선안|개선책)", title)
+                    and re.search(r"부작용을?\s*(?:낳을지|초래할지).{0,50}(?:지켜봐|지켜보)", sentence))
+    if OWN_PATTERN.search(title):
+        return False
+    own = OWN_PATTERN.search(sentence)
+    clause = sentence[own.end():] if own else ""
+    if re.search(r"(?:사안|사례|전례).{0,55}(?:마무리된|종결된|끝난)\s*것과\s*(?:비교|달리)", clause):
+        return True
+    if (re.search(r"실적|매출|수익", title)
+            and not any(p.search(title) for _, _, p in EVENT_PATTERNS)
+            and re.search(r"제재\s*(?:내역|이력)", sentence)
+            and re.search(r"등\s*\d+\s*곳이?\s*제재\s*명단에", clause)):
+        return True
+    if not re.search(r"^.{0,12}(?:지난달|전년도|지난해|과거).{0,25}(?:기관\s*경고|과태료|과징금)", clause):
+        return False
+    # The prior penalty is background only if a different named company is
+    # explicitly the subject of the enforcement story's opening statement.
+    for lead in _source_leads(article):
+        first = re.split(r"[.!?。！？]\s+|\n", lead, maxsplit=1)[0][:240]
+        if not OWN_PATTERN.search(first) and re.search(
+            r"[가-힣A-Za-z]+(?:보험금융|금융서비스|에셋|화재|손해보험|생명)(?:이|가|은|는|에)\s"
+            r".{0,70}(?:등록\s*취소|기관\s*경고|과태료|과징금|영업\s*정지)", first):
+            return True
+    return False
+
+
+def _criticized_commission_recovery(sentence: str) -> re.Match[str] | None:
+    """An identified GA was criticized for punitive recovery, not a sector debate."""
+    own = OWN_PATTERN.search(sentence)
+    if not own or not re.match(r"[은는이가]\s", sentence[own.end():]):
+        return None
+    clause = FINANCIAL_NEXT_ACTOR_PATTERN.split(sentence[own.end():own.end() + 240], maxsplit=1)[0]
+    if not re.search(r"(?:정착\s*지원금|수수료)", clause):
+        return None
+    rate = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)\s*%\s*(?:까지|를|의)?\s*환수", clause)
+    if not ((rate and float(rate[1]) > 100) or re.search(r"(?:징벌적|과도한|과잉|과다)\s*환수", clause)):
+        return None
+    if re.search(r"폐지|철회|금지|막기|예방|반대|타사|경쟁사|받지\s*않|받았다는.{0,30}(?:부인|사실무근)|"
+                 r"(?:받았다고|받았다는)\s*(?:전했|보도|설명)", clause):
+        return None
+    return re.compile(r"(?:국정감사|국감)(?:에서|서)\s*.{0,22}?(?:질타|지적)(?:를|을)?\s*받(?:았|는)").search(
+        sentence, own.end(), own.end() + len(clause))
+
+
+def _direct_headline_criticism(title: str) -> re.Match[str] | None:
+    """Match a publicly attributed accusation, not a finding of legal liability."""
+    if re.search(r"반박|부인|정정|해명|사실무근|아니라|무혐의|혐의\s*없", title):
+        return None
+    return re.search(
+        r"인카금융(?:서비스)?(?:은|는|이|가)?\s*[,，:…]?\s*(?:상습적(?:으로)?\s*)?"
+        r"(?:법(?:규|령)?\s*위반\s*보험\s*모집|불법\s*보험\s*모집)(?:을)?\s*(?:일삼|반복|강요)|"
+        r"(?:국정감사|국감)(?:에서|서)?\s*(?:뭇매(?:를)?\s*맞|질타(?:를)?\s*받)(?:은|는)\s*"
+        r"인카금융(?:서비스)?(?=\s|[,…·:]|$)", title)
+
+
+def governance_review_headline(article: dict[str, Any]) -> bool:
+    title = _title(article)
+    if not OWN_PATTERN.search(title):
+        return False
+    return bool(re.search(
+        r"(?:지분|보유\s*주식)\s*전량\s*담보(?:로\s*제공|\s*잡힌|\s*설정)|"
+        r"(?:회장|최대\s*주주)\s*측\s*차입.{0,20}방어|"
+        r"(?:정착률|유지율|내부\s*통제).{0,12}(?:숙제|과제|우려)|"
+        r"(?:정보\s*보호|보안).{0,40}(?:뒤처진|때늦은|뒤늦은)\s*인카", title))
+
+
 def security_capacity_evidence(article: dict[str, Any]) -> str:
     """A disclosed staffing weakness is reviewable, not a confirmed breach."""
     for sentence in source_sentences(article):
@@ -664,10 +892,12 @@ def security_capacity_evidence(article: dict[str, Any]) -> str:
 
 def classify(article: dict[str, Any]) -> dict[str, Any]:
     """Return the deterministic risk decision contract for one article."""
-    text = source_text(article)
     title = _title(article)
-    own_mentioned = bool(OWN_PATTERN.search(text))
-    inferred_role = _infer_own_role(article, own_mentioned=own_mentioned)
+    text = source_text(article)
+    sentences = source_sentences(article) if OWN_PATTERN.search(text) else []
+    own_sentences = [sentence for sentence in sentences if OWN_PATTERN.search(sentence)]
+    own_mentioned = bool(own_sentences)
+    inferred_role = _infer_own_role(article, own_sentences)
     base = {
         "own_mentioned": own_mentioned,
         "own_role": inferred_role,
@@ -687,7 +917,7 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
             base.update(decision="credit_only_reference", matched_rule_keys=["source_credit_only"])
         return base
 
-    if INCIDENTAL_PATTERN.search(text) and not OWN_PATTERN.search(title):
+    if inferred_role == "incidental":
         base.update(
             own_role="incidental",
             document_type="company_profile",
@@ -696,16 +926,39 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         )
         return base
 
-    sentences = source_sentences(article)
     historical_disclosure_suppressed = False
-    for sentence in sentences:
+    background_evidence = ""
+    contextual_role = ""
+    for sentence in own_sentences:
+        if not OWN_PATTERN.search(title) and INCIDENTAL_PATTERN.search(sentence):
+            continue
+        # A report to a regulator is a role even when the suspected activity
+        # (e.g. impersonation) is not independently an alert trigger.
+        role = _event_context(sentence)
+        if role in {"reporter", "education", "closed"}:
+            contextual_role = role
+            continue
         event = _event_in_sentence(sentence)
-        if not event or not OWN_PATTERN.search(sentence):
+        if event is None and sentence == title:
+            criticism = _direct_headline_criticism(sentence)
+            if criticism:
+                event = ("reputational", "risk_own_direct_criticism", criticism)
+        if event is None:
+            scrutiny = _criticized_commission_recovery(sentence)
+            if scrutiny:
+                event = ("reputational", "risk_own_criticized_commission_recovery", scrutiny)
+        if event is None:
             continue
         event_type, rule_key, event_match = event
         if _is_direct_binding(sentence, event_match, is_title=sentence == title):
+            if role == "pending":
+                background_evidence = background_evidence or sentence[:500]
+                continue
             if _is_historical_one_off_performance_disclosure(article, sentence):
                 historical_disclosure_suppressed = True
+                continue
+            if _background_event(article, title, sentence, event_type):
+                background_evidence = background_evidence or sentence[:500]
                 continue
             base.update(
                 own_role="primary",
@@ -731,6 +984,12 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         )
         return base
 
+    if governance_review_headline(article):
+        base.update(own_role="primary", document_type="industry_news", risk_event_type="governance",
+                    review_required=True, evidence=title[:500], suggested_tone="caution",
+                    matched_rule_keys=["own_governance_review"], decision="review")
+        return base
+
     capacity_evidence = security_capacity_evidence(article)
     if capacity_evidence:
         base.update(
@@ -741,12 +1000,26 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         )
         return base
 
+    if background_evidence:
+        base.update(document_type="regulatory", review_required=True, confidence=0.9,
+                    evidence=background_evidence, suggested_tone="caution",
+                    matched_rule_keys=["contextual_risk_reference"], decision="review")
+        return base
+
+    if contextual_role:
+        base.update(document_type="industry_news", decision="non_incident_role",
+                    matched_rule_keys=["own_event_" + contextual_role])
+        return base
+
     social_evidence = social_contribution_evidence(article)
+    # A disaster relief recipient is not a customer harmed by the donor.
+    disaster_recipient = r"(?:수해|홍수|산불|태풍|호우|지진|재난)\s*피해\s*(?:지역|주민|가정|이재민|농가)"
     social_risk_context = bool(social_evidence) and any(
         (OWN_PATTERN.search(sentence) or sentence == title)
-        and (REVIEW_PATTERN.search(sentence) or POSITIVE_RISK_EXCEPTION_PATTERN.search(sentence)
-             or _event_in_sentence(sentence))
+        and (REVIEW_PATTERN.search(scoped) or POSITIVE_RISK_EXCEPTION_PATTERN.search(scoped)
+             or _event_in_sentence(scoped))
         for sentence in sentences
+        for scoped in (re.sub(disaster_recipient, "이재민", sentence),)
     )
     if social_evidence and not social_risk_context:
         base.update(
@@ -802,12 +1075,14 @@ def classify(article: dict[str, Any]) -> dict[str, Any]:
         )
         return base
 
-    own_sentences = [sentence for sentence in sentences if OWN_PATTERN.search(sentence)]
     review_sentence = next(
         (
             sentence
             for sentence in own_sentences
-            if REVIEW_PATTERN.search(sentence) and not NEGATION_PATTERN.search(sentence)
+            if REVIEW_PATTERN.search(re.sub(
+                r"(?:내부\s*통제\s*)?점검\s*(?:표|양식|목록)\s*(?:전산화|개편|교체|배포|변경|개정)(?!\s*(?:실패|논란))",
+                "", sentence))
+            and not NEGATION_PATTERN.search(sentence)
         ),
         "",
     )

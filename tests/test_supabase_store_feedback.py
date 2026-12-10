@@ -183,6 +183,22 @@ class ClassificationFeedbackTests(unittest.TestCase):
         self.assertEqual(article["_tone"], "caution")
         self.assertEqual(article["tone"], "caution")
 
+    def test_feedback_is_scoped_to_an_article_not_a_publisher_template(self):
+        for base, key in [("https://example.com/articleView.html", "idxno"),
+                          ("https://news.kbs.co.kr/news/pc/view/view.do", "ncd"),
+                          ("https://example.com/view.php", "ud")]:
+            with self.subTest(key=key):
+                link = f"{base}?{key}=A123"
+                title = "매월 보험업계 동향"
+                index = supabase_store.build_classification_feedback_index([
+                    {"title": title, "link": link, "corrected_tone": "neutral"}])
+                for other in [base, f"{base}?{key}=A124", f"{base}?{key}=a123"]:
+                    item = {"title": title, "link": other}
+                    self.assertFalse(supabase_store.apply_classification_feedback(item, index))
+                    self.assertNotIn("_feedback_applied", item)
+                same = {"link": link + "&utm_source=test#section"}
+                self.assertTrue(supabase_store.apply_classification_feedback(same, index))
+
     def test_latest_feedback_wins_for_same_title(self) -> None:
         title = "글로벌금융판매 GA 동향"
         rows = [
@@ -252,6 +268,30 @@ class ClassificationFeedbackTests(unittest.TestCase):
         self.assertEqual(article["_category"], "own")
         self.assertEqual(article["_tone"], "positive")
         self.assertIn("우수인증설계사", article["_summary"])
+
+    def test_link_hash_is_not_proof_of_an_unchanged_headline(self) -> None:
+        link = "https://example.com/news/25"
+        for previous, current in (
+            ("손보", "손보 '신계약' 늘고 생보 수수료 앞서, GA 판매 지형 비교"),
+            ("보험사 고객정보 유출 확인", "보험사 고객정보 유출 보도 정정, 사고 사실 없어"),
+            ("보험사, 개인정보 유출 모의훈련", "보험사, 개인정보 유출 사실 확인"),
+        ):
+            with self.subTest(previous=previous, current=current):
+                article = {"link": link, "title": current}
+                cached = dict(link=link, title=previous, category="other", tone="neutral",
+                              summary="이전 기사에 대한 요약", classification_ruleset_version=analyzer.classification_ruleset_version())
+                cache = {supabase_store.article_hash(cached): cached}
+                self.assertEqual(supabase_store.article_hash(article), supabase_store.article_hash(cached))
+                self.assertFalse(supabase_store.apply_article_analysis_cache(article, cache))
+                self.assertTrue(article["_analysis_cache_source_mismatch"])
+                self.assertEqual(article["title"], current)
+                self.assertTrue({"_category", "_tone", "_ai_context", "_summary", "_analysis_cache_applied"}.isdisjoint(article))
+
+    def test_publisher_suffix_and_spaces_alone_do_not_invalidate_cached_headline(self) -> None:
+        article = dict(link="https://example.com/news/25", source="보험저널", title="보험사,  새 지점 개설 - 보험저널")
+        cached = dict(article, title="보험사, 새 지점 개설", category="industry", tone="neutral",
+                      classification_ruleset_version=analyzer.classification_ruleset_version())
+        self.assertTrue(supabase_store.apply_article_analysis_cache(article, {supabase_store.article_hash(cached): cached}))
 
     def test_stale_article_analysis_cache_reuses_summary_but_not_classification(self) -> None:
         link = "https://example.com/stale-negative"

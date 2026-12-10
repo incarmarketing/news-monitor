@@ -9,7 +9,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlparse, urlsplit
 
 import requests
 from dotenv import load_dotenv
@@ -303,7 +303,22 @@ def normalize_feedback_link(value: object) -> str:
     raw = str(value or "").strip()
     if not raw or raw == "#":
         return ""
-    return raw.split("#", 1)[0].split("?", 1)[0].rstrip("/").lower()
+    # The query is often the only article identity (idxno, ncd, ud, ...).
+    # Remove only known tracking parameters, never all query values.
+    try:
+        url = urlsplit(raw)
+        if not url.hostname or url.scheme not in {"http", "https"}:
+            return ""
+        query = [
+            (key, item) for key, item in parse_qsl(url.query, keep_blank_values=True)
+            if not key.lower().startswith("utm_")
+            and key.lower() not in {"gclid", "fbclid"}
+            and not (url.hostname == "news.kbs.co.kr" and key == "ref")
+        ]
+    except ValueError:
+        return ""
+    return url._replace(netloc=url.netloc.lower(), path=url.path.rstrip("/"),
+                        query=urlencode(sorted(query, key=lambda pair: pair[0])), fragment="").geturl()
 
 
 def normalize_feedback_title(value: object) -> str:
@@ -352,7 +367,8 @@ def build_classification_feedback_index(rows: list[dict]) -> dict[str, dict]:
         if link:
             keys.append(feedback_index_key("link", link))
         title = normalize_feedback_title(row.get("title"))
-        if title:
+        # Identical recurring headlines with different article IDs are not overrides.
+        if title and not keys:
             keys.append(feedback_index_key("title", title))
         for key in keys:
             index.setdefault(key, correction)
@@ -563,6 +579,12 @@ def apply_article_analysis_cache(article: dict, cache_index: dict[str, dict]) ->
     full_headline = cached_full_headline(article, row)
     if full_headline:
         article["title"] = full_headline
+    # article_hash normally identifies a URL, not a revision. A correction
+    # must not inherit the previous story's text, summary or classification.
+    if article.get("title") and row.get("title") and article["title"] != row["title"]:
+        if publisher_identity.display_headline(article) != publisher_identity.display_headline(row):
+            article["_analysis_cache_source_mismatch"] = True
+            return False
     if not (article.get("body") or article.get("content")):
         if article_body.verified_body(raw):
             article.update(article_body.replace_source_fields(

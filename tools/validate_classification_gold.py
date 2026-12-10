@@ -87,6 +87,7 @@ def evaluate(cases: list[dict[str, Any]], sample_limit: int) -> dict[str, Any]:
     false_negative = 0
     labelled_alerts = 0
     own_ok = own_count = visible_ok = visible_count = 0
+    tone_cases = tone_correct = exclusion_mismatches = hidden_as_expected = 0
     mismatch_types: Counter[str] = Counter()
     mismatches: list[dict[str, Any]] = []
 
@@ -123,6 +124,15 @@ def evaluate(cases: list[dict[str, Any]], sample_limit: int) -> dict[str, Any]:
         if isinstance(visible_expected, bool):
             visible_count += 1
             visible_ok += int(visible == visible_expected)
+
+        # Some legacy cases use a display instruction as tone. Diagnose that
+        # separately, without re-labelling examples or relaxing the release gate.
+        if expected_tone in {"positive", "neutral", "caution", "negative"}:
+            tone_cases += 1
+            tone_correct += int(tone_match)
+        elif expected_tone == "exclude" and not tone_match:
+            exclusion_mismatches += 1
+            hidden_as_expected += int(visible_expected is False and not visible)
 
         alert_match = expected_alert is None or predicted_alert == expected_alert
         if category_match and tone_match and alert_match and (visible_expected is None or visible == visible_expected) and (own_expected is None or bool(context.get("own_mentioned")) == own_expected):
@@ -168,6 +178,13 @@ def evaluate(cases: list[dict[str, Any]], sample_limit: int) -> dict[str, Any]:
         "case_count": total,
         "category_accuracy": safe_ratio(category_ok, total),
         "tone_accuracy": safe_ratio(tone_ok, total),
+        "tone_diagnostics": {
+            "four_tone_cases": tone_cases,
+            "four_tone_correct": tone_correct,
+            "four_tone_accuracy": safe_ratio(tone_correct, tone_cases),
+            "exclude_mismatches": exclusion_mismatches,
+            "exclude_mismatches_hidden_as_expected": hidden_as_expected,
+        },
         "exact_accuracy": safe_ratio(exact_ok, total),
         "alert_precision": safe_ratio(true_positive, true_positive + false_positive),
         "alert_recall": safe_ratio(true_positive, true_positive + false_negative),

@@ -42,6 +42,20 @@ class ClassificationPolicyTests(unittest.TestCase):
         self.assertEqual(result["visibility_accuracy"], 0)
         self.assertEqual(result["own_mention_accuracy"], 0)
 
+    def test_legacy_exclusions_are_diagnosed_without_relaxing_the_gate(self):
+        excluded = {"case": "hidden", "article": {}, "expected_category": "other",
+                    "expected_tone": "exclude", "expected_visible": False}
+        neutral = {"category": "other", "tone": "neutral"}
+        with patch.object(gold, "classify", side_effect=[neutral, dict(neutral, category="industry"), neutral]):
+            result = gold.evaluate([excluded, excluded, dict(excluded, expected_tone="neutral")], 0)
+        self.assertEqual(result["tone_diagnostics"], {
+            "four_tone_cases": 1, "four_tone_correct": 1, "four_tone_accuracy": 1,
+            "exclude_mismatches": 2, "exclude_mismatches_hidden_as_expected": 1,
+        })
+        self.assertEqual(result["tone_accuracy"], 0.333333)
+        self.assertEqual(result["mismatch_types"]["visibility"], 1)
+        self.assertIn("tone_accuracy", gold.quality_gate(result)["failures"])
+
     def test_subject_repair_is_stable_and_preserves_source_and_tone(self):
         row = policy.case_row(next(c for c in policy.load_cases() if c["case"] == "subject-0"), 0)
         original = copy.deepcopy(row)

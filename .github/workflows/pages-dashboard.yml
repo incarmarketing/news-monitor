@@ -30,6 +30,7 @@ on:
       - "archiver.py"
       - "ai_briefing.py"
       - "analyzer.py"
+      - "insurance_scope.py"
       - "deterministic_risk.py"
       - "apply_context_rule_fixes.py"
       - "classification_normalizer.py"

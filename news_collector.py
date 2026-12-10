@@ -850,16 +850,29 @@ def fetch_trade_press_article(source: dict, url: str) -> dict | None:
 
 
 def extract_article_title_from_html(html: str) -> str:
-    candidates = [extract_meta_content(html, ["og:title", "twitter:title"])]
+    metadata = _ArticleMetadata()
+    metadata.feed((html or "")[:2_000_000])
+    candidates = [metadata.values.get(key, "") for key in ("og:title", "twitter:title")]
     for tag in ("h1", "title"):
-        match = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", html, re.I | re.S)
+        match = re.search(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html, re.I | re.S)
         candidates.append(match.group(1) if match else "")
+    fallback = ""
     for value in candidates:
         title = clean_html(value)
         title = re.sub(r"\s*[-|]\s*(보험저널|보험매일|한국보험신문|보험신보|뉴스포트)\s*$", "", title).strip()
-        if not is_fragment_title(title):
+        if is_fragment_title(title):
+            continue
+        if not fallback:
+            if len(title) > 5 and not title.endswith((",", "，", "...", "…")):
+                return title
+            fallback = title
+            continue
+        # Some feeds stop at the first quoted phrase. Do not take an unrelated page heading.
+        prefix = fallback.rstrip(".…").rstrip()
+        if (prefix and len(title) > len(fallback) + 3 and title.startswith(prefix)
+                and (prefix.endswith((",", "，")) or title[len(prefix)] in " ,，…'‘“\"(·:")):
             return title
-    return ""
+    return fallback
 
 
 def extract_article_description_from_html(html: str) -> str:
@@ -947,6 +960,24 @@ def fetch_article_html(link: str, timeout: int = 6) -> tuple[str, str]:
         return "", ""
 
 
+_ADVERSE_PRACTICE_PREVIEW = re.compile(
+    r"국감|국정감사|질타|환수|채권\s*추심|불공정\s*계약|형사\s*사건|기소|구속|고발|명의\s*도용|정착\s*지원금")
+_OWN_BODY_PRIORITY = re.compile(
+    r"제재|과징금|과태료|내부\s*통제|허위\s*계약|횡령|배임|편취|유출|공모\s*자금|투자금|전환\s*사채|손상\s*차손")
+
+
+def _body_review_priority(article: dict) -> int:
+    if article.get("_body_revalidation_required"):
+        return 0
+    preview = f"{article.get('title') or ''} {article.get('description') or ''}"
+    # A joined GA prefix is a reason to read the source, not evidence for an alert.
+    company_hint = (analyzer.deterministic_risk.OWN_PATTERN.search(preview)
+                    or re.search(r"(?<![A-Za-z])GA인카(?:금융(?:서비스)?)?(?![가-힣A-Za-z])", preview, re.I))
+    if company_hint and (_ADVERSE_PRACTICE_PREVIEW.search(preview) or _OWN_BODY_PRIORITY.search(preview)):
+        return 1
+    return 2
+
+
 def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
     """Fetch original article body only for decision-sensitive candidates.
 
@@ -956,8 +987,12 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
     candidates that can materially change own-risk classification.
     """
     limit = int(os.getenv("ARTICLE_BODY_ENRICH_LIMIT", "30"))
+    if limit <= 0:
+        return
     enriched = 0
-    for article in articles:
+    # Change only the limited fetch queue, never the feed/report order.
+    queue = sorted(articles, key=_body_review_priority) if len(articles) > limit else articles
+    for article in queue:
         if enriched >= limit:
             return
         revalidation = bool(article.get("_body_revalidation_required"))
@@ -1029,11 +1064,7 @@ def should_enrich_article_body(article: dict) -> bool:
     )
     # These are body-review triggers, not grounds for a negative alert.
     # A market-related headline can still report actual misconduct in its body.
-    adverse_practice_signal = re.search(
-        r"국감|국정감사|질타|환수|채권\s*추심|불공정\s*계약|"
-        r"형사\s*사건|기소|구속|고발|명의\s*도용|정착\s*지원금",
-        text, re.I,
-    )
+    adverse_practice_signal = _ADVERSE_PRACTICE_PREVIEW.search(text)
     security_signal = re.search(r"(?:보안|정보\s*보호|해킹).{0,40}(?:인력|투자|부족|위협|사각지대|취약)", text, re.I)
     financial_signal = re.search(
         r"행방\s*묘연|휴지\s*조각|전액\s*손상|손상\s*차손|회수\s*불능|"

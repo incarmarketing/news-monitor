@@ -285,6 +285,21 @@ class KeywordContextMatchTests(unittest.TestCase):
 
 
 class ArticleMetadataTests(unittest.TestCase):
+    def test_truncated_title_requires_a_confirming_alternate(self):
+        for short, full in [("손보", "손보 '계약 건수' 늘고 생보 수수료 앞서"),
+                            ("보험업계, 내년 전망,", "보험업계, 내년 전망, '신계약 증가' 예상"),
+                            ("12월", "12월 보험료 개편안 예고")]:
+            with self.subTest(short=short):
+                meta = f'<meta property="og:title" content="{short}">'
+                self.assertEqual(news_collector.extract_article_title_from_html(
+                    meta + f'<h1>사이트 메뉴</h1><title>{full} - 보험저널</title>'), full)
+                self.assertEqual(news_collector.extract_article_title_from_html(
+                    meta + f'<meta name="twitter:title" content="{full}">'), full)
+                self.assertEqual(news_collector.extract_article_title_from_html(
+                    meta + '<h1>금융당국 정례회의</h1>'), short)
+        self.assertEqual(news_collector.extract_article_title_from_html(
+            '<meta property="og:title" content="손보"><h1>손보사별 인기 뉴스</h1>'), "손보")
+
     def test_apostrophe_inside_double_quoted_title_does_not_truncate(self):
         title = "2027년 '고액보장' 셈법 달라진다…‘10억원 리필’부터 진단비 체증까지"
         html = f'<meta property="og:title" content="{title} - 보험저널" />'

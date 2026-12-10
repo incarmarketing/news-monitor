@@ -20,6 +20,7 @@ on:
     branches: [main]
     paths:
       - "analyzer.py"
+      - "insurance_scope.py"
       - "deterministic_risk.py"
       - "article_body.py"
       - "news_collector.py"
