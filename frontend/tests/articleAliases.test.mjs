@@ -6,6 +6,20 @@ const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있
 const original = { articleHash:'original', title:'"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 ...', source:'녹색경제신문', date:'2026-11-25', pubDate:'2026-11-25T07:40:00Z', link:'https://www.greened.kr/news/articleView.html?idxno=355569' };
 const portal = { ...original, articleHash:'portal', title:`${headline} - 녹색경제신문`, pubDate:'2026-11-25T07:40:22Z', link:'https://news.google.com/rss/articles/copy?oc=5' };
 
+test('a late monthly share table requires one exact original including month and percentage', () => {
+  const title = '[11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수';
+  const direct = { ...original, title, pubDate:'2026-11-25T02:00:00Z' };
+  const rss = { ...portal, title, pubDate:'2026-11-25T04:21:11Z' };
+  const result = collapsePortalArticleAliases([rss, direct]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].link, direct.link);
+  assert.equal(result[0].articleAliases[0].link, rss.link);
+  assert.equal(collapsePortalArticleAliases([direct, rss, { ...direct, link:direct.link+'2' }]).length, 3);
+  for (const changes of [{ title:title.replace('15.2%', '15.3%') }, { title:title.replace('11월', '10월') }, { pubDate:'2026-11-25T05:00:00Z' }]) {
+    assert.equal(collapsePortalArticleAliases([direct, { ...rss, ...changes }]).length, 2);
+  }
+});
+
 test('long complete titles tolerate delayed RSS but never another publisher or an ambiguous original', () => {
   const canonical = { ...original, title:headline };
   const delayed = { ...portal, pubDate:'2026-11-25T07:58:39Z' };

@@ -10,27 +10,27 @@
   },
   "metrics": {
     "total_collected": 106,
-    "total_after_cluster": 46,
+    "total_after_cluster": 44,
     "by_category": {
-      "own": 9,
+      "own": 8,
       "regulation": 10,
       "competitor": 2,
-      "industry": 25,
+      "industry": 24,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
-      "positive": 9,
+      "positive": 8,
       "caution": 11,
-      "neutral": 26,
+      "neutral": 25,
       "negative": 0,
       "exclude": 0
     },
     "own_negative": 0,
-    "own_total": 9,
+    "own_total": 8,
     "sponsorship_total": 0,
     "own_by_tone": {
-      "positive": 9,
+      "positive": 8,
       "caution": 0,
       "neutral": 0,
       "negative": 0
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 12월 GA 평판 107만 점 ‘1위…: 인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이플러스에셋·프라임에셋 순 ‘톱3’ 팝콘뉴스.…\n- [2] [빅데이터투데이] 독립 보험대리점 (GA) 2026년…: [빅데이터투데이] 독립 보험대리점 (GA) 2026년 12월 브랜드평판 랭킹. 1위 인카금융서비스, 2…\n\n## 지표 해석\n전체 수집 106건 중 분석 대상은 46건입니다. 당사 9건은 긍정 9, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 10건, 경쟁/업계 27건이며 전체 주의 11건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n프라임에셋, 보험대리점, 한화생명금융서비스",
+  "briefing": "## 최종 결론\n\"인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 12월 GA 평판 107만 점 ‘1위…: 인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이플러스에셋·프라임에셋 순 ‘톱3’ 팝콘뉴스.…\n- [2] [빅데이터투데이] 독립 보험대리점 (GA) 2026년…: [빅데이터투데이] 독립 보험대리점 (GA) 2026년 12월 브랜드평판 랭킹. 1위 인카금융서비스, 2…\n\n## 지표 해석\n전체 수집 106건 중 분석 대상은 44건입니다. 당사 8건은 긍정 8, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 10건, 경쟁/업계 26건이며 전체 주의 11건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n프라임에셋, 보험대리점, 한화생명금융서비스",
   "articles": [
     {
       "title": "인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이플러스에셋·프라임에셋 순 ‘톱3’ - 팝콘뉴스",
@@ -440,7 +440,13 @@
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "articleAliases": [
+        {
+          "articleHash": "f85c632cedf6b2821d8a74c9fc48679b989f0f7be386cae3e79c9cee8fec56c4",
+          "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5maWRzbmlScmY4emtuNjUwOTdxVFlDVGg0TG9XdUZhZ3IzVjNoYmluLTlzb0RZLXRvRmpnb0FlYjJUcG92R2R5Q0NNSDhGS2FNZnQtZGdsLUtBWEhuSjJKam1jVUZ3dFNveWdxWHFSNA?oc=5"
+        }
+      ]
     },
     {
       "title": "[11월 GA 생보사 실적 M/S] 신한라이프…인카금융 선두 속 글로벌·지에이·신한금융 ‘2위권 각축’",
@@ -569,50 +575,13 @@
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
-    },
-    {
-      "title": "[11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수 - 보험저널",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1MaFhpaXplQmZKSmVadkNnQzR3VWxIX0dtekFMMUhlY1A1ZDVXeVRhOFpMNzNqbDUyTW1FU1hOWGlsOXhka0VBWE9oVHg0bUtfanE5UXA0aWg1enVIZGlPYzBoVDJzbVF5V2pYR3ItYw?oc=5",
-      "source": "보험저널",
-      "source_raw": "보험저널",
-      "rss_source_name": "보험저널",
-      "source_url": "https://www.insjournal.co.kr",
-      "portal": "google",
-      "publisher_resolution": {
-        "name": "보험저널",
-        "method": "admin_alias",
-        "host": "insjournal.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "지에이코리아",
-      "description": "[11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수&nbsp;&nbsp;보험저널",
-      "_summary": "[11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수 보험저널. [11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수 - 보험저널.",
-      "pub_date": "Thu, 10 Dec 2026 01:21:11 GMT",
-      "_report_id": 13,
-      "_score": 15,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "rules:routine_ga_channel_performance_v1",
-      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
-      "classification_evidence": "[11월 생보사 GA M/S] 삼성생명…지에이코리아 15.2% 1위, 나머지 모두 한 자릿수 - 보험저널",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "보험사의 판매 채널별 실적을 비교한 통계입니다. 순위 등락 자체는 당사 부정 경보 사유가 아닙니다.",
-        "provider": "rules:routine_ga_channel_performance_v1",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "articleAliases": [
+        {
+          "articleHash": "cca8f9eef11bc5ae3c91e7aa8ee6ad9afc3e446311a42ec32bac146f13416653",
+          "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1MaFhpaXplQmZKSmVadkNnQzR3VWxIX0dtekFMMUhlY1A1ZDVXeVRhOFpMNzNqbDUyTW1FU1hOWGlsOXhka0VBWE9oVHg0bUtfanE5UXA0aWg1enVIZGlPYzBoVDJzbVF5V2pYR3ItYw?oc=5"
+        }
+      ]
     },
     {
       "title": "주요 GA 11월 평균 실적, 전월比 1.9%↑…생보가 이끈 반등, 손보는 뒷걸음",
@@ -1856,49 +1825,6 @@
         "reason": "",
         "provider": "news_articles_cache",
         "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
-      "title": "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다 - 보험저널",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5maWRzbmlScmY4emtuNjUwOTdxVFlDVGg0TG9XdUZhZ3IzVjNoYmluLTlzb0RZLXRvRmpnb0FlYjJUcG92R2R5Q0NNSDhGS2FNZnQtZGdsLUtBWEhuSjJKam1jVUZ3dFNveWdxWHFSNA?oc=5",
-      "source": "보험저널",
-      "source_raw": "보험저널",
-      "rss_source_name": "보험저널",
-      "source_url": "https://www.insjournal.co.kr",
-      "portal": "google",
-      "publisher_resolution": {
-        "name": "보험저널",
-        "method": "admin_alias",
-        "host": "insjournal.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "인카금융",
-      "description": "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다&nbsp;&nbsp;보험저널",
-      "_summary": "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다 [11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다 - 보험저널.",
-      "pub_date": "Thu, 10 Dec 2026 01:23:29 GMT",
-      "_report_id": 43,
-      "_score": 8,
-      "_category": "own",
-      "_tone": "positive",
-      "_cluster_size": 1,
-      "own_mentioned": true,
-      "classification_provider": "rules:routine_ga_channel_performance_v1",
-      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
-      "classification_evidence": "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다 - 보험저널",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "own",
-        "tone": "positive",
-        "own_mentioned": true,
-        "negative_target": "none",
-        "reason": "당사의 실적 또는 순위가 직접 언급된 통계입니다. 순위 등락 자체는 당사 부정 경보 사유가 아닙니다.",
-        "provider": "rules:routine_ga_channel_performance_v1",
-        "own_role": "primary",
         "risk_event_type": "none",
         "alert_eligible": false
       },

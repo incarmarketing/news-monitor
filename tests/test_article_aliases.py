@@ -18,6 +18,19 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_monthly_share_requires_exact_unique_edition_and_percentage(self):
+        title = "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다"
+        original = {**ORIGINAL, "title": title, "pub_date": "2026-12-09T23:15:00Z"}
+        copy_row = {**PORTAL, "title": title, "pub_date": "2026-12-10T01:23:29Z"}
+        collapse = article_aliases.collapse_portal_article_aliases
+        result = collapse([copy_row, original])
+        self.assertEqual([item["link"] for item in result], [original["link"]])
+        self.assertEqual(result[0]["articleAliases"][0]["link"], copy_row["link"])
+        self.assertEqual(len(collapse([original, copy_row, {**original, "link": original["link"] + "2"}])), 3)
+        for edit in ({"title": title.replace("11.2%", "11.3%")}, {"title": title.replace("11월", "10월")},
+                     {"pub_date": "2026-12-10T02:15:00Z"}):
+            self.assertEqual(len(collapse([original, {**copy_row, **edit}])), 2)
+
     def test_cached_full_headline_requires_same_url_and_exact_truncated_prefix(self):
         full = {**ORIGINAL, "title": FULL_TITLE}
         self.assertEqual(article_aliases.cached_full_headline(ORIGINAL, full), FULL_TITLE)

@@ -15,6 +15,7 @@ from article_quality import is_non_article_result
 
 MIN_PREFIX_LENGTH = 24
 LONG_EXACT_TITLE_LENGTH = 32
+MONTHLY_SHARE = re.compile(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\].{1,90}\d+(?:\.\d+)?%")
 TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
 
@@ -174,8 +175,14 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
                 timed[(entry["minute"], entry["truncated"], entry["prefix"][:MIN_PREFIX_LENGTH])].add(link)
         matches = defaultdict(list)
         for portal in (entry for entry in entries if publisher_identity.is_portal(entry["link"])):
-            candidates = set() if portal["truncated"] else {link for link in exact[portal["normalized"]]
+            complete = set() if portal["truncated"] else exact[portal["normalized"]]
+            candidates = {link for link in complete
                 if _nearby_time(portal, originals[link], exact=len(portal["normalized"]) >= LONG_EXACT_TITLE_LENGTH)}
+            # Same publisher/day, one full monthly table headline with a specific percentage.
+            if not candidates and len(complete) == 1 and MONTHLY_SHARE.search(portal["normalized"]):
+                link = next(iter(complete))
+                if timedelta(0) < portal["stamp"] - originals[link]["stamp"] < timedelta(hours=3):
+                    candidates.add(link)
             if portal["minute"] is not None and len(portal["prefix"]) >= MIN_PREFIX_LENGTH:
                 for delta in (-1, 0, 1):
                     for link in timed[(portal["minute"] + timedelta(minutes=delta), not portal["truncated"], portal["prefix"][:MIN_PREFIX_LENGTH])]:

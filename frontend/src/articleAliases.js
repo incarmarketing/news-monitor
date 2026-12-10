@@ -3,6 +3,7 @@ import { displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publish
 const TRUNCATED = /(?:\.{3}|…)\s*$/;
 const MIN_PREFIX_LENGTH = 24;
 const LONG_EXACT_TITLE_LENGTH = 32;
+const MONTHLY_SHARE = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\].{1,90}\d+(?:\.\d+)?%/;
 const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -78,7 +79,12 @@ export function collapsePortalArticleAliases(rows) {
     const matches = new Map();
     for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
       // Complete, long headlines plus one unique publisher original can survive delayed RSS indexing.
-      const candidates = new Set(portal.truncated ? [] : (exact.get(portal.normalized) || []).filter(original => nearbyTime(portal.stamp, original.stamp, portal.normalized.length >= LONG_EXACT_TITLE_LENGTH)));
+      const complete = portal.truncated ? [] : (exact.get(portal.normalized) || []);
+      const candidates = new Set(complete.filter(original => nearbyTime(portal.stamp, original.stamp, portal.normalized.length >= LONG_EXACT_TITLE_LENGTH)));
+      if (!candidates.size && complete.length === 1 && MONTHLY_SHARE.test(portal.normalized)) {
+        const delay = portal.stamp - complete[0].stamp;
+        if (delay > 0 && delay < 3 * 3600000) candidates.add(complete[0]);
+      }
       if (portal.minute !== null && portal.prefix.length >= MIN_PREFIX_LENGTH) {
         // Minute-rounded publisher times can straddle an RSS timestamp's minute boundary.
         for (const minute of [portal.minute - 1, portal.minute, portal.minute + 1]) {
