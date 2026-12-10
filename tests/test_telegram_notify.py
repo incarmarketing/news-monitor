@@ -57,6 +57,27 @@ class TelegramTests(unittest.TestCase):
         self.assertNotIn("parse_mode", payload)
         self.finish.assert_called_once_with(KEY, "success", "")
 
+    def test_one_group_test_is_labeled_and_does_not_touch_the_ledger(self):
+        telegram.send_group_test()
+        self.post.assert_called_once()
+        payload = self.post.call_args.kwargs["json"]
+        self.assertEqual(payload["chat_id"], ENV["TELEGRAM_CHAT_ID"])
+        self.assertTrue(payload["text"].startswith("[테스트]"))
+        self.assertIn("실제 부정기사가 아닙니다", payload["text"])
+        self.assertEqual(payload["reply_markup"]["inline_keyboard"][0][0]["text"], "모니터링 열기")
+        self.history.assert_not_called()
+        self.claim.assert_not_called()
+        self.finish.assert_not_called()
+
+    def test_group_test_rejects_private_id_and_never_retries_unknown_result(self):
+        with patch.dict(os.environ, {"TELEGRAM_CHAT_ID": "123"}), self.assertRaises(SystemExit):
+            telegram.send_group_test()
+        self.post.assert_not_called()
+        self.post.side_effect = requests.ReadTimeout()
+        with self.assertRaisesRegex(SystemExit, "delivery_unconfirmed"):
+            telegram.send_group_test()
+        self.post.assert_called_once()
+
     def test_no_resend_on_known_success_or_uncertain_result_or_duplicate_claim(self):
         for status in ("success", "pending", "unknown", "failed"):
             self.history.return_value = [{"dedupe_key": KEY, "status": status, "error": "api_403"}]
@@ -177,12 +198,17 @@ class TelegramHandoffTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
         for path in root.glob("*.y*ml"):
             content = path.read_text(encoding="utf-8")
-            if path.name == "telegram-chat-id.yml":
+            if path.name in {"telegram-chat-id.yml", "telegram-sample.yml"}:
                 self.assertIn("github.ref == 'refs/heads/main'", content)
                 self.assertIn("workflow_dispatch", content)
-                self.assertIn("[telegram-chat-id]", content)
+                self.assertIn(f"[{path.stem}]", content)
                 self.assertIn("secrets.TELEGRAM_BOT_TOKEN", content)
-                self.assertNotIn("TELEGRAM_CHAT_ID", content)
+                if path.name == "telegram-sample.yml":
+                    self.assertIn("secrets.TELEGRAM_CHAT_ID", content)
+                    self.assertIn("github.run_attempt == '1'", content)
+                    self.assertNotIn("negative_watch.py", content)
+                else:
+                    self.assertNotIn("TELEGRAM_CHAT_ID", content)
                 self.assertNotIn("SLACK_", content)
                 self.assertNotIn("SUPABASE_", content)
                 continue

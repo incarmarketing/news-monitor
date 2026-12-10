@@ -1,0 +1,29 @@
+name: Telegram Negative Alert Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/telegram-sample.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  send-test:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telegram-sample]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -c requirements.txt requests
+      - name: Send one labeled test to the configured Telegram group
+        run: python -c "from telegram_notify import send_group_test; send_group_test()"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

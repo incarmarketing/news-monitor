@@ -6,13 +6,11 @@ import json
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
-
-import supabase_store as store
 
 
 def article_link(article: dict) -> str:
@@ -38,10 +36,10 @@ def alert_text(article: dict, scanned_at: str) -> str:
     return f"[인카금융서비스 부정기사 감지]\n\n{title}\n\n{meta}"
 
 
-def send_message(token: str, chat_id: str, text: str, link: str) -> tuple[str, str]:
+def send_message(token: str, chat_id: str, text: str, link: str, *, button_text: str = "기사 원문 보기") -> tuple[str, str]:
     payload = {"chat_id": chat_id, "text": text, "link_preview_options": {"is_disabled": True}}
     if link:
-        payload["reply_markup"] = {"inline_keyboard": [[{"text": "기사 원문 보기", "url": link}]]}
+        payload["reply_markup"] = {"inline_keyboard": [[{"text": button_text, "url": link}]]}
     # The token is in the API path. Neither exceptions nor raw responses are safe to log.
     try:
         response = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
@@ -60,7 +58,27 @@ def send_message(token: str, chat_id: str, text: str, link: str) -> tuple[str, s
     return "unknown", "delivery_unconfirmed"
 
 
+def send_group_test() -> None:
+    """Send exactly one synthetic alert without the watcher or the delivery ledger."""
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-[1-9][0-9]*", chat_id):
+        raise SystemExit("Check TELEGRAM_BOT_TOKEN and the negative group TELEGRAM_CHAT_ID.")
+    now = datetime.now(timezone(timedelta(hours=9)))
+    article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
+    status, error = send_message(
+        token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),
+        "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own",
+        button_text="모니터링 열기",
+    )
+    if status != "success":
+        raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
+    print("Telegram accepted one test alert for the configured group.")
+
+
 def notify(candidates: dict[str, dict], scanned_at: str) -> None:
+    import supabase_store as store
+
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not token and not chat_id:
