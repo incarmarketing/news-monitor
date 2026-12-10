@@ -1,0 +1,99 @@
+name: Telegram Daily Report
+
+on:
+  workflow_call:
+    inputs:
+      marker:
+        required: true
+        type: string
+    secrets:
+      TELEGRAM_BOT_TOKEN:
+        required: true
+      TELEGRAM_CHAT_ID:
+        required: true
+      SUPABASE_URL:
+        required: false
+      SUPABASE_SERVICE_ROLE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "Unsent published edition from today (YYYY-MM-DD-08, -13 or -18)"
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: [".github/workflows/telegram-daily.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'push' ||
+       (github.run_attempt == '1' && startsWith(github.event.head_commit.message, '[telegram-daily:')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Select the exact daily edition
+        env:
+          MARKER: ${{ inputs.marker }}
+          REQUESTED: ${{ inputs.edition }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          edition="$REQUESTED"
+          if [[ -n "$MARKER" ]]; then
+            [[ "$MARKER" == .run-state/*.txt ]] || exit 1
+            edition="$(basename "$MARKER" .txt)"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            edition="${COMMIT_MESSAGE:16:13}"
+          fi
+          [[ "$edition" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}-(08|13|18)$ ]] || exit 1
+          echo "EDITION=$edition" >> "$GITHUB_ENV"
+      - name: Restore this run's published archive
+        if: inputs.marker != ''
+        uses: actions/download-artifact@v5
+        with:
+          name: briefing-state
+          path: .
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Render newspaper card offline
+        id: render
+        continue-on-error: true
+        run: |
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm install --prefix .qa/telegram-fonts --package-lock=false --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 @fontsource/nanum-myeongjo@5.3.1
+          node tools/render_telegram_daily_sample.mjs "$EDITION" "$RUNNER_TEMP/telegram-daily.png" --published
+      - name: Verify public edition and deliver to Telegram once
+        env:
+          RENDERED: ${{ steps.render.outcome }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          REQUIRE_REPORT_LINK_OK: "true"
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from telegram_notify import send_daily
+          card = Path(os.environ['RUNNER_TEMP']) / 'telegram-daily.png'
+          if os.environ['RENDERED'] != 'success':
+              print("::warning::Image unavailable; sending verified report links in text.")
+              card = None
+          send_daily(os.environ['EDITION'], card)
+          PY

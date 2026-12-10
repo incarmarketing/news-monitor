@@ -7,6 +7,20 @@ import dashboard_builder
 
 
 class DashboardQualityTests(unittest.TestCase):
+    def test_telegram_is_not_a_slack_duplicate_or_proof_of_slack_success(self) -> None:
+        telegram = {"channel": "telegram", "status": "success", "message_type": "daily_report",
+                    "title": "daily report 2026-12-11 08",
+                    "link_url": "https://incarmarketing.github.io/news-monitor/reports/daily/2026-12-11-08.html"}
+        slack = {**telegram, "channel": "slack"}
+        reports = [{"report_date": "2026-12-11", "report_slot": "08"}]
+        self.assertTrue(dashboard_builder.invalid_notification_report_history([telegram], reports))
+        self.assertFalse(dashboard_builder.invalid_notification_report_history([telegram, slack], reports))
+        self.assertFalse(dashboard_builder.invalid_duplicate_success_notifications([telegram, slack]))
+        self.assertTrue(dashboard_builder.invalid_duplicate_success_notifications([telegram, telegram]))
+        article = {**telegram, "message_type": "negative_alert", "link_url": "https://example.org/article"}
+        self.assertFalse(dashboard_builder.invalid_notification_action_links([article]))
+        self.assertTrue(dashboard_builder.invalid_notification_action_links([{**article, "channel": "slack"}]))
+
     def test_article_summary_falls_back_when_summary_is_only_title(self) -> None:
         article = {
             "title": "Insurance monitoring article title",

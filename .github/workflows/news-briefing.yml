@@ -316,6 +316,29 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           JOB_PROVIDER: github_actions
 
+  # Parallel to Slack: the Telegram job waits for this edition's public HTML, not a Slack receipt.
+  telegram-daily:
+    needs: build-and-send
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.build-and-send.outputs.should_run == 'true' &&
+      contains(fromJSON('["08","13","18"]'), needs.build-and-send.outputs.kst_hour) &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none' &&
+        github.event.inputs.backfill_only != 'true' && github.event.inputs.dashboard_send != 'true' &&
+        github.event.inputs.force_slack_send != 'true' && github.event.inputs.send_slack == 'true'))
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/telegram-daily.yml
+    with:
+      marker: ${{ needs.build-and-send.outputs.marker_path }}
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
   # A dependent job avoids racing Pages artifact discovery against its upload.
   deliver:
     needs: build-and-send

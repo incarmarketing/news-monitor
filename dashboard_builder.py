@@ -1406,7 +1406,7 @@ def invalid_notification_action_links(notifications: list[dict]) -> list[dict]:
         parsed = urlparse(link)
         host = parsed.netloc.lower()
         path = parsed.path or ""
-        if parsed.scheme not in {"http", "https"} or is_dashboard_local_link(link):
+        if not parsed.hostname or parsed.scheme not in {"http", "https"} or is_dashboard_local_link(link):
             failures.append(notification_link_failure(row, "link_not_public_http", actual=link))
             continue
 
@@ -1422,6 +1422,9 @@ def invalid_notification_action_links(notifications: list[dict]) -> list[dict]:
             continue
 
         if "negative" in message_type:
+            # Telegram records the article button, Slack records the dashboard button.
+            if row.get("channel") == "telegram" and host != "incarmarketing.github.io":
+                continue
             query = parse_qs(parsed.query)
             if host != "incarmarketing.github.io" or path != "/news-monitor/dashboard.html":
                 failures.append(notification_link_failure(row, "negative_action_link_must_open_dashboard", actual=link))
@@ -1448,7 +1451,8 @@ def invalid_notification_report_history(notifications: list[dict], report_runs: 
     daily_success_keys = {
         daily_notification_key(row)
         for row in notifications
-        if str(row.get("status") or "").lower() == "success" and valid_daily_notification_key(row)
+        if (row.get("channel") or "slack") == "slack"
+        and str(row.get("status") or "").lower() == "success" and valid_daily_notification_key(row)
     }
     scoped_runs = latest_report_date_rows(report_runs)
     for row in scoped_runs:
@@ -1495,7 +1499,7 @@ def invalid_duplicate_success_notifications(notifications: list[dict]) -> list[d
                 continue
             if latest_daily_date and date_slot[:10] != latest_daily_date:
                 continue
-            bucket_key = f"{message_type}:{date_slot}"
+            bucket_key = f"{row.get('channel') or 'slack'}:{message_type}:{date_slot}"
         else:
             bucket_key = dedupe_key or f"{message_type}:{title}"
         buckets.setdefault(bucket_key, []).append(row)

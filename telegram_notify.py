@@ -1,4 +1,4 @@
-"""Outbound Telegram alerts and explicitly requested group previews."""
+"""Outbound Telegram alerts, daily reports and explicitly requested group previews."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def _deliver(token: str, chat_id: str, method: str, **params) -> tuple[str, str]
     return "unknown", "delivery_unconfirmed"
 
 
-def _test_group() -> tuple[str, str]:
+def _configured_group() -> tuple[str, str]:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-[1-9][0-9]*", chat_id):
@@ -107,16 +107,26 @@ def _test_group() -> tuple[str, str]:
     return token, chat_id
 
 
-def _send_test_card(card: Path, caption: str, label: str, url: str, monitor: str) -> None:
-    token, chat_id = _test_group()
+def _send_card(token: str, chat_id: str, photo: bytes | None, caption: str, label: str,
+               url: str, monitor: str) -> tuple[str, str]:
     keyboard = {"inline_keyboard": [[
         {"text": label, "url": url, "style": "primary"},
         {"text": "모니터링 열기", "url": monitor},
     ]]}
-    data = {"chat_id": chat_id, "caption": "[테스트] " + caption,
+    if photo is None:
+        return _deliver(token, chat_id, "sendMessage", json={
+            "chat_id": chat_id, "text": caption, "reply_markup": keyboard,
+            "link_preview_options": {"is_disabled": True},
+        })
+    data = {"chat_id": chat_id, "caption": caption,
             "reply_markup": json.dumps(keyboard, ensure_ascii=False)}
-    status, error = _deliver(token, chat_id, "sendPhoto", data=data,
-                             files={"photo": ("incar-radar.png", card.read_bytes(), "image/png")})
+    return _deliver(token, chat_id, "sendPhoto", data=data,
+                    files={"photo": ("incar-radar.png", photo, "image/png")})
+
+
+def _send_test_card(card: Path, caption: str, label: str, url: str, monitor: str) -> None:
+    token, chat_id = _configured_group()
+    status, error = _send_card(token, chat_id, card.read_bytes(), "[테스트] " + caption, label, url, monitor)
     if status != "success":
         raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
     print("Telegram accepted one test card for the configured group.")
@@ -132,6 +142,56 @@ def send_daily_test(card: Path, report_id: str) -> None:
                     f"{base}reports/daily/{report_id}.html", f"{base}dashboard.html?section=monitoring")
 
 
+def send_daily(report_id: str, card: Path | None = None) -> None:
+    """Only notify the configured group about this exact, already published edition."""
+    import report_window
+    import supabase_store as store
+    from slack_notify import verify_public_report_link
+
+    token, chat_id = _configured_group()
+    if not store.is_enabled():
+        raise RuntimeError("Telegram delivery history unavailable")
+    if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}-(08|13|18)", report_id):
+        raise ValueError("Invalid daily edition")
+    due = datetime.strptime(report_id, "%Y-%m-%d-%H").replace(tzinfo=report_window.KST)
+    now = datetime.now(report_window.KST)
+    if due.date() != now.date() or due > now:
+        raise ValueError("Only today's released editions may be sent")
+    report = json.loads(Path(f"data/daily/{report_id}.json").read_text(encoding="utf-8"))
+    window = report["window"]
+    generated = datetime.fromisoformat(report["timestamp"]).astimezone(report_window.KST)
+    if (f"{report['date']}-{window['slot']}" != report_id or not due <= generated <= now
+            or datetime.fromisoformat(window["end"]) != due):
+        raise ValueError("Archive does not match the requested edition")
+
+    base = "https://incarmarketing.github.io/news-monitor/"
+    link = f"{base}reports/daily/{report_id}.html"
+    title = f"언론 동향 {due:%Y-%m-%d %H}"
+    caption = f"일일 언론 동향 · {due:%Y.%m.%d %H:00}"
+    key = store.notification_dedupe_key("daily_report", title, channel="telegram")
+    photo = card.read_bytes() if card else None
+    if card and not photo.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Invalid daily report image")
+    verify_public_report_link(link + f"?v={int(generated.timestamp())}", label="Telegram daily",
+                              expected_marker=report_window.edition_marker(report), attempts=30)
+    for retry in (False, True):
+        if not store.claim_telegram_alert(key, title, caption, link, retry=retry, message_type="daily_report"):
+            print("Telegram daily: existing reservation, no new message.")
+            return
+        status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
+                                   f"{base}dashboard.html?section=monitoring")
+        # A lost response is not proof of rejection. Never send a second card in that case.
+        retryable = (not retry and status == "failed"
+                     and (error in {"api_429", "connect_timeout"} or error.startswith("api_5")))
+        store.complete_telegram_alert(key, status, f"retry:{error}" if retryable else error)
+        if status == "success":
+            print(f"Telegram accepted daily report {report_id} ({'image' if photo else 'text'}).")
+            return
+        if not retryable:
+            raise RuntimeError(f"Telegram daily: {error}")
+        time.sleep(10)
+
+
 def send_group_test(*, card: Path | None = None) -> None:
     """Send exactly one synthetic alert without the watcher or the delivery ledger."""
     monitor = MONITOR_URL
@@ -139,7 +199,7 @@ def send_group_test(*, card: Path | None = None) -> None:
         article_url = "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"
         return _send_test_card(card, "신규 경보가 아닙니다. 11월 30일 수집 당시 제목입니다. 원문 제목은 12월 1일 수정됐습니다.",
                                "기사 원문 보기", article_url, monitor)
-    token, chat_id = _test_group()
+    token, chat_id = _configured_group()
     now = datetime.now(timezone(timedelta(hours=9)))
     article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
     status, error = send_message(token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),

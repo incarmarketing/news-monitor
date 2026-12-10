@@ -1080,16 +1080,18 @@ def recent_telegram_alerts() -> list[dict]:
     ).json()
 
 
-def claim_telegram_alert(key: str, title: str, body: str, link: str, *, retry: bool) -> bool:
+def claim_telegram_alert(key: str, title: str, body: str, link: str, *, retry: bool,
+                         message_type: str = "negative_alert") -> bool:
     """Reserve before calling Telegram. Never reclaim a possibly delivered message."""
     row = {
         "sent_at": datetime.now(timezone.utc).isoformat(), "channel": "telegram",
-        "message_type": "negative_alert", "dedupe_key": key, "title": title,
+        "message_type": message_type, "dedupe_key": key, "title": title,
         "body": body, "link_url": link, "status": "pending", "error": "",
     }
     if retry:
         method = "PATCH"
         path = ("notification_sends?channel=eq.telegram&status=eq.failed&error=like.retry:*"
+                f"&message_type=eq.{quote(message_type, safe='')}"
                 f"&dedupe_key=eq.{quote(key, safe='')}")
         prefer = "return=representation"
     else:

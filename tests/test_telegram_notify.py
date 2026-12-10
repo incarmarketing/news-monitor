@@ -4,12 +4,15 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 import requests
 
 import negative_watch as watch
+import report_window
+import slack_notify
 import supabase_store as store
 import telegram_notify as telegram
 
@@ -150,6 +153,63 @@ class TelegramTests(unittest.TestCase):
             telegram.send_daily_test(card, "2026-12-10-08")
         self.post.assert_called_once()
 
+    def published_daily(self):
+        report = {"date": "2026-12-10", "timestamp": STAMP,
+                  "window": {"slot": "08", "end": "2026-12-10T08:00:00+09:00"}}
+        clock = self.enterContext(patch.object(telegram, "datetime", wraps=datetime))
+        clock.now.return_value = datetime.fromisoformat(STAMP)
+        self.enterContext(patch.object(Path, "read_text", return_value=json.dumps(report)))
+        get = self.enterContext(patch.object(slack_notify.requests, "get"))
+        get.return_value = Mock(status_code=200, text=report_window.edition_marker(report))
+        self.enterContext(patch.object(telegram.time, "sleep"))
+        return get
+
+    def test_daily_group_uses_verified_edition_and_its_own_reservation(self):
+        get = self.published_daily()
+        card = Mock()
+        card.read_bytes.return_value = b"\x89PNG\r\n\x1a\nexample"
+        self.post.return_value.json.return_value["result"]["photo"] = [{}]
+        self.claim.side_effect = [True, False]
+        telegram.send_daily("2026-12-10-08", card)
+        telegram.send_daily("2026-12-10-08", card)
+        self.post.assert_called_once()
+        data = self.post.call_args.kwargs["data"]
+        self.assertNotIn("[테스트]", data["caption"])
+        buttons = json.loads(data["reply_markup"])["inline_keyboard"][0]
+        self.assertTrue(buttons[0]["url"].endswith("2026-12-10-08.html"))
+        self.assertTrue(get.call_args.args[0].startswith(buttons[0]["url"] + "?v="))
+        self.assertTrue(buttons[1]["url"].endswith("dashboard.html?section=monitoring"))
+        self.assertEqual(self.claim.call_args.kwargs["message_type"], "daily_report")
+        self.finish.assert_called_once_with("telegram:daily_report:언론 동향 2026-12-10 08", "success", "")
+
+    def test_daily_wrong_slot_stale_link_or_future_must_never_send(self):
+        get = self.published_daily()
+        for edition in ("2026-12-10-13", "2026-12-09-08", "2026-12-10-07", "../../08"):
+            with self.assertRaises(ValueError):
+                telegram.send_daily(edition)
+        get.return_value.text = "stale public report"
+        with self.assertRaises(RuntimeError):
+            telegram.send_daily("2026-12-10-08")
+        self.claim.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_daily_no_photo_falls_back_before_delivery_not_on_ambiguous_response(self):
+        self.published_daily()
+        self.post.side_effect = requests.ReadTimeout("ambiguous")
+        with self.assertRaisesRegex(RuntimeError, "delivery_unconfirmed"):
+            telegram.send_daily("2026-12-10-08")
+        self.post.assert_called_once()
+        self.assertIn("reply_markup", self.post.call_args.kwargs["json"])
+        self.assertEqual(self.finish.call_args.args[1:], ("unknown", "delivery_unconfirmed"))
+
+    def test_daily_explicit_rejection_requires_reclaim_before_retry(self):
+        self.published_daily()
+        self.post.side_effect = [requests.ConnectTimeout(), self.post.return_value]
+        telegram.send_daily("2026-12-10-08")
+        self.assertEqual([c.kwargs["retry"] for c in self.claim.call_args_list], [False, True])
+        self.assertEqual(self.finish.call_args_list[0].args[2], "retry:connect_timeout")
+        self.assertEqual(self.finish.call_args.args[1], "success")
+
     def test_no_resend_on_known_success_or_uncertain_result_or_duplicate_claim(self):
         for status in ("success", "pending", "unknown", "failed"):
             self.history.return_value = [{"dedupe_key": KEY, "status": status, "error": "api_403"}]
@@ -288,6 +348,24 @@ class TelegramHandoffTests(unittest.TestCase):
                 self.assertNotIn("SLACK_", content)
                 self.assertNotIn("SUPABASE_", content)
                 continue
+            if path.name == "telegram-daily.yml":
+                content, step = content.split("- name: Verify public edition and deliver to Telegram once")
+                self.assertIn("github.ref == 'refs/heads/main'", content)
+                self.assertIn("name: briefing-state", content)
+                self.assertIn("--published", content)
+                self.assertNotIn("SLACK_", step)
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
+                self.assertIn("secrets.TELEGRAM_CHAT_ID", step)
+            if path.name == "news-briefing.yml":
+                build, rest = content.split("\n  telegram-daily:\n")
+                handoff, delivery = rest.split("\n  deliver:\n")
+                self.assertIn("uses: ./.github/workflows/telegram-daily.yml", handoff)
+                self.assertIn("needs: build-and-send", handoff)
+                self.assertIn('["08","13","18"]', handoff)
+                for flag in ("dashboard_send", "force_slack_send", "backfill_only"):
+                    self.assertIn(f"inputs.{flag} != 'true'", handoff)
+                self.assertNotIn("SLACK_", handoff)
+                content = build + delivery
             if path.name == "negative-watch.yml":
                 content, step = content.split("- name: Deliver Telegram negative alerts")
                 self.assertIn("!cancelled() && steps.watch.outputs.telegram_ready", step)

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root));
 const [, , edition, output] = process.argv;
+const live = process.argv[4] === "--published";
 if (!/^\d{4}-\d{2}-\d{2}-(08|13|18)$/.test(edition) || !output) {
   throw new Error("Expected a daily archive ID and an output PNG path");
 }
@@ -18,7 +19,7 @@ if (`${date}-${slot}` !== edition || !counts.every(n => Number.isInteger(n) && n
 }
 
 // A reviewed cover can shorten headlines, but must reference this edition's real articles.
-const cover = await read(`tests/fixtures/telegram-daily-${edition}.json`).catch(error => {
+const cover = !live && await read(`tests/fixtures/telegram-daily-${edition}.json`).catch(error => {
   if (error.code !== "ENOENT") throw error;
 });
 const stories = cover ? JSON.parse(cover).map(({ link, title }) => {
@@ -81,7 +82,7 @@ try {
       footer span+span{border-left:1px solid #555637}
       strong{font-size:1.15em;font-weight:900}
     </style><main>
-      <header><b><img alt="INCAR" src="data:image/png;base64,${logo}">RADAR</b>${date.replaceAll("-", ".")} &nbsp;|&nbsp; 테스트</header>
+      <header><b><img alt="INCAR" src="data:image/png;base64,${logo}">RADAR</b>${date.replaceAll("-", ".")}${live ? "" : " &nbsp;|&nbsp; 테스트"}</header>
       <section>일일 언론 동향<time>${slot}:00</time></section>
       <h1></h1><aside></aside>
       <footer>${["분석", "당사 언급", "당사 부정"].map((label, i) =>
