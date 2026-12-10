@@ -21,9 +21,6 @@ on:
         description: "Unsent published edition from today (YYYY-MM-DD-08, -13 or -18)"
         required: true
         type: string
-  push:
-    branches: [main]
-    paths: [".github/workflows/telegram-daily.yml"]
 
 permissions:
   contents: read
@@ -31,10 +28,7 @@ permissions:
 
 jobs:
   publish:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name != 'push' ||
-       (github.run_attempt == '1' && startsWith(github.event.head_commit.message, '[telegram-daily:')))
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -45,14 +39,11 @@ jobs:
         env:
           MARKER: ${{ inputs.marker }}
           REQUESTED: ${{ inputs.edition }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           edition="$REQUESTED"
           if [[ -n "$MARKER" ]]; then
             [[ "$MARKER" == .run-state/*.txt ]] || exit 1
             edition="$(basename "$MARKER" .txt)"
-          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            edition="${COMMIT_MESSAGE:16:13}"
           fi
           [[ "$edition" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}-(08|13|18)$ ]] || exit 1
           echo "EDITION=$edition" >> "$GITHUB_ENV"
@@ -61,7 +52,10 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           name: briefing-state
-          path: .
+          path: ${{ runner.temp }}/briefing-state
+      - name: Use only the selected edition from the current run
+        if: inputs.marker != ''
+        run: cp "$RUNNER_TEMP/briefing-state/data/daily/$EDITION.json" "data/daily/$EDITION.json"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
