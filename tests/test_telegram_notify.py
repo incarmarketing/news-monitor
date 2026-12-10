@@ -78,6 +78,23 @@ class TelegramTests(unittest.TestCase):
             telegram.send_group_test()
         self.post.assert_called_once()
 
+    def test_group_card_is_one_photo_with_two_real_buttons(self):
+        card = Mock()
+        card.read_bytes.return_value = b"test image"
+        self.post.return_value.json.return_value["result"]["photo"] = [{"width": 1152}]
+        telegram.send_group_test(card=card)
+        self.post.assert_called_once()
+        self.assertTrue(self.post.call_args.args[0].endswith("/sendPhoto"))
+        params = self.post.call_args.kwargs
+        self.assertEqual(params["files"]["photo"][1], b"test image")
+        self.assertTrue(params["data"]["caption"].startswith("[테스트]"))
+        buttons, = json.loads(params["data"]["reply_markup"])["inline_keyboard"]
+        self.assertEqual([b["text"] for b in buttons], ["기사 원문 보기", "모니터링 열기"])
+        self.assertIn("fntimes.com", buttons[0]["url"])
+        self.assertIn("section=monitoring", buttons[1]["url"])
+        self.history.assert_not_called()
+        self.finish.assert_not_called()
+
     def test_no_resend_on_known_success_or_uncertain_result_or_duplicate_claim(self):
         for status in ("success", "pending", "unknown", "failed"):
             self.history.return_value = [{"dedupe_key": KEY, "status": status, "error": "api_403"}]

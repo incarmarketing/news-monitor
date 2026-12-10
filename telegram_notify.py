@@ -40,13 +40,18 @@ def send_message(token: str, chat_id: str, text: str, link: str, *, button_text:
     payload = {"chat_id": chat_id, "text": text, "link_preview_options": {"is_disabled": True}}
     if link:
         payload["reply_markup"] = {"inline_keyboard": [[{"text": button_text, "url": link}]]}
+    return _deliver(token, chat_id, "sendMessage", json=payload)
+
+
+def _deliver(token: str, chat_id: str, method: str, **params) -> tuple[str, str]:
     # The token is in the API path. Neither exceptions nor raw responses are safe to log.
     try:
-        response = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                                 json=payload, timeout=(3, 8), allow_redirects=False)
+        response = requests.post(f"https://api.telegram.org/bot{token}/{method}",
+                                 **params, timeout=(3, 20 if method == "sendPhoto" else 8), allow_redirects=False)
         data = response.json()
         if (response.status_code == 200 and data.get("ok") is True
-                and data["result"]["message_id"] and str(data["result"]["chat"]["id"]) == chat_id):
+                and data["result"]["message_id"] and str(data["result"]["chat"]["id"]) == chat_id
+                and (method != "sendPhoto" or data["result"].get("photo"))):
             return "success", ""
         if data.get("ok") is False and isinstance(data.get("error_code"), int):
             code = data["error_code"]
@@ -58,19 +63,31 @@ def send_message(token: str, chat_id: str, text: str, link: str, *, button_text:
     return "unknown", "delivery_unconfirmed"
 
 
-def send_group_test() -> None:
+def send_group_test(*, card: Path | None = None) -> None:
     """Send exactly one synthetic alert without the watcher or the delivery ledger."""
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-[1-9][0-9]*", chat_id):
         raise SystemExit("Check TELEGRAM_BOT_TOKEN and the negative group TELEGRAM_CHAT_ID.")
-    now = datetime.now(timezone(timedelta(hours=9)))
-    article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
-    status, error = send_message(
-        token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),
-        "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own",
-        button_text="모니터링 열기",
-    )
+    monitor = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
+    if card is not None:
+        article_url = "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"
+        keyboard = {"inline_keyboard": [[
+            {"text": "기사 원문 보기", "url": article_url, "style": "primary"},
+            {"text": "모니터링 열기", "url": monitor},
+        ]]}
+        data = {
+            "chat_id": chat_id,
+            "caption": "[테스트] 신규 경보가 아닙니다. 11월 30일 수집 당시 제목과 예시 수치를 사용했습니다. 원문 제목은 12월 1일 수정됐습니다.",
+            "reply_markup": json.dumps(keyboard, ensure_ascii=False),
+        }
+        status, error = _deliver(token, chat_id, "sendPhoto", data=data,
+                                 files={"photo": ("incar-radar.png", card.read_bytes(), "image/png")})
+    else:
+        now = datetime.now(timezone(timedelta(hours=9)))
+        article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
+        status, error = send_message(token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),
+                                     monitor, button_text="모니터링 열기")
     if status != "success":
         raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
     print("Telegram accepted one test alert for the configured group.")
