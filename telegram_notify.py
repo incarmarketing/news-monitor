@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
+
+MONITOR_URL = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
 
 
 def article_link(article: dict) -> str:
@@ -36,10 +39,43 @@ def alert_text(article: dict, scanned_at: str) -> str:
     return f"[인카금융서비스 부정기사 감지]\n\n{title}\n\n{meta}"
 
 
-def send_message(token: str, chat_id: str, text: str, link: str, *, button_text: str = "기사 원문 보기") -> tuple[str, str]:
+def coverage_buttons(candidates: dict[str, dict], scanned_at: str) -> dict[str, dict]:
+    """Resolve only persisted stories, using the dashboard's own event and alias rules."""
+    import supabase_store as store
+
+    try:
+        rows = store.telegram_coverage_rows(scanned_at)
+        if len(rows) < 2:
+            return {}
+        leads = [[key, article_link(article), article.get("link")] for key, article in candidates.items()]
+        script = Path(__file__).resolve().parent / "tools" / "telegram_coverage.mjs"
+        result = subprocess.run(
+            ["node", str(script)], input=json.dumps({"leads": leads, "rows": rows}),
+            env={k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ},
+            capture_output=True, encoding="utf-8", timeout=4, check=True,
+        )
+        buttons = {}
+        for key, selection in json.loads(result.stdout):
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d{4}-\d{2}-\d{2}(?:\.[0-9a-f]{32}){2,48}", selection):
+                count = selection.count(".") - 1
+                buttons[key] = {"text": f"관련 보도 {count}건", "url": f"{MONITOR_URL}&related={selection}"}
+        return buttons
+    except Exception:
+        # Enrichment must never interrupt a reserved alert or log the DB response.
+        print("::warning::Telegram related coverage unavailable; sending the original alert.")
+        return {}
+
+
+def send_message(token: str, chat_id: str, text: str, link: str, *, button_text: str = "기사 원문 보기",
+                 related: dict | None = None) -> tuple[str, str]:
     payload = {"chat_id": chat_id, "text": text, "link_preview_options": {"is_disabled": True}}
     if link:
-        payload["reply_markup"] = {"inline_keyboard": [[{"text": button_text, "url": link}]]}
+        buttons = [{"text": button_text, "url": link, "style": "primary"}]
+        if related:
+            buttons.append(related)
+        if link != MONITOR_URL:
+            buttons.append({"text": "모니터링 열기", "url": MONITOR_URL})
+        payload["reply_markup"] = {"inline_keyboard": [buttons]}
     return _deliver(token, chat_id, "sendMessage", json=payload)
 
 
@@ -98,10 +134,10 @@ def send_daily_test(card: Path, report_id: str) -> None:
 
 def send_group_test(*, card: Path | None = None) -> None:
     """Send exactly one synthetic alert without the watcher or the delivery ledger."""
-    monitor = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
+    monitor = MONITOR_URL
     if card is not None:
         article_url = "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"
-        return _send_test_card(card, "신규 경보가 아닙니다. 11월 30일 수집 당시 제목과 예시 수치를 사용했습니다. 원문 제목은 12월 1일 수정됐습니다.",
+        return _send_test_card(card, "신규 경보가 아닙니다. 11월 30일 수집 당시 제목입니다. 원문 제목은 12월 1일 수정됐습니다.",
                                "기사 원문 보기", article_url, monitor)
     token, chat_id = _test_group()
     now = datetime.now(timezone(timedelta(hours=9)))
@@ -134,6 +170,7 @@ def notify(candidates: dict[str, dict], scanned_at: str) -> None:
     used_links = {row["link_url"] for row in history if row.get("link_url")
                   and row["status"] in {"pending", "success", "unknown"}}
     last_send = None
+    coverage = None
     for title, article in candidates.items():
         key = store.notification_dedupe_key("negative_alert", title, channel="telegram")
         row = previous.get(key)
@@ -148,8 +185,10 @@ def notify(candidates: dict[str, dict], scanned_at: str) -> None:
             time.sleep(max(0, 3.1 - (time.monotonic() - last_send)))
         if not store.claim_telegram_alert(key, title, text, link, retry=retry):
             continue
+        if link and coverage is None:
+            coverage = coverage_buttons(candidates, scanned_at)
         last_send = time.monotonic()
-        status, error = send_message(token, chat_id, text, link)
+        status, error = send_message(token, chat_id, text, link, related=(coverage or {}).get(title))
         if status != "success":
             print(f"::warning::Telegram negative alert: {error}")
             if not retry and (error in {"connect_timeout", "api_429"} or error.startswith("api_5")):

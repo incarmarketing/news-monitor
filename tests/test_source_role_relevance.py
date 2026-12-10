@@ -30,6 +30,38 @@ class SourceRoleRelevanceTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assert_scope(title, lead, category, tone)
 
+    def test_fraud_prevention_awards_are_not_regulatory_actions(self):
+        lead = "보험사기 적발 금액과 건수 등 평가에서 손해보험 부문 최우수 기관으로 선정됐다."
+        for title in (
+            "메리츠화재, 보험사기 방지·적발 역량…금감원장상 회사·직원 동시 수...",
+            "메리츠화재, 보험사기 방지·적발 역량…금감원장상 회사·직원 동시 수상",
+            "메리츠화재, 1127억원대 백내장 보험사기 적발…금감원장상 2관왕",
+            "메리츠화재, 금감원장상 수상…보험사기 대응 공로",
+            "신한라이프, 조직적 보험사기 다수 적발로 금융감독원장상 수상",
+            "신한라이프 '금감원장상', AI·빅데이터 활용 보험사기 잡아",
+        ):
+            with self.subTest(title=title):
+                self.assert_scope(title, lead, "industry", "neutral")
+                row = classification_normalizer.normalize_article({
+                    "title": title, "description": lead, "_tone": "caution", "_category": "regulation",
+                })
+                self.assertEqual((row["_category"], row["_tone"]), ("industry", "neutral"))
+                self.assertIn("포상", row["classification_reason"])
+                self.assertFalse(row["own_mentioned"])
+
+    def test_fraud_award_must_not_hide_real_incidents(self):
+        for title in (
+            "메리츠화재, 보험사기 방지 금감원장상 수상 뒤 제재",
+            "신한라이프 직원 보험사기 적발로 금감원장상 취소",
+            "메리츠화재, 보험사기 방지 금감원장상 수상자 연루 의혹",
+            "금감원, 메리츠화재 직원 보험사기 적발 후 수사 의뢰",
+            "금감원, 신한라이프 보험사기 대응 실태 점검",
+            "메리츠화재 보험사기 대응 논란, 금감원장 상대 소송",
+        ):
+            with self.subTest(title=title):
+                self.assert_scope(title, "이전 수상 기사에서 금감원장상 수상 이력이 소개됐다.",
+                                  "regulation", "caution")
+
     def test_unverified_or_replaced_body_cannot_supply_court_finding(self):
         from article_body import replace_source_fields
         title = "보험료 환급, 해지권 소멸 기준은?"

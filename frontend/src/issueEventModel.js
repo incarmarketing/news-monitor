@@ -100,6 +100,13 @@ export function sameIssueEvent(a, b) {
   const tokenRatio = shared / Math.max(1, Math.min(a.tokens.size, b.tokens.size));
   const similarity = 2 * commonCount(a.grams, b.grams) / Math.max(1, a.grams.size + b.grams.size);
   if (shared >= 2 && tokenRatio >= 0.65 && similarity >= 0.52) return true;
+  // Different descriptions of a loss can share the issuer, investment target and amount.
+  if (age !== null && age <= 3 && sharedNamed && sharedFacts && !a.brand &&
+      [a, b].every(item => /투자|투입|공모자금|전환사채/.test(item.compact)) &&
+      [...a.facts].some(value => /[억조]$/.test(value) && b.facts.has(value))) {
+    const target = /[가-힣a-z]{2,}(?:채널|사업단|사업부|프로젝트|펀드|플랫폼|리조트|개발사업)$/;
+    if ([...a.tokens, ...b.tokens].some(token => target.test(token) && a.compact.includes(token) && b.compact.includes(token))) return true;
+  }
   // A topic or company alone is only a search bucket, never proof of the same event.
   if (age === null || age > 3 || !commonCount(a.actions, b.actions)) return false;
   if (sharedNamed && shared >= 3 && tokenRatio >= 0.5 && similarity >= 0.3) return true;

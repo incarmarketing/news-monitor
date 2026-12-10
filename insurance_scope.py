@@ -329,6 +329,8 @@ def headline_reason(title: str, lead: str, source: str, category: str, tone: str
     if actor and actor[:2] == (category, tone):
         return actor[2]
     if category == "industry":
+        if tone == "neutral" and _fraud_prevention_award(title):
+            return "보험사의 보험사기 방지·적발 공로에 대한 포상 보도입니다. 당국의 제재나 피해 경보와 구분했습니다."
         if tone == "neutral" and customer_rollout(title, lead):
             return "보험 계열사가 서비스에 참여하고 지점에서 운영한 근거가 있습니다."
         if tone == "caution" and consumer_fee_commentary(title, lead, source):
@@ -428,6 +430,20 @@ def non_insurance_reference(title: str, lead: str) -> bool:
                 and not re.search(r"공동|참여|투자금|지분\s*투자|자금\s*지원|컨소시엄에", lead))
 
 
+def _fraud_prevention_award(title: str) -> bool:
+    if not re.search(r"보험\s*사기", title):
+        return False
+    if re.search(r"실패|미흡|부실|논란|의혹|연루|공모|부정\s*수상|취소|환수|박탈|송치|구속|"
+                 r"주의보|검사\s*착수|조사\s*착수|(?:등록|영업|업무)\s*정지|적발(?:돼|됐다|되었)", title):
+        return False
+    if (re.search(r"보험\s*사기.{0,9}(?:예방|방지|차단)", title)
+            and re.search(r"수상|공로|포상|표창|시상식", title)):
+        return True
+    # Feeds can cut off '수상'. The award name is distinct from an action by the regulator.
+    return bool(re.search(r"(?:금감원|금융감독원)장상(?:을|도|과)?(?![가-힣])", title)
+                and re.search(r"보험\s*사기.{0,12}(?:방지|예방|차단|탐지|적발|대응|잡아)", title))
+
+
 def insurance_measure(title: str, lead: str, *, carrier: bool, ga: bool) -> tuple[str, str] | None:
     """Distinguish binding measures and realized harm from guidance or recognition."""
     adverse = re.search(r"과징금|과태료|제재|징계|위반|수사|기소|검거|적발된|피해자|편취|혐의", title)
@@ -437,9 +453,7 @@ def insurance_measure(title: str, lead: str, *, carrier: bool, ga: bool) -> tupl
             and re.search(r"법정\s*최저|보상\s*한도|보장\s*부족|보상\s*공백", lead)
             and not cancelled and not _AUTHORITY.search(title)):
         return "industry", "caution"
-    if (not adverse and carrier and re.search(r"보험\s*사기.{0,9}(?:예방|방지|차단)", title)
-            and re.search(r"수상|공로|포상|표창|시상식", title)
-            and not re.search(r"실패|미흡|부실|논란|부정\s*수상|취소|환수|(?:등록|영업|업무)\s*정지", title)):
+    if carrier and not adverse and not cancelled and _fraud_prevention_award(title):
         return "industry", "neutral"
     if cancelled or adverse:
         return None

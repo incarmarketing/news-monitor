@@ -173,6 +173,7 @@ MARKET_ONLY_PATTERN = re.compile(
     re.I,
 )
 FINANCIAL_ASSET_PATTERN = re.compile(
+    r"투자(?:에|로)?\s*(?=\d[\d,.]*\s*(?:조|억|만)\s*원?(?:을|를)?\s*(?:날리|날려|날렸|날린|증발))|"
     r"(?<![A-Za-z])CB(?![A-Za-z])|전환\s*사채|투자금|투자\s*자산|투자\s*주식|"
     r"공모\s*자금|조달\s*자금|장부\s*(?:금액|가액)|인수\s*대금",
     re.I,
@@ -191,7 +192,7 @@ MATERIAL_FINANCIAL_LOSS_PATTERN = re.compile(
 )
 CAPITAL_DESTRUCTION_PATTERN = re.compile(
     r"(?:\d[\d,.]*\s*(?:조|억|만)\s*(?:원)?|투자금|투자\s*원금|공모\s*자금|조달\s*자금)"
-    r".{0,20}(?:산산\s*조각|증발|날렸|날려|날아갔|사라졌)",
+    r".{0,20}(?:산산\s*조각|증발|날렸|날려|날리고|날린|날리며|날아갔|사라졌)",
     re.I,
 )
 FINANCIAL_NEXT_ACTOR_PATTERN = re.compile(
@@ -199,6 +200,7 @@ FINANCIAL_NEXT_ACTOR_PATTERN = re.compile(
     re.I,
 )
 FINANCIAL_LOSS_NEGATION_PATTERN = re.compile(
+    r"날리(?:고|며|면|는).{0,15}(?:가정|경우|우려|교육)|날(?:렸|린|려).{0,20}(?:부인|사실무근|아니다|오보)|"
     r"(?:손상(?:\s*처리)?|손실|회수\s*불능|휴지\s*조각|산산\s*조각|증발)(?:은|는|이|가|사실이)?\s*"
     r"(?:없다|없었|아니다|아니라|아닌|미발생)|"
     r"(?:손상|손실)(?:을|를)?\s*(?:막았|방지했|예방했)|"
@@ -479,7 +481,11 @@ def financial_performance_tone(article: dict[str, Any]) -> str | None:
 def _own_financial_scopes(article: dict[str, Any]) -> Iterable[tuple[str, str]]:
     """Keep the actor and its assets together, including a short source lead."""
     title = _title(article)
-    for sentence in dict.fromkeys(source_sentences(article) + _source_leads(article)):
+    sentences = source_sentences(article) + _source_leads(article)
+    # A headline ellipsis often separates the company from its funding decision.
+    if "..." in title and not re.search(r"[.!?。！？]", re.sub(r"\.{3,}", "", title)):
+        sentences.insert(0, title)
+    for sentence in dict.fromkeys(sentences):
         own = OWN_PATTERN.search(sentence)
         if not own or INCIDENTAL_PATTERN.search(sentence):
             continue
@@ -514,9 +520,16 @@ def financial_risk_evidence(article: dict[str, Any]) -> str:
             return sentence[:500]
         solid_loss = MATERIAL_FINANCIAL_LOSS_PATTERN.search(scope)
         capital_loss = CAPITAL_DESTRUCTION_PATTERN.search(scope)
+        if (sentence == title and re.search(r"(?:특수\s*관계|친인척|관계사).{0,25}무담보\s*(?:차입|대출|대여)", scope)
+                and re.search(r"(?:공모|조달)\s*자금\s*투자\s*손실", scope)
+                and not re.search(r"없(?:다|음)|부인|예방|우려|전망|사실무근|가정|가능성|오보|해명", scope)
+                and not FINANCIAL_LOSS_NEGATION_PATTERN.search(scope)):
+            return sentence[:500]
         if not solid_loss and not capital_loss:
             continue
-        if not solid_loss and re.search(r"(?:시가\s*총액|시총|주가).{0,45}(?:증발|산산\s*조각|날렸|날려|사라졌)", scope):
+        if not solid_loss and re.search(r"(?:시가\s*총액|시총|주가).{0,45}(?:증발|산산\s*조각|날렸|날려|날리고|날린|날리며|사라졌)", scope):
+            continue
+        if capital_loss and re.search(r"(?:고객|투자자|소비자|계약자|경쟁사|타사)(?:가|는|의|들|이|은)?\s*.{0,16}투자", scope):
             continue
         if FINANCIAL_LOSS_NEGATION_PATTERN.search(scope):
             continue

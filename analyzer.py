@@ -434,7 +434,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r80"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r81"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:

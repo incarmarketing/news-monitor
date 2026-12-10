@@ -27,6 +27,7 @@ class TelegramTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, ENV, clear=True))
         self.enterContext(patch.object(store, "is_enabled", return_value=True))
         self.history = self.enterContext(patch.object(store, "recent_telegram_alerts", return_value=[]))
+        self.coverage = self.enterContext(patch.object(store, "telegram_coverage_rows", return_value=[]))
         self.claim = self.enterContext(patch.object(store, "claim_telegram_alert", return_value=True))
         self.finish = self.enterContext(patch.object(store, "complete_telegram_alert"))
         self.post = self.enterContext(patch.object(telegram.requests, "post"))
@@ -56,6 +57,32 @@ class TelegramTests(unittest.TestCase):
         self.assertNotIn("not sent", str(payload))
         self.assertNotIn("parse_mode", payload)
         self.finish.assert_called_once_with(KEY, "success", "")
+
+    def test_only_verified_coverage_is_linked_and_no_extra_alert_is_sent(self):
+        self.coverage.return_value = [{"title": "a"}, {"title": "b"}]
+        selection = ".".join(["2026-12-08", "2026-12-09", "a" * 32, "b" * 32, "c" * 32])
+        with patch.object(telegram.subprocess, "run", return_value=Mock(stdout=json.dumps([[TITLE, selection]]))) as run:
+            telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.assertNotIn("TELEGRAM_BOT_TOKEN", run.call_args.kwargs["env"])
+        self.assertNotIn("internal text", run.call_args.kwargs["input"])
+        self.post.assert_called_once()
+        buttons = self.post.call_args.kwargs["json"]["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual([b["text"] for b in buttons], ["기사 원문 보기", "관련 보도 3건", "모니터링 열기"])
+        self.assertTrue(buttons[1]["url"].endswith("&related=" + selection))
+        self.assertNotIn("related=", buttons[2]["url"])
+
+    def test_coverage_failure_or_unverified_count_does_not_interrupt_delivery(self):
+        self.coverage.side_effect = requests.ReadTimeout()
+        telegram.notify({TITLE: {**ARTICLE, "_cluster_size": 99}}, STAMP)
+        buttons = self.post.call_args.kwargs["json"]["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual([b["text"] for b in buttons], ["기사 원문 보기", "모니터링 열기"])
+        self.finish.assert_called_once_with(KEY, "success", "")
+
+    def test_duplicate_does_not_lookup_coverage(self):
+        self.claim.return_value = False
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.coverage.assert_not_called()
+        self.post.assert_not_called()
 
     def test_one_group_test_is_labeled_and_does_not_touch_the_ledger(self):
         telegram.send_group_test()

@@ -102,6 +102,7 @@ const loadChartPrimitives = () => import("./ChartPrimitives");
 
 const Management = React.lazy(loadManagement);
 const MediaAnalysis = React.lazy(loadMediaAnalysis);
+const AlertCoverage = React.lazy(() => import("./AlertCoverage.jsx"));
 const Reports = React.lazy(loadReports);
 const StockMarketDashboard = React.lazy(loadStockMarketDashboard);
 const HorizontalBarPrimitive = React.lazy(() => loadChartPrimitives().then((module) => ({ default: module.HorizontalBarPrimitive })));
@@ -236,6 +237,7 @@ function useStableCallback(callback) {
 
 function App() {
   const initialRoute = useMemo(() => readInitialRoute(), []);
+  const [coverage, setCoverage] = useState(() => new URLSearchParams(window.location.search).get("related"));
   const initialCachedCore = useMemo(() => loadCachedCoreSnapshot(), []);
   const [activeSection, setActiveSection] = useState(initialRoute.section);
   const [pendingSection, setPendingSection] = useState("");
@@ -928,6 +930,14 @@ function App() {
           />
         </React.Suspense>
       )}
+      {coverage && <React.Suspense fallback={null}>
+        <AlertCoverage selection={coverage} onClose={() => {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("related");
+          window.history.replaceState(window.history.state, "", url);
+          setCoverage(null);
+        }} />
+      </React.Suspense>}
       <LoginDialog
         open={loginOpen}
         onClose={() => {

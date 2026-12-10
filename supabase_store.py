@@ -274,7 +274,7 @@ def request(method: str, path: str, **kwargs: Any) -> requests.Response:
         method,
         f"{base_url()}/rest/v1/{path}",
         headers=request_headers,
-        timeout=30,
+        timeout=kwargs.pop("timeout", 30),
         **kwargs,
     )
     try:
@@ -1054,6 +1054,18 @@ def negative_alert_link_already_sent(link: str, *, channel: str = "slack") -> bo
     rows = request("GET", query).json()
     return any(link in parse_qs(urlparse(str(row.get("link_url") or "")).query).get("article_link", [])
                for row in rows if isinstance(row, dict))
+
+
+def telegram_coverage_rows(scanned_at: str) -> list[dict]:
+    stamp = datetime.fromisoformat(scanned_at).astimezone(KST)
+    start = (stamp - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    path = (
+        "news_articles?select=articleHash:article_hash,title,source,link,pub_date,articleAliases:raw->articleAliases"
+        "&raw->>_duplicate_of=is.null&tone=neq.exclude&or=(category.eq.own,own_mentioned.eq.true)"
+        f"&pub_date=gte.{quote(start.isoformat())}&pub_date=lte.{quote(stamp.isoformat())}"
+        "&order=pub_date.desc,article_hash.asc&limit=1000"
+    )
+    return request("GET", path, timeout=(2, 3)).json()
 
 
 def recent_telegram_alerts() -> list[dict]:

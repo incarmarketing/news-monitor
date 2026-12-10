@@ -7,7 +7,7 @@ const require = createRequire(new URL("frontend/package.json", root));
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
 const { createElement } = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { Tag, Newspaper } = require("lucide-react");
+const { Tag } = require("lucide-react");
 const icon = component => renderToStaticMarkup(createElement(component, { size: 24, strokeWidth: 1.8 }));
 const read = file => readFile(new URL(file, root));
 const sample = JSON.parse(await read("data/daily/2026-11-30-08.json"));
@@ -40,7 +40,7 @@ try {
       <img alt="" src="data:image/png;base64,${header.toString("base64")}">
       <article>
         <h1></h1><p></p>
-        <footer><span>${icon(Tag)}정책·규제</span><span>${icon(Newspaper)}관련 보도 3건</span></footer>
+        <footer><span>${icon(Tag)}정책·규제</span></footer>
       </article>
     </main></html>`);
   // The archived feed truncates the last syllable. Use the approved sample's subtitle and publisher time.

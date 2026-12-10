@@ -46,7 +46,7 @@ export default function MediaIssueDigest({ issues = [], loading = false, error =
   </div>;
 }
 
-function RelatedArticlesDrawer({ issue, rows, onClose, opener, fallback }) {
+export function RelatedArticlesDrawer({ issue, rows, onClose, opener, fallback, placeholder, notice }) {
   const dialog = useRef(null);
   const titleId = useId();
   const [query, setQuery] = useState("");
@@ -58,7 +58,7 @@ function RelatedArticlesDrawer({ issue, rows, onClose, opener, fallback }) {
   useEffect(() => {
     const node = dialog.current;
     node.showModal();
-    return () => { node.close(); (opener.current?.isConnected ? opener.current : fallback.current)?.focus({ preventScroll: true }); };
+    return () => { node.close(); (opener?.current?.isConnected ? opener.current : fallback?.current)?.focus({ preventScroll: true }); };
   }, [opener, fallback]);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [result.current, query, sort]);
   const changeQuery = value => { setQuery(value); setPage(1); };
@@ -71,9 +71,11 @@ function RelatedArticlesDrawer({ issue, rows, onClose, opener, fallback }) {
     }
   };
   return createPortal(<dialog ref={dialog} className="media-related-drawer" aria-modal="true" aria-labelledby={titleId} onKeyDown={trapFocus} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <header className="media-related-heading"><div><span>관련 보도 · {rows.length.toLocaleString("ko-KR")}건</span><h2 id={titleId} title={displayHeadline(issue)}>{issue.eventLabel || displayHeadline(issue)}</h2></div><button type="button" className="icon-button" aria-label="관련 기사 닫기" title="닫기" autoFocus onClick={onClose}><X /></button></header>
+    <header className="media-related-heading"><div><span>{placeholder ? "INCAR RADAR" : <>관련 보도 · {rows.length.toLocaleString("ko-KR")}건</>}</span><h2 id={titleId} title={displayHeadline(issue)}>{issue.eventLabel || displayHeadline(issue)}</h2></div><button type="button" className="icon-button" aria-label="관련 기사 닫기" title="닫기" autoFocus onClick={onClose}><X /></button></header>
+    {placeholder || <>
     <div className="media-related-toolbar"><label><Search size={18} aria-hidden="true" /><input aria-label="관련 기사 검색" placeholder="제목·언론사" value={query} onChange={event => changeQuery(event.target.value)} />{query && <button type="button" aria-label="관련 기사 검색 초기화" title="검색 초기화" onClick={() => changeQuery("")}><X size={16} /></button>}</label><AppSelect aria-label="관련 기사 정렬" value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}><option value="latest">최신순</option><option value="oldest">오래된순</option></AppSelect></div>
     <section className="media-related-content" ref={scroll} aria-label="관련 기사 목록">
+      {notice && <p role="status">{notice}</p>}
       <div className="media-related-columns" aria-hidden="true"><span>언론사</span><span>작성일시</span><span>논조</span><span>기사 제목</span></div>
       <ul>{result.rows.map(article => {
         const href = mediaArticleUrl(article), headline = displayHeadline(article);
@@ -84,5 +86,6 @@ function RelatedArticlesDrawer({ issue, rows, onClose, opener, fallback }) {
       {!result.total && <p className="media-related-empty" role="status">검색 결과가 없습니다.</p>}
     </section>
     <footer className="media-related-footer"><span role="status">{result.start}–{result.end} / {result.total.toLocaleString("ko-KR")}건</span><div><button type="button" className="icon-button" aria-label="관련 기사 이전 페이지" title="이전 페이지" disabled={result.current <= 1} onClick={() => setPage(result.current - 1)}><ChevronLeft /></button><AppSelect aria-label="관련 기사 페이지" value={result.current} onChange={event => setPage(Number(event.target.value))}>{Array.from({ length: result.pages }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} / {result.pages}</option>)}</AppSelect><button type="button" className="icon-button" aria-label="관련 기사 다음 페이지" title="다음 페이지" disabled={result.current >= result.pages} onClick={() => setPage(result.current + 1)}><ChevronRight /></button></div></footer>
+    </>}
   </dialog>, document.body);
 }
