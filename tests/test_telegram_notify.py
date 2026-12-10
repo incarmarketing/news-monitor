@@ -95,6 +95,34 @@ class TelegramTests(unittest.TestCase):
         self.history.assert_not_called()
         self.finish.assert_not_called()
 
+    def test_daily_preview_is_not_a_negative_alert_or_a_scheduled_send(self):
+        self.post.return_value.json.return_value["result"]["photo"] = [{"width": 1152}]
+        card = Mock()
+        card.read_bytes.return_value = b"daily"
+        telegram.send_daily_test(card, "2026-12-10-13")
+        self.post.assert_called_once()
+        params = self.post.call_args.kwargs
+        self.assertTrue(self.post.call_args.args[0].endswith("/sendPhoto"))
+        self.assertEqual(params["files"]["photo"][1], b"daily")
+        self.assertEqual(params["data"]["caption"], "[테스트] 일일 언론 동향 · 2026.12.10 13:00")
+        report, monitor = json.loads(params["data"]["reply_markup"])["inline_keyboard"][0]
+        self.assertEqual(report["text"], "보고서 열기")
+        self.assertTrue(report["url"].endswith("/reports/daily/2026-12-10-13.html"))
+        self.assertTrue(monitor["url"].endswith("/dashboard.html?section=monitoring"))
+        self.history.assert_not_called()
+        self.claim.assert_not_called()
+        self.finish.assert_not_called()
+
+    def test_daily_preview_invalid_or_unconfirmed_is_never_retried(self):
+        card = Mock()
+        for edition in ("2026-12-10-00", "../2026-12-10-08", "2026-02-31-13"):
+            with self.assertRaises(ValueError):
+                telegram.send_daily_test(card, edition)
+        self.post.assert_not_called()
+        with self.assertRaisesRegex(SystemExit, "delivery_unconfirmed"):
+            telegram.send_daily_test(card, "2026-12-10-08")
+        self.post.assert_called_once()
+
     def test_no_resend_on_known_success_or_uncertain_result_or_duplicate_claim(self):
         for status in ("success", "pending", "unknown", "failed"):
             self.history.return_value = [{"dedupe_key": KEY, "status": status, "error": "api_403"}]
@@ -215,15 +243,19 @@ class TelegramHandoffTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
         for path in root.glob("*.y*ml"):
             content = path.read_text(encoding="utf-8")
-            if path.name in {"telegram-chat-id.yml", "telegram-sample.yml"}:
+            if path.name in {"telegram-chat-id.yml", "telegram-sample.yml", "telegram-daily-test.yml"}:
                 self.assertIn("github.ref == 'refs/heads/main'", content)
                 self.assertIn("workflow_dispatch", content)
                 self.assertIn(f"[{path.stem}]", content)
                 self.assertIn("secrets.TELEGRAM_BOT_TOKEN", content)
-                if path.name == "telegram-sample.yml":
+                if path.name != "telegram-chat-id.yml":
                     self.assertIn("secrets.TELEGRAM_CHAT_ID", content)
                     self.assertIn("github.run_attempt == '1'", content)
                     self.assertNotIn("negative_watch.py", content)
+                    if path.name == "telegram-daily-test.yml":
+                        self.assertIn("send_daily_test(", content)
+                        self.assertNotIn("send_group_test", content)
+                        self.assertNotIn("schedule:", content)
                 else:
                     self.assertNotIn("TELEGRAM_CHAT_ID", content)
                 self.assertNotIn("SLACK_", content)

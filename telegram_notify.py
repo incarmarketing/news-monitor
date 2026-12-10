@@ -1,4 +1,4 @@
-"""Optional, outbound-only delivery for the negative article watcher."""
+"""Outbound Telegram alerts and explicitly requested group previews."""
 
 from __future__ import annotations
 
@@ -63,31 +63,51 @@ def _deliver(token: str, chat_id: str, method: str, **params) -> tuple[str, str]
     return "unknown", "delivery_unconfirmed"
 
 
-def send_group_test(*, card: Path | None = None) -> None:
-    """Send exactly one synthetic alert without the watcher or the delivery ledger."""
+def _test_group() -> tuple[str, str]:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-[1-9][0-9]*", chat_id):
-        raise SystemExit("Check TELEGRAM_BOT_TOKEN and the negative group TELEGRAM_CHAT_ID.")
+        raise SystemExit("Check TELEGRAM_BOT_TOKEN and the group TELEGRAM_CHAT_ID.")
+    return token, chat_id
+
+
+def _send_test_card(card: Path, caption: str, label: str, url: str, monitor: str) -> None:
+    token, chat_id = _test_group()
+    keyboard = {"inline_keyboard": [[
+        {"text": label, "url": url, "style": "primary"},
+        {"text": "모니터링 열기", "url": monitor},
+    ]]}
+    data = {"chat_id": chat_id, "caption": "[테스트] " + caption,
+            "reply_markup": json.dumps(keyboard, ensure_ascii=False)}
+    status, error = _deliver(token, chat_id, "sendPhoto", data=data,
+                             files={"photo": ("incar-radar.png", card.read_bytes(), "image/png")})
+    if status != "success":
+        raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
+    print("Telegram accepted one test card for the configured group.")
+
+
+def send_daily_test(card: Path, report_id: str) -> None:
+    """Send one archived daily edition without triggering any scheduled deliveries."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-(08|13|18)", report_id):
+        raise ValueError("Expected YYYY-MM-DD-HH for a published daily report.")
+    issue = datetime.strptime(report_id, "%Y-%m-%d-%H")
+    base = "https://incarmarketing.github.io/news-monitor/"
+    _send_test_card(card, f"일일 언론 동향 · {issue:%Y.%m.%d %H:00}", "보고서 열기",
+                    f"{base}reports/daily/{report_id}.html", f"{base}dashboard.html?section=monitoring")
+
+
+def send_group_test(*, card: Path | None = None) -> None:
+    """Send exactly one synthetic alert without the watcher or the delivery ledger."""
     monitor = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
     if card is not None:
         article_url = "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"
-        keyboard = {"inline_keyboard": [[
-            {"text": "기사 원문 보기", "url": article_url, "style": "primary"},
-            {"text": "모니터링 열기", "url": monitor},
-        ]]}
-        data = {
-            "chat_id": chat_id,
-            "caption": "[테스트] 신규 경보가 아닙니다. 11월 30일 수집 당시 제목과 예시 수치를 사용했습니다. 원문 제목은 12월 1일 수정됐습니다.",
-            "reply_markup": json.dumps(keyboard, ensure_ascii=False),
-        }
-        status, error = _deliver(token, chat_id, "sendPhoto", data=data,
-                                 files={"photo": ("incar-radar.png", card.read_bytes(), "image/png")})
-    else:
-        now = datetime.now(timezone(timedelta(hours=9)))
-        article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
-        status, error = send_message(token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),
-                                     monitor, button_text="모니터링 열기")
+        return _send_test_card(card, "신규 경보가 아닙니다. 11월 30일 수집 당시 제목과 예시 수치를 사용했습니다. 원문 제목은 12월 1일 수정됐습니다.",
+                               "기사 원문 보기", article_url, monitor)
+    token, chat_id = _test_group()
+    now = datetime.now(timezone(timedelta(hours=9)))
+    article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}
+    status, error = send_message(token, chat_id, "[테스트] " + alert_text(article, now.isoformat()),
+                                 monitor, button_text="모니터링 열기")
     if status != "success":
         raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
     print("Telegram accepted one test alert for the configured group.")
