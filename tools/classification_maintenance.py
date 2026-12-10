@@ -6,6 +6,7 @@ import argparse
 import copy
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -87,13 +88,44 @@ def is_protected(row, article, feedback_applied):
         feedback_applied or raw.get("_feedback_applied") or raw.get("_duplicate_of")
         or row.get("own_mentioned") or analyzer.has_own_evidence(article)
         or row.get("category") in {"own", "sponsorship"}
-        or row.get("tone") == "negative" or row.get("alert_eligible")
+        or row.get("tone") != "neutral" or row.get("alert_eligible") or row.get("clipping_recommended")
         or row.get("negative_target") == "own"
-        or raw.get("_tone") == "negative" or raw.get("tone") == "negative"
+        or any(value not in (None, "", "neutral") for value in
+               (raw.get("_tone"), raw.get("tone"), context.get("tone")))
         or raw.get("own_mentioned") or context.get("own_mentioned")
-        or context.get("tone") == "negative" or context.get("alert_eligible")
+        or any(source.get("alert_eligible") or source.get("negative_target") == "own"
+               or source.get("clipping_recommended") for source in (raw, context))
         or str(row.get("classification_provider") or "").startswith("manual")
     )
+
+
+def supported_exclusion(article, context):
+    """Live relevance rules are broader than the evidence allowed for a historical edit."""
+    if (context.get("category") != "other" or context.get("tone") != "neutral"
+            or context.get("own_mentioned") or context.get("alert_eligible")
+            or context.get("negative_target") not in (None, "none")
+            or context.get("review_required") or context.get("clipping_recommended")):
+        return False
+    title = analyzer.source_headline(article)
+    lead = analyzer.original_article_lead(article)
+    if not title or not lead:
+        return False
+    text = title + " " + lead
+    if re.search(r"보험료|보험금|보험상품|보험계약|보험사기|보험판매|보험영업|보장성|보장한도|실손|약관|설계사|"
+                 r"보험대리점|방카슈랑스|과징금|영업정지|제재|정보\s*유출|불완전판매|부당승환", text):
+        return False
+    # A financial story without insurance content, or a team in a match.
+    # Membership, donations, group events and affiliated firms need review.
+    if (re.search(r"은행|증권사|대출중개법인", title)
+            and re.search(r"대출|여신|주식|투자자|계좌|증권|예금", lead)
+            and not re.search(r"보험|생보|손보|(?<![A-Za-z])GA(?![A-Za-z])", text, re.I)
+            and not analyzer.contains_competitor_word(text)):
+        return True
+    sport = r"프로배구|[Vv][- ]?리그|셧아웃|승점|세트\s*스코어|\d+연승|\d+연패|\d+점|득점|외인|외국인\s*선수"
+    return bool(re.search(sport + r"|완파|역전승|미들블로커|경기\s*결과", title)
+                and re.search(sport, lead)
+                and re.search(r"배구|구단|선수|경기|세트|득점|외인|셧아웃|[Vv][- ]?리그", text)
+                and not re.search(r"영업|계약|투자|주가|주식|스폰서|후원|실적|매출|상품|손실|자본", text))
 
 
 def source_role_patch(row, article, reason):
@@ -126,6 +158,8 @@ def source_role_patch(row, article, reason):
 def insurance_subject_patch(row, article, context):
     """Only re-label neutral GA/insurer rows; never change tone or alert scope."""
     subject = analyzer.insurance_subject_category(article)
+    if analyzer.is_routine_ga_channel_performance_article(article):
+        subject = analyzer.routine_ga_channel_performance_category(article)
     if (row.get("category") not in {"industry", "competitor"}
             or subject not in {"industry", "competitor"} or subject == row.get("category")
             or context.get("category") != subject or row.get("tone") != "neutral"
@@ -173,9 +207,9 @@ def build_plan(rows, feedback_index, gate=None):
         patch = None
         family = ""
         if not guard:
-            if reason:
+            if reason and row.get("category") not in {"other", "exclude"} and supported_exclusion(article, context):
                 patch, family = source_role_patch(row, article, reason), "source_role"
-            else:
+            elif not reason:
                 patch = insurance_subject_patch(row, article, context)
                 family = "insurance_subject" if patch else ""
         family_passed = gate is None or (gate.get("common", {}).get("passed") is True
@@ -197,6 +231,8 @@ def build_plan(rows, feedback_index, gate=None):
         )
         if semantic_change:
             evidence_status = source_evidence_status(row, article, before, after, manual)
+            if reason and not guard and not patch and evidence_status == "source_review":
+                evidence_status = "exclusion_review"
             reviews.append({
                 "id": row["id"], "article_hash": row.get("article_hash"),
                 "title": row.get("title"), "link": row.get("link"), "source": row.get("source"),
@@ -241,6 +277,8 @@ def source_evidence_status(row, article, before, after, manual=False):
 
 
 def review_reason(article, context, evidence_status):
+    if evidence_status == "exclusion_review":
+        return "업종 제외 근거가 자동 정정 요건에 미달합니다. 원문에서 실제 보험업 참여 여부를 확인하세요."
     if evidence_status == "manual_protected":
         return "운영자가 지정한 분류를 유지하며 자동 보정에서 제외합니다."
     if evidence_status == "original_required":
@@ -372,6 +410,7 @@ def write_report(path, report):
         "## Classification Maintenance\n\n"
         f"- Status: {report.get('status')}\n"
         f"- Scanned: {report.get('row_count', 0)}\n"
+        f"- Eligible repairs before the volume limit: {report.get('candidate_count', 0)}\n"
         f"- Corrected: {report.get('applied_count', 0)}\n"
         f"- Review candidates (not confirmed errors): {report.get('review_count', 0)}\n"
         f"- Protected: {report.get('protected_count', 0)}\n"

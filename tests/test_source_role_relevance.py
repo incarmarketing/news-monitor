@@ -6,6 +6,61 @@ import insurance_scope
 
 
 class SourceRoleRelevanceTests(unittest.TestCase):
+    def assert_scope(self, title, lead, category, tone):
+        ctx = analyzer.apply_context_safety_guardrails(dict(title=title, description=lead))
+        self.assertEqual((ctx["category"], ctx["tone"]), (category, tone), title)
+        self.assertFalse(ctx["alert_eligible"])
+
+    def test_actions_outweigh_coincidental_terms(self):
+        for title, lead, category, tone in (
+            ("시청, 공공 공사손해보험 의무가입 확대", "", "regulation", "caution"),
+            ("보험사 위험관리 정보 금융당국 공시체계 개편", "", "regulation", "caution"),
+            ("금감원, GA 위탁 관리 강화 주문", "", "regulation", "caution"),
+            ("보험사 가용자본 3조 감소, 건전성 악화", "", "industry", "caution"),
+            ("손보사 킥스 2분기째 하락", "", "industry", "caution"),
+            ("교보생명 후순위채 수요예측 미달", "", "industry", "caution"),
+            ("한화손보 보험사기 예방 공로로 금감원장상 수상", "", "industry", "neutral"),
+            ("표준해약공제액과 계약체결비용 비교", "", "regulation", "neutral"),
+            ("계약체결비용 표준해약공제액 이내로 한도 축소", "", "regulation", "caution"),
+            ("GA 계약체결비용 표준해약공제액 상한 파장", "", "regulation", "caution"),
+            ("태풍에 차량 수백 대 침수", "손해보험사 10곳에 피해 접수 356대", "industry", "caution"),
+            ("은행 뉴스브리핑, 은행권 현황", "한화손해보험이 농가 전용 화재보험을 출시했다.", "industry", "neutral"),
+            ("유통업계 납품대금 정산 기한", "지급보증보험: 계약상의 지급을 보장하는 보험", "other", "neutral"),
+        ):
+            with self.subTest(title=title):
+                self.assert_scope(title, lead, category, tone)
+
+    def test_unverified_or_replaced_body_cannot_supply_court_finding(self):
+        from article_body import replace_source_fields
+        title = "보험료 환급, 해지권 소멸 기준은?"
+        url = "https://example.com/story"
+        row = replace_source_fields({"link": url}, title=title, description=title,
+                                    body="대법원 판결로 해지권 소멸이 확인됐다.", method="explicit_body", source_url=url)
+        raw = dict(row["raw"], link=url)
+        article = dict(title=title, link=url, body=row["body"], raw=raw, description=title)
+        self.assertEqual(analyzer.insurance_headline_focus(article), ("regulation", "caution"))
+        for change in (dict(link=url + "/different"), dict(body="대법원 판결: 변경된 본문"),
+                       dict(raw={**raw, "_body_scope": {}})):
+            self.assertNotEqual(analyzer.insurance_headline_focus({**article, **change}), ("regulation", "caution"))
+
+    def test_channel_caption_does_not_override_named_subject(self):
+        self.assertFalse(analyzer._digest_insurance_product(
+            "[은행 단신] B은행 자산 보고서 발간",
+            "우리손해보험은 농가 화재보험을 마련했고, 우리캐피탈은 원금 상환을 유예했다. □ B은행 현황"))
+        for subject, expected in (("삼성생명", "industry"), ("KB라이프", "industry"),
+                                  ("삼성생명금융서비스", "competitor"), ("가온에셋", "competitor")):
+            title = f"[1월 GA 생보사 실적 M/S] {subject}…상위 세 곳 비중 확대"
+            self.assert_scope(title, "", expected, "neutral")
+        self.assert_scope("[2월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 15.3% 독주", "", "own", "positive")
+
+    def test_reversals_and_real_accidents_are_not_guidance(self):
+        for title in ("공공 공사손해보험 의무가입 확대 철회", "공사손해보험 가입 의무 없어",
+                      "보험사 공사손해보험 특약 보장 확대", "금융당국 보험사 공시체계 개편설 부인"):
+            self.assertIsNone(insurance_scope.insurance_measure(title, "", carrier=False, ga=False))
+        for title in ("보험사기 방지 포상 취소, 사기 혐의 기소", "삼성화재 보험사기 예방 수상 뒤 제재"):
+            self.assertIsNone(insurance_scope.insurance_measure(title, "", carrier=True, ga=False))
+        self.assertNotEqual(analyzer._insurer_financial_tone("보험사 지급여력비율 하락 뒤 회복"), "caution")
+
     def test_sales_inspections_are_not_workshops_or_volume_checks(self):
         for title, lead, category, tone in (
             ("당국, 단기납 종신보험 판매 현장점검", "", "regulation", "caution"),

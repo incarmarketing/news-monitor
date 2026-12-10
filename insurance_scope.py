@@ -415,8 +415,87 @@ def product_language(title: str) -> bool:
                 or ("연금" in title and re.search(r"목돈|평생|장수|\d+세까지", title)))
 
 
+def non_insurance_reference(title: str, lead: str) -> bool:
+    """A glossary entry or a separate past transaction is not the headline event."""
+    if re.search(r"보험|손보|생보|계약자|보상|보장|배상|금융지주|금융그룹", title):
+        return False
+    if (re.search(r"납품|대금|정산|유통", title)
+            and re.match(r"\s*(?:☞|※|용어\s*설명)?\s*(?:지급)?보증보험\s*[:：]", lead)
+            and not re.search(r"가입\s*의무|의무\s*가입|발급\s*거절|보험금\s*지급", lead)):
+        return True
+    return bool(re.search(r"(?:전자|반도체|제조사|통신사).{1,28}인수", title)
+                and re.search(r"(?:손해보험|화재|생명)(?:은|는).{1,50}보험사.{0,55}인수.{0,12}(?:했다|맺었다)", lead)
+                and not re.search(r"공동|참여|투자금|지분\s*투자|자금\s*지원|컨소시엄에", lead))
+
+
+def insurance_measure(title: str, lead: str, *, carrier: bool, ga: bool) -> tuple[str, str] | None:
+    """Distinguish binding measures and realized harm from guidance or recognition."""
+    adverse = re.search(r"과징금|과태료|제재|징계|위반|수사|기소|검거|적발된|피해자|편취|혐의", title)
+    cancelled = re.search(r"철회|무산|부인|사실무근|오보|계획\s*없|미확정|확정된\s*바\s*없|취소|백지화", title)
+    if (re.search(r"정보.{0,9}(?:유출|털렸|탈취)", title) and re.search(r"보상|배상", title)
+            and re.search(r"보험업계|배상책임보험|보험사", lead)
+            and re.search(r"법정\s*최저|보상\s*한도|보장\s*부족|보상\s*공백", lead)
+            and not cancelled and not _AUTHORITY.search(title)):
+        return "industry", "caution"
+    if (not adverse and carrier and re.search(r"보험\s*사기.{0,9}(?:예방|방지|차단)", title)
+            and re.search(r"수상|공로|포상|표창|시상식", title)
+            and not re.search(r"실패|미흡|부실|논란|부정\s*수상|취소|환수|(?:등록|영업|업무)\s*정지", title)):
+        return "industry", "neutral"
+    if cancelled or adverse:
+        return None
+    if (re.search(r"폭우|폭설|폭풍|태풍|우박|침수|산불", title)
+            and re.search(r"(?:손해보험사|손보사|보험업계|보험사).{0,45}(?:피해|접수).{0,58}\d[\d,]{2,}\s*(?:건|대)", lead)
+            and not re.search(r"모의|훈련|예방|대비|가정|전망|예상", title)):
+        return "industry", "caution"
+    if (re.search(r"(?:생보|손보|보험)\s*(?:업계\s*)?사회공헌(?:협의회|위원회)", title)
+            and re.search(r"보급|협약|지원|기부|후원|기탁", title)):
+        return "industry", "neutral"
+    if (carrier and not ga and not _AUTHORITY.search(title)
+            and re.search(r"성장\s*전략|경영\s*전략|사업\s*계획", title)
+            and not re.search(r"논란|규제|위기|부실|악화|손실|중단|적자|정지|부담|갈등|난항|부진|실패", title)):
+        return "industry", "neutral"
+    if _AUTHORITY.search(title):
+        if (re.search(r"보험\s*(?:사|업|권|감독)|보험\s*대리점", title) or ga):
+            if (re.search(r"(?:공시|공개)(?:\s*체계|\s*제도|\s*기준)?.{0,12}(?:개편|강화|손질|의무)", title)
+                    or re.search(r"(?:위탁|수탁|관리\s*책임).{0,20}(?:관리\s*)?(?:주문|지시|점검|강화|촉구)", title)):
+                return "regulation", "caution"
+            if (re.search(r"인사|인선|부서장\s*교체", title)
+                    and not re.search(r"현장\s*검사|압수|관리\s*강화|부당|논란", title)):
+                return "regulation", "neutral"
+        if "계약체결비용" in title and re.search(r"산식|기준|예시|한도|상한", title):
+            return "regulation", "caution"
+    if re.search(r"공사\s*손해보험|건설공사.{0,10}손해보험", title):
+        public = re.search(r"공공|지자체|정부|(?:^|\s)[가-힣]{2,6}(?:시|도|군|구)(?:청)?[,·]", title)
+        if (re.search(r"의무\s*가입|가입\s*의무|의무화", title)
+                or (public and "확대" in title and not re.search(r"상품|혜택|특약|보장\s*확대", title))):
+            if not re.search(r"검토|희망|자율|면제|제안|해야|권고|의무.{0,6}(?:없|아니)", title):
+                return "regulation", "caution"
+    if (re.search(r"보험료|해지환급금", title) and re.search(r"해지권|해지\s*시한", title)
+            and re.search(r"소멸|환급\s*불가|못\s*받", title + " " + lead)
+            and re.search(r"대법원|법원.{0,24}판결", title + " " + lead)):
+        return "regulation", "caution"
+    if ga and re.search(r"공통비|계약체결비용", title) and re.search(r"공제|분담", title) and re.search(
+            r"갈등|이견|평행선|논란|대립", title):
+        return "regulation", "caution"
+    if "표준해약공제액" in title and "계약체결비용" in title:
+        if re.search(r"제동|한도|상한|개정|의무|축소|규제|강화|파장", title):
+            return "regulation", "caution"
+        if re.search(r"비교|차이|동일|산정\s*(?:예시|방법)", title) and not re.search(r"반발|갈등|논란|기한", title):
+            return "regulation", "neutral"
+    if (re.search(r"유지관리\s*수수료", title) and re.search(r"서비스|안내|문답", title)
+            and not re.search(r"의무|금지|부당|미지급|반대|피해|부담|갈등|준수", title + " " + lead)):
+        return "regulation", "neutral"
+    if (re.search(r"설계사.{0,10}(?:교체|변경|바꾸)", title) and re.search(r"불편|불만|별따기|거부|어렵", title)
+            and not _AUTHORITY.search(title)):
+        return "industry", "caution"
+    return None
+
+
 def reported_event(title: str, lead: str, *, carrier: bool, carrier_actor: bool, ga: bool) -> tuple[str, str] | None:
     """Separate an actual operating result from the sales channel or a regulatory backdrop."""
+    measure = insurance_measure(title, lead, carrier=carrier, ga=ga)
+    if measure:
+        return measure
     if (_AUTHORITY.search(title) or _POLICY.search(title) or _REVERSED.search(title)
             or re.search(r"전산\s*훈련|가상\s*시나리오|영업\s*정지|등록\s*취소|보험업법", title)):
         return None

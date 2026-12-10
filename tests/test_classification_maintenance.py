@@ -58,6 +58,33 @@ class MaintenanceTests(unittest.TestCase):
                 self.assertEqual(plan["candidate_count"], 0)
                 self.assertEqual(plan["protected_count"], 1)
 
+    def test_no_automatic_downgrade_of_caution_clips_or_mixed_cache(self):
+        for change in (dict(tone="positive"), dict(tone="caution"), dict(clipping_recommended=True),
+                       dict(raw={"_ai_context": {"tone": "caution"}}), dict(raw={"alert_eligible": True})):
+            with self.subTest(change=change):
+                plan = maintenance.build_plan([{**noise_row(), **change}], {})
+                self.assertEqual((plan["candidate_count"], plan["protected_count"]), (0, 1))
+
+    def test_source_exclusion_requires_approved_subject_and_neutral_classification(self):
+        context = {"category": "other", "tone": "neutral", "own_mentioned": False, "alert_eligible": False}
+        sport = dict(title="프로배구 KB손보 셧아웃 승리", description="선수들의 활약으로 3연승을 이어갔다.")
+        self.assertTrue(maintenance.supported_exclusion(sport, context))
+        for change in (dict(tone="caution"), dict(category="industry"), dict(review_required=True),
+                       dict(own_mentioned=True), dict(alert_eligible=True)):
+            self.assertFalse(maintenance.supported_exclusion(sport, {**context, **change}))
+        for change in (dict(description=""), dict(description="V리그 선수들의 보험금 청구는 별개다."),
+                       dict(description="연승 후 구단 후원 계약도 따냈다.")):
+            self.assertFalse(maintenance.supported_exclusion({**sport, **change}, context))
+        event = dict(title="금융그룹 콘서트 개최", description="보험사 고객을 초청한 문화행사다.")
+        self.assertFalse(maintenance.supported_exclusion(event, context))
+
+    def test_source_rule_alone_cannot_rewrite_an_existing_classification(self):
+        row = {**noise_row(), "title": "KB금융, 크리스마스 콘서트 개최",
+               "raw": {"description": "KB손해보험 고객을 초청해 문화행사를 열었다."}}
+        result = maintenance.build_plan([row], {})
+        self.assertEqual(result["repairs"], [])
+        self.assertEqual(result["review_count"], 1)
+
     def test_material_insurance_subject_is_not_excluded(self):
         row = noise_row()
         row["raw"]["description"] += " 방카슈랑스 보험계약자 보호와 보험금 지급에 대한 내용이다."

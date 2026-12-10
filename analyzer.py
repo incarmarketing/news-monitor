@@ -434,7 +434,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r77"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r80"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -784,7 +784,8 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
             contract = build_classification_contract(article, result)
         elif (not contract["classification_decision_path"]["matched_rule_keys"]
                 and _passive_stock_listing(article)):
-            result.update(category="industry", tone="neutral", own_mentioned=False, negative_target="none",
+            result.update(category="other" if _GENERAL_MARKET_LIST.search(source_headline(article)) else "industry",
+                          tone="neutral", own_mentioned=False, negative_target="none",
                           provider="rules:market-listing", clipping_recommended=False, clipping_reason="",
                           reason="시황의 종목 나열이며 제목이나 등락률 선두에 당사가 없습니다.",
                           evidence=source_headline(article)[:500])
@@ -1588,10 +1589,14 @@ def _insurer_financial_tone(title: str) -> str | None:
         return "caution"
     if re.search(r"흑자\s*전환|적자\s*(?:폭\s*)?(?:축소|해소|탈출)|손실.{0,10}(?:축소|감소|만회)", title):
         return None
+    if (re.search(r"(?:지급\s*여력|가용\s*자본|자본\s*여력|건전성|킥스|K-?ICS).{0,32}"
+                  r"(?:하락|감소|악화|급락|급감|증발|뒷걸음|↓)|후순위채.{0,18}(?:미달|유찰)", title, re.I)
+            and not re.search(r"회복|반등|개선|방어|해소|오보|부인|전망|우려에\s*선제|감소\s*폭\s*축소|하락\s*아니", title)):
+        return "caution"
     if re.search(r"순손실|적자\s*(?:전환|지속|확대)|매각\s*무산|"
                  r"(?:실적|매출|수익|손보사|생보사).{0,30}역성장|투자(?:손익|수익)?\s*꺾였|"
                  r"적자.{0,14}(?:후순위채|자본확충|유상증자)|사업\s*철수.{0,15}실적\s*방어|"
-                 r"(?:CSM|순이익|영업이익|보험손익|순익|이익률|지급여력).{0,18}(?:감소|하락|급감|악화|↓)|"
+                 r"(?:CSM|순이익|영업이익|보험손익|순익|이익률).{0,18}(?:감소|하락|급감|악화|↓)|"
                  r"(?:실손|비급여).{0,12}손실.{0,12}(?:키우|늘어|확대)", title):
         return "caution"
     if (re.search(r"신계약\s*(?:건수|단가|규모)", title)
@@ -1728,7 +1733,8 @@ def insurance_headline_focus(article: dict) -> tuple[str, str] | None:
     if deterministic_risk.OWN_PATTERN.search(title) or re.search(_VOLLEYBALL + r"|프로야구|선수단|경기장|시구|농구|스폰서|연예", title, re.I):
         return None
     ga = bool(_GA_SUBJECT.search(title))
-    carrier = any(name in title for name in _INSURER_SUBJECTS)
+    carrier = any(name in title for name in _INSURER_SUBJECTS) or bool(
+        re.search(r"(?<![가-힣])메트라이프(?=[,·\s])", title))
     material = bool(_INSURANCE_BUSINESS.search(title)) or carrier
     regulator = bool(re.search(r"금감원|금융위(?:원회)?|금융감독원|금융당국", title))
     lead = original_article_lead(article)
@@ -1747,6 +1753,22 @@ def insurance_headline_focus(article: dict) -> tuple[str, str] | None:
         return "regulation", "caution"
     if insurance_scope.aggregate_ga_performance(title):
         return "industry", _aggregate_ga_tone(title)
+    if _digest_insurance_product(title, lead):
+        return "industry", "neutral"
+    if (not carrier and not ga and not regulator and not material
+            and insurance_scope.non_insurance_reference(title, lead)):
+        return "other", "neutral"
+    if re.search(r"보험료|해지환급금", title) and "해지" in title:
+        # A DB replay keeps the source stamp in raw. Never pair a newer title
+        # or edited content with the evidence from an older article.
+        raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+        body = article.get("body") or article.get("content")
+        if body and (deterministic_risk.article_body.verified_body(article)
+                     or (not article.get("_body_scope") and body == (raw.get("body") or raw.get("content"))
+                         and raw.get("title") == article.get("title")
+                         and raw.get("link") == article.get("link")
+                         and deterministic_risk.article_body.verified_body(raw))):
+            lead = body[:360]
     subject = _OPERATING_SUBJECT.match(title)
     carrier_actor = bool(subject and not subject["ga"] and carrier)
     event = insurance_scope.reported_event(
@@ -2398,6 +2420,16 @@ def _incidental_sector_role(headline: str, lead: str, text: str) -> str:
     return ""
 
 
+def _digest_insurance_product(title: str, lead: str) -> bool:
+    # In roundups a portal excerpt may describe a different item from the headline.
+    if re.search(r"캐피탈|증권사|카드사|(?:^|\s)[□■◆▶]\s*\S+은행", lead):
+        return False
+    return bool(re.search(r"브리핑|단신|오늘의\s*은행|금융권\s*소식", title)
+                and re.search(r"(?:손해보험|손보|생명|화재)(?:은|는|이|가)\s+[^.!?]{0,45}보험(?:을|상품을)\s*"
+                              r"(?:마련|출시|선보|판매|제공)", lead)
+                and not re.search(r"논란|사고|피해|부당|제재|철회|취소|위반", title + " " + lead))
+
+
 def source_role_noise_reason(article: dict) -> str:
     """Require a non-insurance subject and role evidence, never query metadata."""
     text = original_article_text(article)
@@ -2408,6 +2440,8 @@ def source_role_noise_reason(article: dict) -> str:
         return ""
     headline = source_headline(article) or title
     lead = original_article_lead(article)
+    if _digest_insurance_product(headline, lead):
+        return ""
     incidental = _nonbusiness_format(headline, lead, text) or _incidental_sector_role(headline, lead, text)
     if incidental:
         return incidental
@@ -3318,6 +3352,7 @@ _OWN_CLOSING_PRICE_LEADER = re.compile(
 _COMPANY_SUBJECT = re.compile(r"^(?:\[[^\]]+\]\s*)*인카금융(?:서비스)?(?:[,，\s]|[은는이가]\s)")
 
 
+_GENERAL_MARKET_LIST = re.compile(r"오늘의\s*메모\s*\[|(?:MVP|리스트).{0,22}(?:종목|주식|\d+선)", re.I)
 _MARKET_ROUNDUP = re.compile(r"마감시황|업앤다운|보험주\s*(?:종가|시황|등락|상승|하락|\d+\s*종목)")
 
 
@@ -3331,16 +3366,18 @@ def _market_title_subject(article: dict) -> bool:
 
 def _passive_stock_listing(article: dict) -> bool:
     """Exclude only stock commentary. Keep the unmodified source available to the risk engine."""
-    if not _MARKET_ROUNDUP.search(str(article.get("title") or "")):
-        return False
     title = source_headline(article)
+    general = _GENERAL_MARKET_LIST.search(title)
+    if not general and not _MARKET_ROUNDUP.search(str(article.get("title") or "")):
+        return False
     if deterministic_risk.OWN_PATTERN.search(title):
         return False
     mentions = [s for s in deterministic_risk.source_sentences(article)
                 if deterministic_risk.OWN_PATTERN.search(s)]
     if not mentions or not re.search(r"보험|손보|생보|상장\s*GA|인카금융", title + " " + " ".join(mentions)):
         return False
-    return all(re.search(r"%|종목|종가|거래일|주가|등락|상승|하락|급등|급락|보합|반등|오름세|낙폭|[↑↓]", s)
+    return all((re.search(r"%|종목|종가|거래일|주가|등락|상승|하락|급등|급락|보합|반등|오름세|낙폭|[↑↓]", s)
+                or (general and "주권변경상장" in s and "·" in s))
                and not re.search(r"제재|위반|과징금|영업정지|사기|불법|혐의|횡령|부실|피해|해킹|유출|징계|"
                                  r"공시|실적|목표가|투자의견|매출|영업이익|순이익|기부|수상|협약|계약\s*체결", s)
                for s in mentions)
@@ -3490,7 +3527,7 @@ _RANK_MEASURES = (
     r"점유율|연속|압도적|독보적|나란히|공동|전월\s*대비|안팎|수직)\s*){0,8}"
 )
 _OWN_RANK_DOWN = re.compile(_RANK_MEASURES + r"(?:급락|하락|밀려|내려앉|후퇴|부진|감소|급감|추락|최하위|↓)")
-_OWN_RANK_UP = re.compile(_RANK_MEASURES + r"(?:1위|선두(?!권)|선두권\s*형성|수성|탈환|도약|급등|상승|껑충|굳히기|호실적|증가|회복|↑)")
+_OWN_RANK_UP = re.compile(_RANK_MEASURES + r"(?:1위|선두(?!권)|선두권\s*형성|독주(?!권)|수성|탈환|도약|급등|상승|껑충|굳히기|호실적|증가|회복|↑)")
 
 
 def _aggregate_ga_tone(title: str) -> str:
@@ -3534,6 +3571,9 @@ def routine_ga_channel_performance_category(article: dict) -> str:
         r"^\s*\[[^]]{0,22}\bGA\s+(?:생보|손보)사?\s*(?:실적\s*)?M/?S\]\s*([^….,·\s]+)", title, re.I
     )
     if agency_table:
+        # A carrier can lead the table even when the publisher reverses the label.
+        if agency_table[1] in _INSURER_SUBJECTS:
+            return "industry"
         return "own" if deterministic_risk.OWN_PATTERN.fullmatch(agency_table[1]) else "competitor"
     # Labels can be reversed. Prefer the subject shared by publisher and RSS
     # over a denominator only the full article carries.

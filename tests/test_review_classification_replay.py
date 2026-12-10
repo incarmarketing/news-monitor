@@ -135,6 +135,30 @@ class ReplayReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 first_pass_cohort(old, {2: row}, {2: broken})
 
+    def test_new_collection_requires_actual_time_and_unseen_identity(self):
+        def article(i, when="2026-12-10T02:00:00+00:00", **changes):
+            return {**dict(article_hash=str(i), title=f"제목{i}", link=f"link{i}",
+                           report_date="2026-12-10", created_at=when), **changes}
+
+        prior = {1: article(1, report_date="2026-12-09")}
+        rows = {3: article(3, "2026-12-10T01:49:57Z"), 4: article(4, link="link2#copy"),
+                5: article(5, raw={"_duplicate_of": 1}), 6: article(6), 7: article(7, title="제목3")}
+        def select(cutoff, batches):
+            preds = {i: dict(article_hash=r["article_hash"], manual=False, feedback_matched=False,
+                             source_sha256=input_fingerprint(r)) for i, r in rows.items()}
+            return first_pass_cohort(prior, rows, preds, collected_after=cutoff, seen_batches=batches)
+
+        batches = [{2: article(2)}]
+        cutoff = "2026-12-10T10:49:57+09:00"
+        kept, manifest = select(cutoff, batches)
+        self.assertEqual(list(kept), [6])
+        self.assertEqual(manifest["excluded"], {"before_collection_cutoff": 1, "overlap": 2, "duplicate": 1})
+        self.assertNotEqual(manifest, select(cutoff, [{2: article(2, source="changed")}])[1])
+        for invalid in ("2026-12-10T11:00:00", "", None):
+            with self.assertRaises(ValueError):
+                rows[6]["created_at"] = invalid
+                select(cutoff, batches)
+
     def test_late_manual_and_old_copies_cannot_make_an_earlier_alias_blind(self):
         old = {1: dict(article_hash="old", title="기존 기사", link="old", report_date="2026-12-09")}
         row = dict(article_hash="a", title="새 보도", link="new", report_date="2026-12-10")

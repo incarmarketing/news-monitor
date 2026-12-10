@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -148,12 +148,26 @@ def _identities(key, row):
     return identities
 
 
-def first_pass_cohort(prior, rows, predictions):
+def _instant(value):
+    stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("Collection timestamps must include the time zone")
+    return stamp.astimezone(timezone.utc)
+
+
+def first_pass_cohort(prior, rows, predictions, *, collected_after=None, seen_batches=()):
     """Select in ID order without looking at predicted labels, and lock even the excluded inputs."""
     if not prior or not rows or rows.keys() != predictions.keys():
         raise ValueError("Incomplete first-pass input")
     cutoff = max(date.fromisoformat(row["report_date"]) for row in prior.values())
     seen = {token for key, row in prior.items() for token in _identities(key, row)}
+    cutoff_time = _instant(collected_after) if collected_after is not None else None
+    fingerprints = []
+    for batch in seen_batches:
+        if not batch:
+            raise ValueError("Empty prior review batch")
+        fingerprints.append(input_fingerprint(batch))
+        seen.update(token for key, row in batch.items() for token in _identities(key, row))
     cohort, excluded = {}, Counter()
     eligible = []
     # An old or manually labelled copy may arrive under a later ID.
@@ -166,6 +180,10 @@ def first_pass_cohort(prior, rows, predictions):
         identities = _identities(key, row)
         if date.fromisoformat(row["report_date"]) <= cutoff:
             excluded["old"] += 1
+        elif cutoff_time and _instant(row.get("created_at")) <= cutoff_time:
+            excluded["before_collection_cutoff"] += 1
+        elif (row.get("raw") or {}).get("_duplicate_of"):
+            excluded["duplicate"] += 1
         elif item["manual"] or item["feedback_matched"] or (row.get("raw") or {}).get("_feedback_applied"):
             excluded["manual"] += 1
         elif len(identities) < 4:
@@ -188,6 +206,10 @@ def first_pass_cohort(prior, rows, predictions):
                 "excluded": dict(excluded), "prior_sha256": input_fingerprint(prior),
                 "input_sha256": input_fingerprint(rows), "cohort_sha256": input_fingerprint(cohort),
                 "predictions_sha256": input_fingerprint(predictions)}
+    if cutoff_time:
+        manifest["collected_after"] = cutoff_time.isoformat()
+    if fingerprints:
+        manifest["seen_batches_sha256"] = sorted(fingerprints)
     return cohort, manifest
 
 
@@ -229,10 +251,15 @@ def main():
     parser.add_argument("--expected-rows", type=int, required=True)
     parser.add_argument("--first-pass-after", type=Path, metavar="PRIOR_SNAPSHOT",
                         help="Lock a new blind cohort at export; verify zero disagreements on the same replay")
+    parser.add_argument("--collected-after", help="Also require created_at later than this timezone-aware timestamp")
+    parser.add_argument("--exclude-seen", type=Path, action="append", default=[], metavar="SNAPSHOT",
+                        help="Exclude all identities seen in a prior batch, even on the same report day")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--export", type=Path)
     mode.add_argument("--reviewed", type=Path)
     args = parser.parse_args()
+    if (args.collected_after is not None or args.exclude_seen) and not args.first_pass_after:
+        parser.error("Collection cutoffs and batch exclusions require --first-pass-after")
     rows = read_index(sorted(args.snapshot.glob("page-*.jsonl")))
     predictions = read_index([args.replay])
     if (not rows or len(rows) != args.expected_rows or rows.keys() != predictions.keys()
@@ -242,7 +269,9 @@ def main():
         parser.error("Snapshot and replay are incomplete or do not match")
     if args.first_pass_after:
         prior = read_index(sorted(args.first_pass_after.glob("page-*.jsonl")))
-        rows, manifest = first_pass_cohort(prior, rows, predictions)
+        batches = (read_index(sorted(p.glob("page-*.jsonl"))) for p in args.exclude_seen)
+        rows, manifest = first_pass_cohort(prior, rows, predictions, collected_after=args.collected_after,
+                                           seen_batches=batches)
         predictions = {key: predictions[key] for key in rows}
         lock = args.replay.parent / ("first-pass-" + manifest["input_sha256"] + ".json")
         if args.export:
