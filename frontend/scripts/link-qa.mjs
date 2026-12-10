@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const DEFAULT_BASE_URL = "https://incarmarketing.github.io/news-monitor/";
 const rawBaseUrl = process.env.LINK_QA_BASE_URL || DEFAULT_BASE_URL;
@@ -102,18 +103,18 @@ function notificationDateSlot(row) {
   return null;
 }
 
-function validateNotification(row) {
+export function validateNotification(row, reject) {
   const id = row.id || "";
   const type = String(row.message_type || row.type || "");
   const title = String(row.title || "");
   const link = String(row.link_url || row.link || "").trim();
   if (String(row.status || "").toLowerCase() !== "success") return;
   if (!link) {
-    pushFailure("notification_link_missing", { id, type, title });
+    reject("notification_link_missing", { id, type, title });
     return;
   }
   if (isLocalLink(link)) {
-    pushFailure("notification_link_local", { id, type, title, link });
+    reject("notification_link_local", { id, type, title, link });
     return;
   }
 
@@ -121,34 +122,46 @@ function validateNotification(row) {
   try {
     parsed = new URL(link);
   } catch {
-    pushFailure("notification_link_invalid", { id, type, title, link });
+    reject("notification_link_invalid", { id, type, title, link });
     return;
   }
 
   if (!["http:", "https:"].includes(parsed.protocol)) {
-    pushFailure("notification_link_protocol", { id, type, title, link });
+    reject("notification_link_protocol", { id, type, title, link });
+    return;
+  }
+
+  if (parsed.username || parsed.password || /[\s\\]/.test(link) || !/^https?:\/\/[^/]/i.test(link)) {
+    reject("notification_link_invalid", { id, type, title });
     return;
   }
 
   if (type.includes("daily")) {
     const slot = notificationDateSlot(row);
     if (!slot) {
-      pushFailure("daily_notification_title_missing_slot", { id, title, link });
+      reject("daily_notification_title_missing_slot", { id, title, link });
       return;
     }
     const expectedPath = `${rootPath}reports/daily/${slot.date}-${slot.slot}.html`;
     if (parsed.host !== rootHost || parsed.pathname !== expectedPath) {
-      pushFailure("daily_notification_link_mismatch", { id, title, link, expectedPath });
+      reject("daily_notification_link_mismatch", { id, title, link, expectedPath });
     }
     return;
   }
 
   if (type.includes("negative")) {
+    // Telegram stores the article button. Slack and legacy rows store the monitoring button.
+    if (row.channel === "telegram" && type === "negative_alert" && parsed.hostname !== rootUrl.hostname) {
+      if (link.length > 2048 || !parsed.hostname.includes(".") || (parsed.pathname === "/" && !parsed.search)) {
+        reject("telegram_article_link_invalid", { id, type, title });
+      }
+      return;
+    }
     if (parsed.host !== rootHost || parsed.pathname !== `${rootPath}dashboard.html`) {
-      pushFailure("negative_notification_not_dashboard", { id, title, link });
+      reject("negative_notification_not_dashboard", { id, title, link });
     }
     if (parsed.searchParams.get("section") !== "monitoring") {
-      pushFailure("negative_notification_missing_monitoring_section", { id, title, link });
+      reject("negative_notification_missing_monitoring_section", { id, title, link });
     }
     return;
   }
@@ -156,12 +169,12 @@ function validateNotification(row) {
   if (type.includes("ai_usage")) {
     const allowed = new Set(["aistudio.google.com", "console.groq.com"]);
     if (!allowed.has(parsed.host)) {
-      pushFailure("ai_usage_link_unexpected_host", { id, title, link });
+      reject("ai_usage_link_unexpected_host", { id, title, link });
     }
   }
 }
 
-function collectReportUrls(data, notifications) {
+export function collectReportUrls(data, notifications) {
   const urls = new Map();
   const reportRuns = Array.isArray(data.report_runs) ? data.report_runs : [];
   const latestReportDate = reportRuns
@@ -178,6 +191,7 @@ function collectReportUrls(data, notifications) {
     }
   }
   for (const row of notifications) {
+    if (!String(row.message_type || row.type || "").includes("daily")) continue;
     const slot = notificationDateSlot(row);
     if (slot) {
       urls.set(`${slot.date}-${slot.slot}`, siteUrl(`reports/daily/${slot.date}-${slot.slot}.html`));
@@ -226,7 +240,7 @@ async function main() {
   }
 
   for (const row of notifications) {
-    validateNotification(row);
+    validateNotification(row, pushFailure);
     const link = String(row.link_url || row.link || "").trim();
     if (link && isInternalUrl(link)) {
       await fetchText(link, `notification-${row.id || row.title || "link"}`);
@@ -264,7 +278,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
