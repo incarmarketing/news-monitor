@@ -1,7 +1,60 @@
+import os
 import unittest
 from unittest.mock import patch
 
 from tools import telegram_setup
+
+
+class TelegramReplyTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "123:mock_only"}, clear=True))
+        self.enterContext(patch.object(telegram_setup.time, "time", return_value=2000))
+        self.api = self.enterContext(patch.object(telegram_setup, "api"))
+        self.chat = {"id": -432101, "type": "group"}
+        self.message = {"text": "/chatid@Example_Bot", "date": 1999, "message_id": 12,
+                        "chat": self.chat, "from": {"is_bot": False}}
+
+    def test_replies_once_to_latest_request_in_same_group_no_logging(self):
+        self.api.side_effect = [
+            {"username": "example_bot"}, {"url": ""},
+            [{"message": {**self.message, "text": "/chatid", "message_id": 11}},
+             {"message": self.message}],
+            {"chat": self.chat, "message_id": 13},
+        ]
+        with patch("builtins.print") as output:
+            telegram_setup.reply_with_chat_id("group")
+        self.assertNotIn("mock_only", str(output.call_args_list))
+        self.assertNotIn(str(self.chat["id"]), str(output.call_args_list))
+        self.assertEqual(self.api.call_count, 4)
+        self.assertNotIn("offset", self.api.call_args_list[2].kwargs)
+        params = self.api.call_args.kwargs
+        self.assertEqual(params["chat_id"], self.chat["id"])
+        self.assertEqual(params["reply_parameters"]["message_id"], 12)
+        self.assertIn(str(self.chat["id"]), params["text"])
+
+    def test_ignores_unrelated_commands_old_posts_and_other_chats(self):
+        updates = [{"message": {**self.message, **change}} for change in [
+            {"text": "/start"}, {"text": "/chatid@wrong_bot"}, {"date": 100},
+            {"forward_origin": {"type": "user"}}, {"from": {"is_bot": True}},
+            {"chat": {"id": 42, "type": "private"}},
+        ]]
+        self.assertFalse(telegram_setup.requested_messages(updates, "example_bot", "group", 2000))
+
+    def test_abstains_on_ambiguous_request_or_membership_only(self):
+        for updates in [[{"message": self.message}, {"message": {**self.message, "chat": {**self.chat, "id": -5}}}],
+                        [{"my_chat_member": {"date": 1998, "chat": self.chat,
+                                             "new_chat_member": {"status": "member"}}}]]:
+            self.api.reset_mock()
+            self.api.side_effect = [{"username": "example_bot"}, {"url": ""}, updates]
+            with self.assertRaises(SystemExit):
+                telegram_setup.reply_with_chat_id("group")
+            self.assertEqual(self.api.call_count, 3)
+
+    def test_leaves_webhook_alone(self):
+        self.api.side_effect = [{"username": "example_bot"}, {"url": "https://example.org/bot"}]
+        with self.assertRaisesRegex(SystemExit, "webhook"):
+            telegram_setup.reply_with_chat_id("group")
+        self.assertEqual(self.api.call_count, 2)
 
 
 class TelegramSetupTests(unittest.TestCase):

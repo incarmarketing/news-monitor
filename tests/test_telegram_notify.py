@@ -173,10 +173,19 @@ class TelegramHandoffTests(unittest.TestCase):
         self.run_watch().assert_not_called()
         self.assertFalse(self.path.exists())
 
-    def test_telegram_secrets_only_available_to_separate_negative_step(self):
+    def test_telegram_secrets_only_available_to_dedicated_steps(self):
         root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
         for path in root.glob("*.y*ml"):
             content = path.read_text(encoding="utf-8")
+            if path.name == "telegram-chat-id.yml":
+                self.assertIn("github.ref == 'refs/heads/main'", content)
+                self.assertIn("workflow_dispatch", content)
+                self.assertIn("[telegram-chat-id]", content)
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", content)
+                self.assertNotIn("TELEGRAM_CHAT_ID", content)
+                self.assertNotIn("SLACK_", content)
+                self.assertNotIn("SUPABASE_", content)
+                continue
             if path.name == "negative-watch.yml":
                 content, step = content.split("- name: Deliver Telegram negative alerts")
                 self.assertIn("!cancelled() && steps.watch.outputs.telegram_ready", step)

@@ -1,0 +1,36 @@
+name: Telegram Chat ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: "Reply to a recent /chatid request in"
+        type: choice
+        required: true
+        default: group
+        options: [group, private]
+  push:
+    branches: [main]
+    paths: [".github/workflows/telegram-chat-id.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-chat-id
+  cancel-in-progress: false
+
+jobs:
+  identify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telegram-chat-id]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Reply only to the requesting Telegram chat
+        run: python3 -I tools/telegram_setup.py --reply "$DESTINATION"
+        env:
+          DESTINATION: ${{ inputs.destination || 'group' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
