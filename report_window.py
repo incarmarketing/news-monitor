@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
+
+
+def edition_marker(report: dict) -> str:
+    """Tie a public page to the exact generated archive, including same-slot rebuilds."""
+    identity = (report.get("date"), (report.get("window") or {}).get("slot"), report.get("timestamp"))
+    digest = hashlib.sha256("|".join(map(str, identity)).encode("utf-8")).hexdigest()
+    return f"<!-- daily-edition:{digest} -->"
 
 
 def current_window(now: datetime | None = None) -> dict:

@@ -148,7 +148,7 @@ def specs() -> list[CronSpec]:
             workflow="news-briefing.yml",
             body={
                 "ref": "main",
-                "inputs": {"period_reports": "weekly", "send_slack": "true", "report_slot": "auto"},
+                "inputs": {"period_reports": "weekly", "send_slack": "true", "report_slot": "07"},
             },
             minutes=[0],
             hours=[7],
@@ -161,7 +161,7 @@ def specs() -> list[CronSpec]:
             workflow="news-briefing.yml",
             body={
                 "ref": "main",
-                "inputs": {"period_reports": "monthly", "send_slack": "true", "report_slot": "auto"},
+                "inputs": {"period_reports": "monthly", "send_slack": "true", "report_slot": "07"},
             },
             minutes=[0],
             hours=[7],

@@ -8,6 +8,7 @@ on:
     paths:
       - "supabase/functions/**"
       - "tools/test_dashboard_api.cjs"
+      - "tools/test_delivery_watchdog.mjs"
       - ".github/workflows/deploy-supabase-functions.yml"
 
 permissions:
@@ -44,6 +45,7 @@ jobs:
         run: |
           npm ci --prefix frontend --ignore-scripts
           node tools/test_dashboard_api.cjs
+          node --test tools/test_delivery_watchdog.mjs
 
       - name: Deploy browser-facing Edge Functions
         env:

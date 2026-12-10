@@ -3,6 +3,10 @@ name: Negative Article Watch
 on:
   workflow_dispatch:
     inputs:
+      recover_slot:
+        description: "Watchdog only: UTC start of a missed ten-minute scan"
+        required: false
+        type: string
       mode:
         description: "Watch mode"
         required: false
@@ -23,7 +27,8 @@ env:
 
 concurrency:
   group: negative-article-watch
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   watch:
@@ -50,15 +55,28 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
+      - name: Recheck missed scan after queue
+        id: recovery
+        if: github.event.inputs.recover_slot != ''
+        run: |
+          python -c "import os, negative_watch as w; w.github_output('covered', str(not w.recovery_needed(os.environ['RECOVER_SLOT'])).lower())"
+        env:
+          RECOVER_SLOT: ${{ github.event.inputs.recover_slot }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
       - name: Record watch start
+        if: steps.recovery.outputs.covered != 'true'
         run: python job_ledger.py negative start
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           JOB_PROVIDER: github_actions
+          RECOVER_SLOT: ${{ github.event.inputs.recover_slot }}
 
       - name: Watch negative articles
         id: watch
+        if: steps.recovery.outputs.covered != 'true'
         run: python negative_watch.py
         env:
           WATCH_MODE: ${{ github.event.inputs.mode || 'single' }}
@@ -95,15 +113,6 @@ jobs:
           NEGATIVE_WATCH_DASHBOARD_REFRESH: "on_alert"
           NEGATIVE_WATCH_DASHBOARD_REFRESH_MINUTES: "15"
 
-      - name: Record watch finish
-        if: always()
-        run: python job_ledger.py negative finish --status "$JOB_STATUS"
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          JOB_PROVIDER: github_actions
-          JOB_STATUS: ${{ job.status }}
-
       - name: Refresh dashboard snapshot
         if: always() && steps.watch.outputs.should_refresh_dashboard == 'true'
         run: gh workflow run pages-dashboard.yml --ref main -f refresh_external=false || echo "::warning::Dashboard refresh dispatch failed."
@@ -111,6 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Deliver Telegram negative alerts
+        id: telegram
         if: "!cancelled() && steps.watch.outputs.telegram_ready == 'true'"
         continue-on-error: true
         timeout-minutes: 2
@@ -121,3 +131,14 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Record watch finish
+        if: always() && steps.recovery.outputs.covered != 'true'
+        run: python job_ledger.py negative finish --status "$JOB_STATUS"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_PROVIDER: github_actions
+          JOB_STATUS: ${{ job.status }}
+          RECOVER_SLOT: ${{ github.event.inputs.recover_slot }}
+          TELEGRAM_STEP: ${{ steps.telegram.outcome }}

@@ -105,7 +105,11 @@ def report_job_row(status: str, *, error: str = "", stage: str = "") -> dict:
 def negative_job_row(status: str, *, error: str = "") -> dict:
     run_id = os.getenv("GITHUB_RUN_ID") or now_kst().strftime("%Y%m%d%H%M%S")
     row = base_row(f"negative_watch:{run_id}", "negative_watch", status, error)
-    row["expected_at"] = now_kst().isoformat()
+    now = now_kst()
+    recovery = os.getenv("RECOVER_SLOT", "").strip()
+    if status == "started" or recovery:
+        row["expected_at"] = recovery or now.replace(minute=now.minute // 10 * 10, second=0, microsecond=0).isoformat()
+    row["details"].update({"recovery": bool(recovery), "telegram_step": os.getenv("TELEGRAM_STEP", "")})
     return row
 
 

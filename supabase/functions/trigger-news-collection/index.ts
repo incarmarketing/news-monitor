@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "watchdog") {
-      return jsonResponse(await runWatchdog(body.source || "supabase_watchdog"));
+      return jsonResponse(await runWatchdog(body.source === "supabase_cron" ? "supabase_cron" : "supabase_watchdog"));
     }
     const workflow = sanitizeWorkflow(body.workflow || Deno.env.get("GITHUB_WORKFLOW_FILE") || "news-briefing.yml");
     const inputs = sanitizeWorkflowInputs(workflow, body.inputs);
@@ -71,6 +71,15 @@ async function runWatchdog(source: string) {
   const skipped: unknown[] = [];
   const errors: unknown[] = [];
 
+  for (const check of [ensureNegativeWatch, ensureReportPreparation]) {
+    try {
+      const result = await check();
+      (result.dispatched ? dispatched : skipped).push(result);
+    } catch (error) {
+      errors.push({ job: check === ensureNegativeWatch ? "negative_watch" : "report_preparation", error: boundedError(error) });
+    }
+  }
+
   for (const period of duePeriodReports()) {
     try {
       const result = await ensurePeriodReport(period, source);
@@ -87,13 +96,6 @@ async function runWatchdog(source: string) {
     } catch (error) {
       errors.push({ job: "daily_report", slot, error: String(error?.message || error) });
     }
-  }
-
-  try {
-    const result = await ensureNegativeWatch(source);
-    (result.dispatched ? dispatched : skipped).push(result);
-  } catch (error) {
-    errors.push({ job: "negative_watch", error: String(error?.message || error) });
   }
 
   return {
@@ -256,54 +258,78 @@ async function ensurePeriodReport(period: PeriodReportKind, source: string) {
   return { job: "period_report", period, date, dispatched: true, reason: "missing_period_report_or_send" };
 }
 
-async function ensureNegativeWatch(source: string) {
-  const completedRuns = await selectRows(
+async function ensureNegativeWatch() {
+  const now = Date.now();
+  const slotMs = Math.floor(now / 600_000) * 600_000;
+  // The primary runs at :00/:10/... . The offset check runs at :05/:15/... .
+  const job = "negative_watch";
+  if (now - slotMs < 5 * 60_000 || now - slotMs >= 9 * 60_000) {
+    return { job, dispatched: false, reason: "outside_recovery_window" };
+  }
+  const slot = new Date(slotMs).toISOString();
+  const completed = await selectRows(
     "negative_watch_runs",
-    "select=scanned_at,status&status=in.(success,alert_sent)&order=scanned_at.desc,created_at.desc&limit=1",
+    `select=scanned_at&status=in.(success,alert_sent)&scanned_at=gte.${encodeURIComponent(slot)}&limit=1`,
   );
-  const githubRuns = await selectRows(
-    "job_runs",
-    "select=last_seen_at,status&job_type=eq.negative_watch&provider=eq.github_actions&status=in.(started,success)&order=last_seen_at.desc&limit=1",
-  );
-  const completedAt = parseDate(completedRuns[0]?.scanned_at);
-  const githubAt = parseDate(githubRuns[0]?.last_seen_at);
-  const latestAt = newestDate(completedAt, githubAt);
-  const rawThreshold = Number(Deno.env.get("WATCHDOG_NEGATIVE_MAX_AGE_MINUTES") || "25");
-  const threshold = Number.isFinite(rawThreshold) ? Math.max(25, rawThreshold) : 25;
-  const stale = !latestAt || Date.now() - latestAt.getTime() > threshold * 60 * 1000;
-  if (!stale) {
-    return { job: "negative_watch", dispatched: false, reason: "recent_success", latest_at: latestAt?.toISOString() || "" };
-  }
+  if (completed.length) return { job, dispatched: false, reason: "scan_confirmed", slot };
 
-  const runKey = `negative_watch:watchdog:${watchBucketKey()}`;
-  if (await hasFreshDispatch(runKey)) {
-    return { job: "negative_watch", dispatched: false, reason: "dispatch_in_flight", run_key: runKey };
+  const running = await selectRows(
+    "job_runs",
+    `select=started_at&job_type=eq.negative_watch&provider=eq.github_actions&status=eq.started&started_at=gte.${encodeURIComponent(slot)}&limit=1`,
+  );
+  if (running.length) return { job, dispatched: false, reason: "primary_running", slot };
+
+  return dispatchOnce(job, slot, "negative-watch.yml", { recover_slot: slot });
+}
+
+async function ensureReportPreparation() {
+  const { hour, minute, weekday, day } = kstNowParts();
+  const slot = String(hour + 1).padStart(2, "0");
+  const job = "report_preparation";
+  const weekly = slot === "07" && weekday === 1;
+  const monthly = slot === "07" && day === 1;
+  if ((!weekly && !monthly && !["08", "13", "18"].includes(slot)) || minute < 45 || minute >= 57) {
+    return { job, dispatched: false, reason: "outside_preparation_window" };
   }
-  await recordJobRun({
-    run_key: runKey,
-    job_type: "negative_watch",
-    expected_at: new Date().toISOString(),
-    status: "watchdog_dispatched",
-    started_at: new Date().toISOString(),
-    last_seen_at: new Date().toISOString(),
-    triggered_by: "supabase_watchdog",
-    provider: source,
-    workflow: "negative-watch.yml",
-    details: {
-      reason: "negative_watch_stale",
-      latest_at: latestAt?.toISOString() || "",
-      latest_completed_at: completedAt?.toISOString() || "",
-      latest_github_at: githubAt?.toISOString() || "",
-      source,
-    },
+  const date = kstDate();
+  const done = slot === "07"
+    ? (!weekly || await periodReportSucceeded("weekly")) && (!monthly || await periodReportSucceeded("monthly"))
+    : await dailyReportSucceeded(date, slot);
+  if (done) return { job, dispatched: false, reason: "already_success", slot };
+  const period = weekly && monthly ? "both" : weekly ? "weekly" : monthly ? "monthly" : "none";
+  return dispatchOnce(job, expectedAtIso(slot), "news-briefing.yml", {
+    report_slot: slot, prepare_for: date, period_reports: period, send_slack: "true", backfill_only: "false",
   });
-  await dispatchWorkflow("negative-watch.yml");
-  return { job: "negative_watch", dispatched: true, reason: "negative_watch_stale", latest_at: latestAt?.toISOString() || "" };
+}
+
+async function dispatchOnce(job: string, slot: string, workflow: string, inputs: Record<string, string>) {
+  // Claim the slot atomically. A successful dispatch is not a completed scan or a sent report.
+  const now = new Date().toISOString();
+  const row = {
+    run_key: `watchdog:${job}:${slot}`, job_type: "watchdog", expected_at: slot,
+    status: "started", started_at: now, last_seen_at: now, finished_at: null,
+    triggered_by: "supabase_watchdog", provider: "supabase_watchdog", workflow, details: { job, slot },
+  };
+  const claimed = await supabaseFetch("job_runs?on_conflict=run_key&select=run_key", {
+    method: "POST", body: JSON.stringify([row]), prefer: "resolution=ignore-duplicates,return=representation",
+  });
+  if (!Array.isArray(claimed) || !claimed.length) {
+    return { job, slot, dispatched: false, reason: "already_claimed" };
+  }
+  try {
+    await dispatchWorkflow(workflow, inputs);
+  } catch (error) {
+    const ended = new Date().toISOString();
+    await recordJobRun({ ...row, status: "failed", finished_at: ended, last_seen_at: ended, error: boundedError(error) });
+    throw error;
+  }
+  await recordJobRun({ ...row, status: "watchdog_dispatched", last_seen_at: new Date().toISOString() });
+  return { job, slot, dispatched: true };
 }
 
 function dueDailySlots() {
   const now = kstNowParts();
-  const grace = configuredMinutes("WATCHDOG_REPORT_GRACE_MINUTES", 40, 30);
+  const grace = configuredMinutes("WATCHDOG_DAILY_GRACE_MINUTES", 5, 5);
   return ["08", "13", "18"].filter((slot) => {
     const due = new Date(Date.UTC(now.year, now.month - 1, now.day, Number(slot) - 9, grace, 0));
     return Date.now() >= due.getTime();
@@ -375,18 +401,6 @@ function reportDispatchCooldownMinutes() {
 function configuredMinutes(name: string, fallback: number, minimum: number) {
   const raw = Number(Deno.env.get(name) || String(fallback));
   return Number.isFinite(raw) ? Math.max(minimum, raw) : fallback;
-}
-
-function parseDate(value: unknown) {
-  if (!value) return null;
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function newestDate(...dates: Array<Date | null>) {
-  const valid = dates.filter((value): value is Date => Boolean(value));
-  if (!valid.length) return null;
-  return new Date(Math.max(...valid.map((value) => value.getTime())));
 }
 
 async function dispatchWorkflow(workflow: string, inputs?: Record<string, string>) {
@@ -604,12 +618,4 @@ function kstDayBoundsIso() {
 function expectedAtIso(slot: string) {
   const p = kstNowParts();
   return new Date(Date.UTC(p.year, p.month - 1, p.day, Number(slot) - 9, 0, 0)).toISOString();
-}
-
-function watchBucketKey() {
-  const p = kstNowParts();
-  const rawBucketMinutes = Number(Deno.env.get("WATCHDOG_NEGATIVE_BUCKET_MINUTES") || "30");
-  const bucketMinutes = Number.isFinite(rawBucketMinutes) ? Math.max(20, rawBucketMinutes) : 30;
-  const minute = Math.floor(p.minute / bucketMinutes) * bucketMinutes;
-  return `${p.year}${String(p.month).padStart(2, "0")}${String(p.day).padStart(2, "0")}${String(p.hour).padStart(2, "0")}${String(minute).padStart(2, "0")}`;
 }

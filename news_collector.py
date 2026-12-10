@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 from html.parser import HTMLParser
@@ -299,7 +300,59 @@ NAVER_CLIENT_ID = os.getenv("NAVER_CLIENT_ID")
 NAVER_CLIENT_SECRET = os.getenv("NAVER_CLIENT_SECRET")
 
 
-def collect_news() -> list[dict]:
+def _fetch_keyword(row: dict) -> tuple[list[dict], list[dict]]:
+    args = (row["query"], row["keyword"], row["category"], row.get("strict_query", False),
+            row.get("display_count") or config.ARTICLES_PER_KEYWORD)
+    return fetch_naver_news(*args), fetch_google_news(*args)
+
+
+def prepare_press_cache(window: dict) -> dict:
+    """Keep only successful prior-window articles in memory for this one scheduled run."""
+    cache = {}
+    stop = window["end"] - timedelta(seconds=15)
+
+    def warm(source, url):
+        if datetime.now(KST) >= stop:
+            raise TimeoutError("Publisher prefetch reached cutoff")
+        article = fetch_trade_press_article(source, url)
+        if article:
+            published = parse_pub_date(article.get("pub_date", ""))
+            if published and published < window["start"]:
+                cache[(source["name"], url)] = article.copy()
+        return article
+
+    for fetch in (fetch_own_press_search_news, fetch_trade_press_news):
+        try:
+            fetch(reader=warm)
+        except Exception as error:
+            print(f"Publisher prefetch stopped ({type(error).__name__}); final collection remains enabled.")
+        if datetime.now(KST) >= stop:
+            break
+    return cache
+
+
+def _read_press(cache: dict) -> tuple[list[dict], list[dict]]:
+    def read(source, url):
+        saved = cache.get((source["name"], url))
+        return saved.copy() if saved else fetch_trade_press_article(source, url)
+
+    # One sequential stream per publisher. Merge by configured order, never arrival order.
+    trade = {source["name"]: source for source in TRADE_PRESS_SOURCES}
+    search = {source["name"]: source for source in OWN_PRESS_SEARCH_SOURCES}
+
+    def publisher(name):
+        articles = fetch_trade_press_news(reader=read, sources=[trade[name]]) if name in trade else []
+        own = fetch_own_press_search_news(reader=read, sources=[search[name]]) if name in search else []
+        return articles, own
+
+    names = list(dict.fromkeys([*trade, *search]))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = dict(zip(names, pool.map(publisher, names)))
+    return ([article for name in trade for article in results[name][0]],
+            [article for name in search for article in results[name][1]])
+
+
+def collect_news(*, press_cache: dict | None = None) -> list[dict]:
     window = report_window.current_window()
     configure_context_rules_from_supabase()
     console.print(Panel.fit(
@@ -310,34 +363,34 @@ def collect_news() -> list[dict]:
     all_articles: list[dict] = []
     stats = []
 
-    with Progress(
+    scheduled = press_cache is not None
+    with ThreadPoolExecutor(max_workers=4 if scheduled else 1) as pool, Progress(
         SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
         BarColumn(),
         TaskProgressColumn(),
         console=console,
     ) as progress:
+        press = pool.submit(_read_press, press_cache) if scheduled else None
         keyword_rows = load_collection_keywords()
         task = progress.add_task("[cyan]키워드 수집", total=len(keyword_rows))
-        for row in keyword_rows:
-            query = row["query"]
+        # Collect concurrently but preserve configured priority for deduplication.
+        results = pool.map(_fetch_keyword, keyword_rows) if scheduled else map(_fetch_keyword, keyword_rows)
+        for row, (naver, google) in zip(keyword_rows, results):
             label = row["keyword"]
-            category = row["category"]
             progress.update(task, description=f"[cyan]'{label}' 수집 중")
-            display_count = row.get("display_count") or config.ARTICLES_PER_KEYWORD
-            naver = fetch_naver_news(query, label, category, row.get("strict_query", False), display_count)
-            google = fetch_google_news(query, label, category, row.get("strict_query", False), display_count)
             apply_keyword_rule_metadata(naver, row)
             apply_keyword_rule_metadata(google, row)
             all_articles.extend(naver + google)
-            stats.append((f"{label} · {category_label(category)}", len(naver), len(google)))
+            stats.append((f"{label} · {category_label(row['category'])}", len(naver), len(google)))
             progress.advance(task)
-
-    trade_articles = fetch_trade_press_news()
+        if press:
+            trade_articles, own_press_articles = press.result()
+        else:
+            trade_articles, own_press_articles = fetch_trade_press_news(), fetch_own_press_search_news()
     if trade_articles:
         all_articles.extend(trade_articles)
         stats.append(("보험전문지 원문", len(trade_articles), 0))
-    own_press_articles = fetch_own_press_search_news()
     if own_press_articles:
         all_articles.extend(own_press_articles)
         stats.append(("당사 원문 검색 보강", len(own_press_articles), 0))
@@ -586,14 +639,14 @@ def fetch_google_news(
         return []
 
 
-def fetch_trade_press_news(limit_per_source: int | None = None) -> list[dict]:
+def fetch_trade_press_news(limit_per_source: int | None = None, *, reader=None, sources=None) -> list[dict]:
     """Collect original articles from insurance trade media that may not surface in portals."""
     if not ENABLE_TRADE_PRESS_SOURCES:
         return []
     limit = limit_per_source or TRADE_PRESS_ARTICLES_PER_SOURCE
     articles: list[dict] = []
     seen_links: set[str] = set()
-    for source in TRADE_PRESS_SOURCES:
+    for source in (TRADE_PRESS_SOURCES if sources is None else sources):
         source_count = 0
         if source.get("rss_transient_content"):
             for article in fetch_trade_press_rss_articles(source, limit):
@@ -618,7 +671,7 @@ def fetch_trade_press_news(limit_per_source: int | None = None) -> list[dict]:
             if not normalized or normalized in seen_links:
                 continue
             seen_links.add(normalized)
-            article = fetch_trade_press_article(source, url)
+            article = (reader or fetch_trade_press_article)(source, url)
             if article:
                 articles.append(article)
                 source_count += 1
@@ -687,7 +740,7 @@ def extract_rss_entry_content(entry: dict) -> str:
     return ""
 
 
-def fetch_own_press_search_news(limit_per_source: int | None = None) -> list[dict]:
+def fetch_own_press_search_news(limit_per_source: int | None = None, *, reader=None, sources=None) -> list[dict]:
     """Collect own-company articles from publisher search pages.
 
     Portal APIs can miss publisher articles when many broad insurance results
@@ -699,7 +752,7 @@ def fetch_own_press_search_news(limit_per_source: int | None = None) -> list[dic
     limit = limit_per_source or OWN_SEARCH_ARTICLES_PER_KEYWORD
     articles: list[dict] = []
     seen_links: set[str] = set()
-    for source in OWN_PRESS_SEARCH_SOURCES:
+    for source in (OWN_PRESS_SEARCH_SOURCES if sources is None else sources):
         source_count = 0
         for query in MANDATORY_OWN_COLLECTION_KEYWORDS:
             for url in collect_source_search_article_urls(source, query, limit):
@@ -707,7 +760,7 @@ def fetch_own_press_search_news(limit_per_source: int | None = None) -> list[dic
                 if normalized in seen_links:
                     continue
                 seen_links.add(normalized)
-                article = fetch_trade_press_article(source, url)
+                article = (reader or fetch_trade_press_article)(source, url)
                 if article and analyzer.is_own_article(article):
                     article["keyword"] = query
                     article["keyword_query"] = query

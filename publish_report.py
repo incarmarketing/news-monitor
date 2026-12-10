@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import re
 from datetime import datetime, timedelta
@@ -13,6 +14,7 @@ import ai_briefing
 import classification_normalizer
 import dashboard_builder
 import period_report
+import report_window
 import stock_collector
 import supabase_store
 from article_quality import is_non_article_result
@@ -90,6 +92,8 @@ def render_archive_report(payload: dict, canonical_index: dict | None = None) ->
         window_override=payload.get("window") or None,
         generated_at=timestamp,
     )
+    if stable_name:
+        html_body = html_body.replace("</head>", report_window.edition_marker(payload) + "\n</head>", 1)
     return report_name, stable_name, html_body
 
 
@@ -119,6 +123,19 @@ def stable_daily_report_name(payload: dict) -> str | None:
     return f"daily/{date_value}-{slot}.html"
 
 
+def prepare_history() -> int:
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    index = canonical_article_index(supabase_store.load_article_consistency_overrides())
+    publish_all_daily_slots(index)
+    return len(list((REPORTS_DIR / "daily").glob("*.html")))
+
+
+def history_ready() -> bool:
+    expected = os.getenv("PREPARED_HISTORY", "")
+    return (expected.isdecimal() and int(expected) > 0
+            and len(list((REPORTS_DIR / "daily").glob("*.html"))) == int(expected))
+
+
 def publish() -> Path:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -136,7 +153,8 @@ def publish() -> Path:
         source = None
 
     if archive:
-        publish_all_daily_slots(canonical_index)
+        if not history_ready():
+            publish_all_daily_slots(canonical_index)
         report_name, stable_name, html_body = archive
         archive_target = REPORTS_DIR / report_name
         archive_target.write_text(html_body, encoding="utf-8")
@@ -187,6 +205,9 @@ def publish() -> Path:
 
 def refresh_period_reports() -> None:
     for period in ("weekly", "monthly"):
+        if period == "weekly" and os.getenv("SCHEDULED_PERIOD") == "true" and any(LOG_DIR.glob("weekly_report_*.html")):
+            # Keep the closed week generated for Monday, not Monday's partial week.
+            continue
         try:
             generated = period_report.run(period)
             if generated:
@@ -218,7 +239,7 @@ def publish_all_daily_slots(canonical_index: dict | None = None) -> None:
 
 
 def publish_supabase_daily_slots(published: set[str], canonical_index: dict | None = None) -> None:
-    for payload in load_supabase_daily_archives():
+    for payload in load_supabase_daily_archives(published):
         stable_name = stable_daily_report_name(payload)
         if not stable_name or stable_name in published:
             continue
@@ -232,7 +253,7 @@ def publish_supabase_daily_slots(published: set[str], canonical_index: dict | No
         print(f"Static daily slot from Supabase: {stable_target}")
 
 
-def load_supabase_daily_archives() -> list[dict]:
+def load_supabase_daily_archives(published: set[str] | None = None) -> list[dict]:
     try:
         runs = supabase_store.load_report_run_archives()
     except Exception as exc:
@@ -240,6 +261,10 @@ def load_supabase_daily_archives() -> list[dict]:
         return []
     payloads = []
     for run in runs:
+        # Don't query and normalize thousands of rows for slots already rendered from Git.
+        slot = str(run.get("report_slot") or "").zfill(2)
+        if published and f"daily/{run.get('report_date')}-{slot}.html" in published:
+            continue
         payload = supabase_run_to_archive(run)
         if payload:
             payloads.append(payload)
@@ -342,6 +367,10 @@ def publish_monthly_archives() -> None:
     monthly_dir.mkdir(parents=True, exist_ok=True)
     legacy_dir.mkdir(parents=True, exist_ok=True)
     latest_by_month: dict[str, Path] = {}
+    for source in PERIOD_DIR.glob("monthly-????-??.html"):
+        month_key = source.stem.removeprefix("monthly-")
+        shutil.copy2(source, monthly_dir / f"{month_key}.html")
+        shutil.copy2(source, legacy_dir / source.name)
     for source in sorted(LOG_DIR.glob("monthly_????_??_report_*.html"), key=lambda p: p.stat().st_mtime):
         match = re.match(r"monthly_(20\d{2})_(\d{2})_report_", source.name)
         if not match:

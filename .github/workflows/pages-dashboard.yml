@@ -90,6 +90,7 @@ env:
 concurrency:
   group: news-monitor-pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   publish:
@@ -148,6 +149,7 @@ jobs:
           tests.test_public_report_links
           tests.test_report_window
           tests.test_report_recovery
+          tests.test_delivery_timing
           tests.test_schedule_guard
           tests.test_slack_notify
           tests.test_stock_collector

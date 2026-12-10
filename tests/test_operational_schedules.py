@@ -50,7 +50,7 @@ class OperationalScheduleTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("repository_dispatch:", workflow)
 
-    def test_supabase_watchdog_only_recovers_stale_successes(self) -> None:
+    def test_supabase_watchdog_claims_each_missed_slot_once(self) -> None:
         source = (
             ROOT / "supabase/functions/trigger-news-collection/index.ts"
         ).read_text(encoding="utf-8")
@@ -59,8 +59,11 @@ class OperationalScheduleTests(unittest.TestCase):
             / "supabase/migrations/20260720082300_watchdog_ten_minute_schedule.sql"
         ).read_text(encoding="utf-8")
         self.assertIn("status=in.(success,alert_sent)", source)
-        self.assertIn("Math.max(25, rawThreshold)", source)
-        self.assertIn("Math.max(20, rawBucketMinutes)", source)
+        self.assertIn("resolution=ignore-duplicates,return=representation", source)
+        self.assertIn("recover_slot: slot", source)
+        workflow = (ROOT / ".github/workflows/negative-watch.yml").read_text(encoding="utf-8")
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("recovery_needed", workflow)
         self.assertIn("schedule := '*/10 * * * *'", schedule_migration)
 
     def test_supabase_watchdog_is_offset_from_primary_scheduler(self) -> None:
@@ -77,8 +80,8 @@ class OperationalScheduleTests(unittest.TestCase):
             ROOT / "supabase/functions/trigger-news-collection/index.ts"
         ).read_text(encoding="utf-8")
         self.assertIn("provider=eq.github_actions", source)
-        self.assertIn("status=in.(started,success)", source)
-        self.assertIn("newestDate(completedAt, githubAt)", source)
+        self.assertIn("status=eq.started&started_at=gte.", source)
+        self.assertIn("status=in.(success,alert_sent)&scanned_at=gte.", source)
 
     def test_watchdog_dispatch_acceptance_is_not_reported_as_completion(self) -> None:
         source = (

@@ -3,6 +3,10 @@ name: AI News Briefing
 on:
   workflow_dispatch:
     inputs:
+      prepare_for:
+        description: "Watchdog only: prepare a scheduled edition (KST YYYY-MM-DD)"
+        required: false
+        type: string
       period_reports:
         description: "Generate period report preview"
         required: true
@@ -73,6 +77,7 @@ env:
 concurrency:
   group: news-monitor-pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   build-and-send:
@@ -121,6 +126,8 @@ jobs:
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
           MANUAL_REPORT_SLOT: ${{ github.event.inputs.report_slot }}
+          PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
+          MANUAL_PERIOD_REPORTS: ${{ github.event.inputs.period_reports }}
           MANUAL_BACKFILL_ONLY: ${{ github.event.inputs.backfill_only }}
           FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
@@ -142,7 +149,7 @@ jobs:
 
       - name: Test report delivery recovery
         if: steps.guard.outputs.should_run == 'true'
-        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_slack_notify tests.test_job_ledger
+        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_slack_notify tests.test_job_ledger tests.test_delivery_timing
 
       - name: Build rebuilt dashboard
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
@@ -162,9 +169,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Generate briefing
+        id: briefing
         if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none') || contains(github.event.head_commit.message, '[send-slack]'))
         run: python run_once.py
         env:
+          PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_REPORT_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
           GEMINI_PRO_MODEL: ${{ secrets.GEMINI_PRO_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
@@ -205,7 +214,7 @@ jobs:
               echo "Weekly report is only generated on Monday KST."
             fi
             if [ "$KST_DAY" = "01" ]; then
-              python period_report.py monthly_previous
+              python period_report.py monthly "$(TZ=Asia/Seoul date -d 'last month' +%Y-%m)"
             else
               echo "Monthly report is only generated on the 1st KST."
             fi
@@ -233,6 +242,8 @@ jobs:
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
         run: python publish_report.py
         env:
+          PREPARED_HISTORY: ${{ steps.briefing.outputs.prepared_history }}
+          SCHEDULED_PERIOD: ${{ steps.guard.outputs.should_period }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -265,19 +276,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           JOB_PROVIDER: github_actions
-
-      - name: Refresh dashboard data before Pages deploy
-        if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
-        run: python -c "import dashboard_builder; dashboard_builder.publish_dashboard()"
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
-          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY || secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Configure GitHub Pages
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
@@ -323,7 +321,7 @@ jobs:
     needs: build-and-send
     if: needs.build-and-send.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -350,6 +348,13 @@ jobs:
           name: briefing-state
           path: .
 
+      - name: Hold prepared edition until KST release
+        if: github.event.inputs.prepare_for != ''
+        run: python schedule_guard.py release
+        env:
+          PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
+          REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
+
       - name: Deploy to GitHub Pages
         if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
         id: deployment
@@ -366,6 +371,7 @@ jobs:
           TEAMS_REPORT_WEBHOOK_URL: ${{ secrets.TEAMS_REPORT_WEBHOOK_URL }}
           REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
           REPORT_PUBLIC_URL: https://incarmarketing.github.io/news-monitor/
+          VERIFY_DAILY_EDITION: "true"
           REQUIRE_REPORT_LINK_OK: "true"
           FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
           DASHBOARD_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dashboard_send == 'true' && '1' || '' }}

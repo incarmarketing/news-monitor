@@ -174,7 +174,7 @@ def is_slot_archive(path: Path) -> bool:
     return bool(re.match(r"^\d{4}-\d{2}-\d{2}-\d{2}\.json$", path.name))
 
 
-def load_all_archives() -> list[dict]:
+def load_all_archives(*, on_date: date | None = None) -> list[dict]:
     """Load all daily archives, keeping one record per date/slot.
 
     Legacy files named YYYY-MM-DD.json are still accepted. If both a legacy file
@@ -184,7 +184,9 @@ def load_all_archives() -> list[dict]:
         return []
 
     by_key: dict[tuple[str, str], tuple[dict, bool]] = {}
-    for path in sorted(ARCHIVE_DIR.glob("*.json")):
+    # Rendering an archive asks for the previous day, not the entire history per slot.
+    pattern = f"{on_date.isoformat()}*.json" if on_date else "*.json"
+    for path in sorted(ARCHIVE_DIR.glob(pattern)):
         payload = load_archive(path)
         if not payload:
             continue
@@ -209,7 +211,7 @@ def load_all_archives() -> list[dict]:
 
 def load_day_slots(target_date: date) -> list[dict]:
     target = target_date.isoformat()
-    return [archive for archive in load_all_archives() if archive.get("date") == target]
+    return [archive for archive in load_all_archives(on_date=target_date) if archive.get("date") == target]
 
 
 def load_day(target_date: date) -> dict | None:

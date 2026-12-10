@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -116,6 +117,16 @@ def begin_period_schedule(now: datetime) -> None:
 
 def begin_manual_or_push(event_name: str) -> None:
     manual_slot = os.getenv("MANUAL_REPORT_SLOT", "").strip()
+    prepare_for = os.getenv("PREPARE_FOR", "").strip()
+    if prepare_for and (
+        event_name != "workflow_dispatch"
+        or (os.getenv("MANUAL_PERIOD_REPORTS", "none") != "none") != (manual_slot == PERIOD_SLOT)
+        or os.getenv("MANUAL_BACKFILL_ONLY", "").lower() == "true"
+        or os.getenv("FORCE_SLACK_SEND")
+        or preparation_cutoff(prepare_for, manual_slot, datetime.now(KST)) is None
+    ):
+        skip_schedule("Invalid or stale preparation request.")
+        return
     is_period_dispatch = manual_slot == PERIOD_SLOT
     is_slot_dispatch = manual_slot in DAILY_SLOTS or is_period_dispatch
     if not is_slot_dispatch:
@@ -139,7 +150,7 @@ def begin_manual_or_push(event_name: str) -> None:
         elif is_period_dispatch and not backfill_only and not force_send and period_reports_succeeded(now):
             should_run = "false"
             print("Already completed manually dispatched period report in Supabase notification log.")
-        elif not backfill_only and not force_send and slot_is_complete(today, manual_slot, marker):
+        elif not is_period_dispatch and not backfill_only and not force_send and slot_is_complete(today, manual_slot, marker):
             should_run = "false"
             print(f"Already completed manually dispatched slot: {marker}")
         elif not backfill_only and not force_send and slot_recently_failed(today, manual_slot, now):
@@ -153,6 +164,27 @@ def begin_manual_or_push(event_name: str) -> None:
     github_output("should_period", "true" if is_period_dispatch else "false")
     github_output("kst_hour", manual_slot)
     github_output("marker_path", marker_path)
+
+
+def preparation_cutoff(day: str, slot: str, now: datetime) -> datetime | None:
+    current = now.astimezone(KST)
+    if slot not in SLOT_DUE_HOUR or current.date().isoformat() != day:
+        return None
+    if slot == PERIOD_SLOT and not period_report_due(current):
+        return None
+    cutoff = current.replace(hour=int(slot), minute=0, second=0, microsecond=0)
+    return cutoff if cutoff - timedelta(minutes=15) <= current < cutoff + timedelta(minutes=15) else None
+
+
+def wait_for_release(day: str, slot: str) -> None:
+    now = datetime.now(KST)
+    if now.date().isoformat() != day or slot not in SLOT_DUE_HOUR:
+        raise ValueError("Stale scheduled release")
+    cutoff = now.replace(hour=int(slot), minute=0, second=0, microsecond=0)
+    if now < cutoff - timedelta(minutes=15):
+        raise ValueError("Outside preparation window")
+    while (remaining := (cutoff - datetime.now(KST)).total_seconds()) > 0:
+        time.sleep(remaining)
 
 
 def skip_schedule(message: str) -> None:
@@ -293,6 +325,13 @@ def slot_recently_failed(report_date: str, slot: str, now: datetime) -> bool:
         return False
     age_minutes = (now - last_seen.astimezone(KST)).total_seconds() / 60
 
+    # A failed warm-up must not block the original on-the-hour dispatch.
+    cutoff = now.astimezone(KST).replace(hour=int(slot), minute=0, second=0, microsecond=0)
+    if last_seen < cutoff <= now and status in {"failed", "started"}:
+        return False
+    if status == "failed" and row.get("error") == "Report preparation failed before delivery":
+        return False
+
     active_cooldown = in_progress_cooldown_minutes()
     if status in {"started", "dispatched"} and age_minutes <= active_cooldown:
         print(
@@ -417,6 +456,8 @@ def main() -> None:
     command = sys.argv[1] if len(sys.argv) > 1 else "begin"
     if command == "begin":
         begin()
+    elif command == "release":
+        wait_for_release(os.environ["PREPARE_FOR"], os.environ["REPORT_SLOT"])
     elif command == "mark":
         mark(sys.argv[2] if len(sys.argv) > 2 else None)
     else:

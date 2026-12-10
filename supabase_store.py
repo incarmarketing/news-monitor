@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -1226,7 +1227,8 @@ def load_latest_negative_watch_run() -> dict | None:
         return None
     response = request(
         "GET",
-        "negative_watch_runs?select=scanned_at,status&order=scanned_at.desc,created_at.desc&limit=1",
+        "negative_watch_runs?select=scanned_at,status&status=in.(success,alert_sent)"
+        "&order=scanned_at.desc,created_at.desc&limit=1",
     )
     rows = response.json()
     return rows[0] if rows else None
@@ -1581,7 +1583,47 @@ def save_news_article_rows(rows: list[dict]) -> None:
     for row in prepared:
         batches.setdefault(tuple(sorted(row)), []).append(row)
     for batch in batches.values():
-        _save_news_article_batch(batch)
+        try:
+            _save_news_article_batch(batch)
+        except requests.RequestException as error:
+            transient = isinstance(error, (requests.Timeout, requests.ConnectionError)) or (
+                error.response is not None and error.response.status_code in {408, 429, 500, 502, 503, 504}
+            )
+            if not transient or not all(
+                row.get("report_slot") == "watch" and row.get("article_hash") and row.get("window_end")
+                for row in batch
+            ):
+                raise
+            print(f"Transient watch article write error ({type(error).__name__}); checking commit.")
+            time.sleep(2)
+            _recover_watch_batch(batch)
+
+
+def _recover_watch_batch(batch: list[dict]) -> None:
+    # A timeout can arrive after commit. Do not replay a confirmed or superseded write.
+    fields = ("tone", "category", "alert_eligible", "risk_level")
+    for offset in range(0, len(batch), 20):
+        chunk = batch[offset:offset + 20]
+        hashes = ",".join(quote(row["article_hash"], safe="") for row in chunk)
+        response = request(
+            "GET",
+            f"news_articles?select=article_hash,window_end,{','.join(fields)}&article_hash=in.({hashes})",
+            timeout=10,
+        )
+        stored = {row["article_hash"]: row for row in response.json()}
+        missing = []
+        for row in chunk:
+            saved = stored.get(row["article_hash"], {})
+            if saved.get("window_end"):
+                previous = datetime.fromisoformat(saved["window_end"].replace("Z", "+00:00"))
+                requested = datetime.fromisoformat(row["window_end"].replace("Z", "+00:00"))
+                if previous > requested or (
+                    previous == requested and all(saved.get(key) == row.get(key) for key in fields)
+                ):
+                    continue
+            missing.append(row)
+        if missing:
+            _save_news_article_batch(missing)
 
 
 def _save_news_article_batch(rows: list[dict]) -> None:
@@ -1594,7 +1636,7 @@ def _save_news_article_batch(rows: list[dict]) -> None:
             for column in ("discovered_at", "alert_identity", "source_published_at")
             if column in detail
         }
-        if not compatibility_columns:
+        if not compatibility_columns or (error.response is not None and error.response.status_code != 400):
             raise
 
         compatible_rows = [

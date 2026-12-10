@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 
 import archiver
 import supabase_store
@@ -26,11 +27,17 @@ def restore_generated_daily_report() -> bool:
         if not matching:
             return False
         run = max(matching, key=lambda row: str(row.get("timestamp") or ""))
+        generated = datetime.fromisoformat(str(run.get("timestamp", "")).replace("Z", "+00:00"))
+        if generated.tzinfo is None:
+            generated = generated.replace(tzinfo=archiver.KST)
+        local = generated.astimezone(archiver.KST)
+        if local.date() != today or local.hour < int(slot):
+            return False
         from publish_report import supabase_run_to_archive
 
         payload = supabase_run_to_archive(run)
         expected = int((run.get("metrics") or {}).get("total_after_cluster") or 0)
-        if not payload or (expected > 0 and not payload.get("articles")):
+        if not payload or len(payload.get("articles") or []) < expected:
             return False
     except Exception as error:
         print(f"Generated report resume unavailable ({type(error).__name__}); normal collection will continue.")

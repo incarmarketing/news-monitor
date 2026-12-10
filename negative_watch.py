@@ -96,8 +96,8 @@ def effective_minutes_back(default_minutes: int, current: datetime | None = None
     try:
         latest = load_latest_negative_watch_run()
     except Exception as error:
-        print("Negative watch latest-run lookup skipped:", error)
-        return default_minutes
+        print(f"Watch checkpoint unavailable ({type(error).__name__}); using bounded catch-up.")
+        return max_catchup
 
     latest_at = parse_datetime(str(latest.get("scanned_at", "")) if latest else "")
     if not latest_at:
@@ -107,6 +107,19 @@ def effective_minutes_back(default_minutes: int, current: datetime | None = None
     if elapsed_minutes <= default_minutes:
         return default_minutes
     return min(max(default_minutes, elapsed_minutes), max_catchup)
+
+
+def recovery_needed(slot: str) -> bool:
+    """Recheck after GitHub's concurrency queue, before recording a new run."""
+    requested = parse_datetime(slot)
+    if not requested or requested > now_kst() or requested.minute % 10 or requested.second or requested.microsecond:
+        raise ValueError("Invalid watch recovery slot")
+    try:
+        latest = load_latest_negative_watch_run()
+    except requests.RequestException:
+        return True
+    completed = parse_datetime((latest or {}).get("scanned_at"))
+    return not completed or completed < requested
 
 
 def is_active_time(current: datetime | None = None) -> bool:
@@ -381,7 +394,8 @@ def risk_query_minutes_back(default_minutes: int) -> int:
     return max(default_minutes, value)
 
 
-def collect_recent_company_news(minutes_back: int) -> list[dict]:
+def collect_recent_company_news(minutes_back: int, *, started: datetime | None = None) -> list[dict]:
+    started = started or now_kst()
     articles: list[dict] = []
     own_display_count = int(os.getenv("NEGATIVE_WATCH_OWN_QUERY_LIMIT", "100"))
     for keyword in analyzer.OWN_NAMES:
@@ -425,13 +439,14 @@ def collect_recent_company_news(minutes_back: int) -> list[dict]:
 
     articles = news_collector.deduplicate([*articles, *risk_articles])
     articles = news_collector.apply_exclude_filter(articles)
-    articles = news_collector.apply_recency_filter(articles, max(1, (risk_minutes_back + 59) // 60))
+    # The checkpoint is the start of the scan, not the end of slow publisher requests.
     articles = [
         article
         for article in articles
         if is_within_minutes(
             article,
             risk_minutes_back if is_own_risk_query_article(article) else minutes_back,
+            started=started,
         )
     ]
     articles = resolve_stored_article_aliases(articles)
@@ -448,11 +463,11 @@ def is_own_risk_query_article(article: dict) -> bool:
     )
 
 
-def is_within_minutes(article: dict, minutes_back: int) -> bool:
+def is_within_minutes(article: dict, minutes_back: int, *, started: datetime | None = None) -> bool:
     parsed = news_collector.parse_pub_date(article.get("pub_date", ""))
     if not parsed:
         return True
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes_back)
+    cutoff = (started or now_kst()) - timedelta(minutes=minutes_back)
     return parsed >= cutoff
 
 
@@ -984,15 +999,18 @@ def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
 
 
 def notification_already_sent_for_article(article: dict) -> bool:
+    strict = os.getenv("NEGATIVE_WATCH_REQUIRE_DB_LOG", "").lower() in {"1", "true", "yes", "y"}
     try:
         current_title = alert_title_for_article(article)
-        if notification_already_sent("negative_alert", current_title, channel="slack"):
+        if notification_already_sent("negative_alert", current_title, strict=strict, channel="slack"):
             return True
         legacy_title = f"부정기사 감지 {legacy_article_key(article)}"
-        if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, channel="slack"):
+        if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, strict=strict, channel="slack"):
             return True
         return negative_alert_link_already_sent(str(article.get("link") or ""), channel="slack")
     except Exception as error:
+        if strict:
+            raise
         print("Negative alert notification lookup skipped:", error)
         return False
 
@@ -1092,8 +1110,9 @@ def main() -> None:
     load_dotenv()
     news_collector.configure_context_rules_from_supabase()
     base_minutes_back = int(os.getenv("NEGATIVE_WATCH_MINUTES", "10"))
-    minutes_back = effective_minutes_back(base_minutes_back)
-    scanned_at = now_kst().isoformat()
+    started = now_kst()
+    minutes_back = effective_minutes_back(base_minutes_back, started)
+    scanned_at = started.isoformat()
     if minutes_back > base_minutes_back:
         print(f"Negative watcher catch-up window expanded to {minutes_back} minutes.")
 
@@ -1110,7 +1129,7 @@ def main() -> None:
         print("Negative watcher skipped: outside active time.")
         return
 
-    articles = collect_recent_company_news(minutes_back)
+    articles = collect_recent_company_news(minutes_back, started=started)
     analyzed_articles, metrics = analyze_watch_articles(articles)
     rss_negative_candidates = direct_negative_articles(analyzed_articles)
     negatives = filter_stale_negative_reexposures(
@@ -1195,7 +1214,7 @@ def main() -> None:
             scanned_count=len(articles) + len(db_negatives),
             negative_count=len(all_negatives),
             new_negative_count=0,
-            status="scanned",
+            status="success",
             message="duplicate alert already sent",
         )
         return
