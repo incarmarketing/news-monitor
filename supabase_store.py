@@ -1056,6 +1056,50 @@ def negative_alert_link_already_sent(link: str, *, channel: str = "slack") -> bo
                for row in rows if isinstance(row, dict))
 
 
+def recent_telegram_alerts() -> list[dict]:
+    """A single lookup for retries and corrected headlines in the watch window."""
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    return request(
+        "GET",
+        "notification_sends?select=dedupe_key,link_url,status,error"
+        "&channel=eq.telegram&message_type=eq.negative_alert"
+        f"&sent_at=gte.{quote(since.isoformat(), safe='')}&order=sent_at.desc&limit=500",
+    ).json()
+
+
+def claim_telegram_alert(key: str, title: str, body: str, link: str, *, retry: bool) -> bool:
+    """Reserve before calling Telegram. Never reclaim a possibly delivered message."""
+    row = {
+        "sent_at": datetime.now(timezone.utc).isoformat(), "channel": "telegram",
+        "message_type": "negative_alert", "dedupe_key": key, "title": title,
+        "body": body, "link_url": link, "status": "pending", "error": "",
+    }
+    if retry:
+        method = "PATCH"
+        path = ("notification_sends?channel=eq.telegram&status=eq.failed&error=like.retry:*"
+                f"&dedupe_key=eq.{quote(key, safe='')}")
+        prefer = "return=representation"
+    else:
+        method = "POST"
+        path = "notification_sends?on_conflict=dedupe_key"
+        prefer = "resolution=ignore-duplicates,return=representation"
+    claimed = request(method, path + "&select=dedupe_key", data=json.dumps(row, ensure_ascii=False),
+                      headers={"Prefer": prefer}).json()
+    return any(item.get("dedupe_key") == key for item in claimed)
+
+
+def complete_telegram_alert(key: str, status: str, error: str = "") -> None:
+    updated = request(
+        "PATCH",
+        "notification_sends?channel=eq.telegram&status=eq.pending"
+        f"&dedupe_key=eq.{quote(key, safe='')}&select=dedupe_key",
+        data=json.dumps({"status": status, "error": error, "sent_at": datetime.now(timezone.utc).isoformat()}),
+        headers={"Prefer": "return=representation"},
+    ).json()
+    if not updated:
+        raise RuntimeError("Telegram alert reservation not found")
+
+
 def repair_daily_notification_links(base_url: str = "https://incarmarketing.github.io/news-monitor/") -> int:
     """Point legacy daily notification rows at their stable report HTML files."""
     if not is_enabled():

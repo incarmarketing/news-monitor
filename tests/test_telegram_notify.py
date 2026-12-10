@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import requests
+
+import negative_watch as watch
+import supabase_store as store
+import telegram_notify as telegram
+
+
+STAMP = "2026-12-10T09:03:00+09:00"
+ARTICLE = {"title": "테스트 제목", "source": "테스트신문", "link": "https://example.org/story",
+           "_alert_freshness": {"eligible": True}, "body": "internal text", "summary": "not sent"}
+TITLE = watch.alert_title_for_article(ARTICLE)
+KEY = store.notification_dedupe_key("negative_alert", TITLE, channel="telegram")
+ENV = {"TELEGRAM_BOT_TOKEN": "123:mock_only", "TELEGRAM_CHAT_ID": "-123"}
+
+
+class TelegramTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, ENV, clear=True))
+        self.enterContext(patch.object(store, "is_enabled", return_value=True))
+        self.history = self.enterContext(patch.object(store, "recent_telegram_alerts", return_value=[]))
+        self.claim = self.enterContext(patch.object(store, "claim_telegram_alert", return_value=True))
+        self.finish = self.enterContext(patch.object(store, "complete_telegram_alert"))
+        self.post = self.enterContext(patch.object(telegram.requests, "post"))
+        self.post.return_value.status_code = 200
+        self.post.return_value.json.return_value = {
+            "ok": True, "result": {"message_id": 45, "chat": {"id": -123}}}
+
+    def test_missing_or_incomplete_settings_do_not_touch_history_or_send(self):
+        for env in ({}, {"TELEGRAM_BOT_TOKEN": "123:example"}, {**ENV, "TELEGRAM_CHAT_ID": "@public"}):
+            with patch.dict(os.environ, env, clear=True):
+                telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.history.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_only_public_fields_and_article_button(self):
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.post.assert_called_once()
+        kwargs = self.post.call_args.kwargs
+        self.assertFalse(kwargs["allow_redirects"])
+        payload = kwargs["json"]
+        self.assertEqual(payload["chat_id"], "-123")
+        self.assertIn("테스트신문", payload["text"])
+        self.assertIn("09:03", payload["text"])
+        self.assertIn(ARTICLE["title"], payload["text"])
+        self.assertEqual(payload["reply_markup"]["inline_keyboard"][0][0]["url"], ARTICLE["link"])
+        self.assertNotIn("internal text", str(payload))
+        self.assertNotIn("not sent", str(payload))
+        self.assertNotIn("parse_mode", payload)
+        self.finish.assert_called_once_with(KEY, "success", "")
+
+    def test_no_resend_on_known_success_or_uncertain_result_or_duplicate_claim(self):
+        for status in ("success", "pending", "unknown", "failed"):
+            self.history.return_value = [{"dedupe_key": KEY, "status": status, "error": "api_403"}]
+            telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.history.return_value = [{"dedupe_key": "old", "link_url": ARTICLE["link"], "status": "success"}]
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.claim.assert_not_called()
+        self.history.return_value = []
+        self.claim.return_value = False
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.post.assert_not_called()
+
+    def test_rate_limited_retries_once_with_new_eligibility_check(self):
+        self.post.return_value.json.return_value = {"ok": False, "error_code": 429}
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.finish.assert_called_with(KEY, "failed", "retry:api_429")
+        self.history.return_value = [{"dedupe_key": KEY, "status": "failed", "error": "retry:api_429"}]
+        telegram.notify({}, STAMP)
+        self.post.assert_called_once()
+        telegram.notify({TITLE: ARTICLE}, STAMP)
+        self.assertTrue(self.claim.call_args.kwargs["retry"])
+        self.finish.assert_called_with(KEY, "failed", "api_429")
+
+    def test_unknown_delivery_and_invalid_response_do_not_log_secrets(self):
+        self.post.side_effect = [requests.ReadTimeout("https://api.telegram.org/bot123:mock_only/..."),
+                                 Mock(status_code=200, **{"json.return_value": {"ok": True}})]
+        with patch("builtins.print") as output:
+            for _ in range(2):
+                telegram.notify({TITLE: ARTICLE}, STAMP)
+                self.finish.assert_called_with(KEY, "unknown", "delivery_unconfirmed")
+            self.assertNotIn("mock_only", str(output.call_args_list) + str(self.finish.call_args_list))
+
+    def test_distinct_articles_and_repeated_url(self):
+        second = {**ARTICLE, "link": "javascript:bad()", "title": "another"}
+        with patch.object(telegram.time, "sleep"):
+            telegram.notify({TITLE: ARTICLE, "corrected": ARTICLE, "another": second}, STAMP)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertNotIn("reply_markup", self.post.call_args.kwargs["json"])
+
+
+class TelegramStoreTests(unittest.TestCase):
+    @patch.object(store, "request")
+    def test_isolated_claim_and_guarded_updates(self, request):
+        request.return_value.json.return_value = []
+        store.recent_telegram_alerts()
+        self.assertIn("channel=eq.telegram", request.call_args.args[1])
+        self.assertNotEqual(KEY, store.notification_dedupe_key("negative_alert", TITLE, channel="slack"))
+        self.assertFalse(store.claim_telegram_alert(KEY, TITLE, "text", "link", retry=False))
+        self.assertIn("ignore-duplicates", request.call_args.kwargs["headers"]["Prefer"])
+        self.assertEqual(json.loads(request.call_args.kwargs["data"])["channel"], "telegram")
+        request.return_value.json.return_value = [{"dedupe_key": KEY}]
+        self.assertTrue(store.claim_telegram_alert(KEY, TITLE, "text", "link", retry=True))
+        self.assertIn("channel=eq.telegram&status=eq.failed", request.call_args.args[1])
+        store.complete_telegram_alert(KEY, "success")
+        self.assertIn("channel=eq.telegram&status=eq.pending", request.call_args.args[1])
+
+
+class TelegramHandoffTests(unittest.TestCase):
+    def setUp(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.path = directory / "handoff.json"
+        self.output = directory / "output"
+        self.enterContext(patch.dict(os.environ, {"TELEGRAM_CANDIDATES_PATH": str(self.path),
+                                                 "GITHUB_OUTPUT": str(self.output)}, clear=True))
+
+    def test_no_stale_or_recovered_slack_articles_in_handoff(self):
+        watch.stage_telegram_candidates([{"_watch_source": "alert_state"},
+                                         {"_alert_freshness": {"eligible": False}}], STAMP)
+        self.assertFalse(self.path.exists())
+        self.assertFalse(self.output.exists())
+
+    def run_watch(self, *, already_sent=False, fail=False):
+        slack = Mock(side_effect=RuntimeError("Slack down") if fail else None, return_value={})
+        lookup = Mock(return_value=already_sent)
+        with patch.object(watch.news_collector, "configure_context_rules_from_supabase"), \
+                patch.multiple(watch, load_dotenv=Mock(), effective_minutes_back=Mock(return_value=10),
+                    is_active_time=Mock(return_value=True), collect_recent_company_news=Mock(return_value=[]),
+                    analyze_watch_articles=Mock(return_value=([], {})), load_article_observation_index=Mock(return_value={}),
+                    collect_recent_db_negatives=Mock(return_value=[]), apply_classification_feedback_to_articles=Mock(),
+                    persist_watch_articles=Mock(), persist_negative_articles=Mock(), persist_risk_response_drafts=Mock(),
+                    merge_negative_candidates=Mock(return_value=[ARTICLE]), notification_already_sent=lookup,
+                    negative_alert_link_already_sent=Mock(return_value=False), send_slack_alert=slack,
+                    save_notification_send=Mock(), finish_watch_run=Mock()):
+            if fail:
+                with self.assertRaisesRegex(RuntimeError, "Slack down"):
+                    watch.main()
+            else:
+                watch.main()
+        for call in lookup.call_args_list:
+            self.assertEqual(call.kwargs["channel"], "slack")
+        return slack
+
+    def test_slack_success_or_previous_delivery_or_failure_does_not_filter_telegram(self):
+        for already_sent, fail in [(True, False), (False, False), (False, True)]:
+            with self.subTest(already_sent=already_sent, fail=fail):
+                self.path.unlink(missing_ok=True)
+                slack = self.run_watch(already_sent=already_sent, fail=fail)
+                self.assertEqual(slack.call_count, int(not already_sent))
+                self.assertIn("telegram_ready=true", self.output.read_text())
+                with patch.object(telegram, "notify") as notify:
+                    telegram.main()
+                    candidates = notify.call_args.args[0]
+                    self.assertEqual(list(candidates), [TITLE])
+                    self.assertNotIn("body", candidates[TITLE])
+                    self.assertNotIn("summary", candidates[TITLE])
+
+    def test_telegram_handoff_error_does_not_stop_slack(self):
+        with patch.object(Path, "write_text", side_effect=OSError("write failure")):
+            self.run_watch().assert_called_once()
+        self.assertFalse(self.output.exists())
+
+    def test_dry_run_sends_neither(self):
+        os.environ["NEGATIVE_WATCH_DRY_RUN"] = "true"
+        self.run_watch().assert_not_called()
+        self.assertFalse(self.path.exists())
+
+    def test_telegram_secrets_only_available_to_separate_negative_step(self):
+        root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+        for path in root.glob("*.y*ml"):
+            content = path.read_text(encoding="utf-8")
+            if path.name == "negative-watch.yml":
+                content, step = content.split("- name: Deliver Telegram negative alerts")
+                self.assertIn("!cancelled() && steps.watch.outputs.telegram_ready", step)
+                self.assertIn("continue-on-error: true", step)
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
+                self.assertIn("secrets.TELEGRAM_CHAT_ID", step)
+                self.assertNotIn("SLACK_", step)
+            self.assertNotIn("secrets.TELEGRAM_", content)

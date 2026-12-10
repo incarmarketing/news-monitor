@@ -66,6 +66,7 @@ jobs:
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           SLACK_ALERT_WEBHOOK_URL: ${{ secrets.SLACK_ALERT_WEBHOOK_URL }}
+          TELEGRAM_CANDIDATES_PATH: ${{ runner.temp }}/telegram-negative-alerts.json
           TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
           TEAMS_ALERT_WEBHOOK_URL: ${{ secrets.TEAMS_ALERT_WEBHOOK_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
@@ -108,3 +109,15 @@ jobs:
         run: gh workflow run pages-dashboard.yml --ref main -f refresh_external=false || echo "::warning::Dashboard refresh dispatch failed."
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Deliver Telegram negative alerts
+        if: "!cancelled() && steps.watch.outputs.telegram_ready == 'true'"
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python telegram_notify.py
+        env:
+          TELEGRAM_CANDIDATES_PATH: ${{ runner.temp }}/telegram-negative-alerts.json
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

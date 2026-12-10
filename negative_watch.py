@@ -962,6 +962,27 @@ def alert_title_for_article(article: dict) -> str:
     return f"부정기사 감지 {article_key(article)}"
 
 
+def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
+    """Hand off fresh detections before applying Slack's own delivery history."""
+    path = os.getenv("TELEGRAM_CANDIDATES_PATH")
+    if not path:
+        return
+    try:
+        candidates = {
+            alert_title_for_article(article): {
+                field: article.get(field) for field in ("title", "source", "link", "_original_url")
+            }
+            for article in articles
+            if (article.get("_alert_freshness") or {}).get("eligible") is True
+        }
+        if candidates:
+            payload = {"scanned_at": scanned_at, "candidates": candidates}
+            Path(path).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            github_output("telegram_ready", "true")
+    except Exception:
+        print("::warning::Telegram alert handoff failed.")
+
+
 def notification_already_sent_for_article(article: dict) -> bool:
     try:
         current_title = alert_title_for_article(article)
@@ -1119,6 +1140,9 @@ def main() -> None:
     sent = set(state.get("sent_keys", []))
     all_negatives = merge_negative_candidates(db_negatives, negatives, recover_missing_alert_state_articles(state))
     persist_negative_articles(all_negatives, metrics, scanned_at, minutes_back)
+    dry_run = os.getenv("NEGATIVE_WATCH_DRY_RUN", "").lower() in {"1", "true", "yes", "y"}
+    if not dry_run:
+        stage_telegram_candidates(all_negatives, scanned_at)
     new_negatives = filter_unsent_negative_articles(all_negatives, sent)
 
     print(
@@ -1140,7 +1164,7 @@ def main() -> None:
         save_state(state)
         return
 
-    if os.getenv("NEGATIVE_WATCH_DRY_RUN", "").lower() in {"1", "true", "yes", "y"}:
+    if dry_run:
         finish_watch_run(
             scanned_at=scanned_at,
             minutes_back=minutes_back,
@@ -1159,7 +1183,7 @@ def main() -> None:
     link = build_alert_link(new_negatives[0])
     message = build_alert_message(new_negatives, metrics, minutes_back, len(db_negatives))
     alert_title = alert_title_for_article(new_negatives[0])
-    if notification_already_sent("negative_alert", alert_title):
+    if notification_already_sent("negative_alert", alert_title, channel="slack"):
         print(f"Negative alert already sent: {alert_title}")
         for article in new_negatives:
             sent.add(article_key(article))
