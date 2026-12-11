@@ -34,16 +34,17 @@ const result = { scenarios: [], errors: [], writesBlocked: [] };
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 try {
   for (const width of [1440, 390]) {
+    let fixtureArticles = articles;
     const context = await browser.newContext({ viewport: { width, height: width === 1440 ? 900 : 844 }, reducedMotion: "reduce" });
     await context.route(/\/supabase\.json(?:\?.*)?$/, route => route.fulfill({ json: { url: "https://qa-categories.invalid", anon_key: "fixture-not-a-key" } }));
-    await context.route(/\/(?:operations|articles)\.json(?:\?.*)?$/, route => route.fulfill({ json: { generated_at: now.toISOString(), articles } }));
+    await context.route(/\/(?:operations|articles)\.json(?:\?.*)?$/, route => route.fulfill({ json: { generated_at: now.toISOString(), articles: fixtureArticles } }));
     await context.route("https://qa-categories.invalid/**", route => {
       const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const { action, payload = {} } = route.request().postDataJSON() || {};
-      if (action === "snapshot") return route.fulfill({ headers, json: { ok: true, snapshot_at: now.toISOString(), data: { articles, articles_generated_at: now.toISOString(), notifications: [], watch_runs: [], report_runs: [], job_runs: [] } } });
+      if (action === "snapshot") return route.fulfill({ headers, json: { ok: true, snapshot_at: now.toISOString(), data: { articles: fixtureArticles, articles_generated_at: now.toISOString(), notifications: [], watch_runs: [], report_runs: [], job_runs: [] } } });
       if (action === "changes") return route.fulfill({ headers, json: { ok: true, revisions: {}, data: {}, warnings: [] } });
-      if (action === "article_range") return route.fulfill({ headers, json: { ok: true, articles, next_offset: null } });
+      if (action === "article_range") return route.fulfill({ headers, json: { ok: true, articles: fixtureArticles, next_offset: null } });
       if (action === "workflow_health") return route.fulfill({ headers, json: { ok: true, workflow: { id: payload.workflow, status: "live", latest: { status: "completed", conclusion: "success", updatedAt: now.toISOString() } } } });
       if (action === "rest" && payload.method === "GET") return route.fulfill({ headers, json: { ok: true, data: [] } });
       result.writesBlocked.push(action); return route.abort();
@@ -83,6 +84,28 @@ try {
     assert.equal(await page.getByRole("tab", { name: /^당사/ }).getAttribute("aria-selected"), "true");
     await page.screenshot({ path: path.join(out, `${width}-own-primary.png`), animations: "disabled" });
     result.scenarios.push({ width, total: kpis["기사"], ownPrimary: kpis["당사"], graphCounts, categories, tabs });
+    // A sparse day exercises the actual home sort without relying on which 600+ candidates get ranked.
+    await context.addInitScript(() => localStorage.clear());
+    for (const count of [0, 2]) {
+      fixtureArticles = [articles[0], ...articles.filter(row => row.category === "own").slice(0, count)];
+      await page.goto(new URL("?section=overview", base).href, { waitUntil: "domcontentloaded" });
+      await page.locator('.desk-priority[aria-busy="false"]').waitFor();
+      await page.getByRole("combobox", { name: "우선 이슈 정렬 및 보기" }).click();
+      await page.getByRole("option", { name: "당사언급순" }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const slots = page.locator(".desk-story-grid > article");
+      assert.equal(await slots.count(), 5);
+      const empty = await slots.evaluateAll(nodes => nodes.filter(n => n.classList.contains("desk-story-empty")).map(row => {
+        const range = document.createRange();
+        range.selectNodeContents(row.querySelector(".desk-story-rank"));
+        const glyph = range.getBoundingClientRect(), box = row.getBoundingClientRect();
+        return { label: range.toString(), centerOffset: (glyph.top + glyph.bottom - box.top - box.bottom) / 2, links: row.querySelectorAll("a,button").length };
+      }));
+      assert.deepEqual(empty.map(item => item.label), ["01", "02", "03", "04", "05"].slice(count));
+      assert.ok(empty.every(item => Math.abs(item.centerOffset) <= 2 && item.links === 0), JSON.stringify({ width, empty }));
+      result.scenarios.push({ width, ownPriorityArticles: count, empty });
+      if (count === 2) await page.locator(".desk-priority").screenshot({ path: path.join(out, `${width}-two-company-articles.png`), animations: "disabled" });
+    }
     await context.close();
   }
   assert.deepEqual(result.errors, []);

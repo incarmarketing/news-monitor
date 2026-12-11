@@ -35,17 +35,25 @@ try {
   for (const [width, height] of [[1280,720], [1366,768], [1440,900], [1600,900], [1920,1080], [1024,768], [390,844]]) {
     await page.setViewportSize({ width, height });
     await main.getByRole("tab", { name: "주요 키워드", exact: true }).click();
+    const tabType = () => main.locator(".media-keywords [role=tab]").evaluateAll(nodes => nodes.map(n => [getComputedStyle(n).fontSize, getComputedStyle(n).fontWeight]));
+    const [keywordTab, publisherTab] = await tabType();
+    assert.deepEqual(publisherTab, keywordTab);
     const before = await main.locator(".media-keyword-content").boundingBox();
-    const keywordStyle = await main.locator(".media-keyword-bars > button").first().evaluate(node => ({ columns:getComputedStyle(node).gridTemplateColumns, barHeight:node.querySelector(":scope > span").getBoundingClientRect().height, font:getComputedStyle(node.querySelector("b")).fontSize }));
+    const keywordStyle = await main.locator(".media-keyword-bars > button").first().evaluate(node => ({ columns:getComputedStyle(node).gridTemplateColumns, barHeight:node.querySelector(":scope > span").getBoundingClientRect().height, font:getComputedStyle(node.querySelector("b")).fontSize, weight:getComputedStyle(node.querySelector("b")).fontWeight }));
     await main.getByRole("tab", { name: "언론사별 보도량", exact: true }).click();
+    assert.deepEqual(await tabType(), [keywordTab, keywordTab]);
     assert.deepEqual(await main.locator(".media-keyword-content").boundingBox(), before, "tab changed detail bounds");
+    if (width <= 760) {
+      await main.locator(".mobile-tone-bars").waitFor();
+      assert.equal(await main.locator(".mobile-tone-bars > li").count(), 7);
+    }
     const layout = await page.evaluate(() => {
       const box = node => { const r = node.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; };
       const plots = [...document.querySelectorAll(".tone-panel")];
       const issues = document.querySelector(".media-issues");
       return { width:innerWidth, overflowX:document.documentElement.scrollWidth-innerWidth, overflowY:document.documentElement.scrollHeight-innerHeight,
-        dividerError:Math.abs(plots[2].getBoundingClientRect().left-issues.getBoundingClientRect().left),
-        rows:[...document.querySelectorAll(".press-row")].map(row=>({ width:row.getBoundingClientRect().width, parent:row.parentElement.clientWidth-parseFloat(getComputedStyle(row.parentElement).paddingLeft)-parseFloat(getComputedStyle(row.parentElement).paddingRight), bar:row.querySelector(".press-bar").getBoundingClientRect().width, barHeight:row.querySelector(".press-bar").getBoundingClientRect().height, columns:getComputedStyle(row).gridTemplateColumns, font:getComputedStyle(row.querySelector("b")).fontSize, text:row.innerText })),
+        dividerError:innerWidth > 760 ? Math.abs(plots[2].getBoundingClientRect().left-issues.getBoundingClientRect().left) : null,
+        rows:[...document.querySelectorAll(".press-row")].map(row=>({ width:row.getBoundingClientRect().width, parent:row.parentElement.clientWidth-parseFloat(getComputedStyle(row.parentElement).paddingLeft)-parseFloat(getComputedStyle(row.parentElement).paddingRight), bar:row.querySelector(".press-bar").getBoundingClientRect().width, barHeight:row.querySelector(".press-bar").getBoundingClientRect().height, columns:getComputedStyle(row).gridTemplateColumns, font:getComputedStyle(row.querySelector("b")).fontSize, weight:getComputedStyle(row.querySelector("b")).fontWeight, text:row.innerText })),
         sections:[...document.querySelectorAll(".media-keywords,.media-issues")].map(box),
         headers:[document.querySelector(".media-keywords > .newsroom-content-tabs"), document.querySelector(".media-issues .panel-head")].map(box) };
     });
@@ -55,7 +63,7 @@ try {
       assert.ok(Math.abs(layout.headers[0].y-layout.headers[1].y)<=1 && Math.abs(layout.headers[0].height-layout.headers[1].height)<=1, "unequal lower headings");
     }
     assert.ok(layout.rows.length > 0 && layout.rows.every(row => Math.abs(row.width-row.parent) <= 1 && row.bar >= 50 && !row.text.includes("NaN")));
-    assert.ok(layout.rows.every(row => row.barHeight===24 && row.barHeight===keywordStyle.barHeight && row.columns===keywordStyle.columns && row.font===keywordStyle.font), "publisher bars differ from keyword bars");
+    assert.ok(layout.rows.every(row => row.barHeight===24 && row.barHeight===keywordStyle.barHeight && row.columns===keywordStyle.columns && row.font===keywordStyle.font && row.weight===keywordStyle.weight), "publisher bars differ from keyword bars");
     assert.equal(await main.getByRole("heading", { name:"언론사별 보도량", exact:true }).count(), 0, "duplicate heading");
     await page.screenshot({ path:path.join(out, `publishers-${width}.png`), animations:"disabled" });
     results.layouts.push(layout);
@@ -88,6 +96,7 @@ try {
   }
 
   await navigate("clipping");
+  assert.equal(await main.getByRole("button", { name: "모니터링에서 보기" }).count(), 0);
   await main.locator(".clipping-candidate-card").first().waitFor();
   for (const [width,height] of [[1280,720],[1600,900],[390,844]]) {
     await page.setViewportSize({ width,height });

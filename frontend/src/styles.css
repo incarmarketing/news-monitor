@@ -248,7 +248,7 @@ label > span { color: var(--muted); font-size: 14px; }
 .media-intel-board .dashboard-chart-label, .media-intel-board .dashboard-chart-y-label { font-size: 16px; }
 .media-keywords > .newsroom-content-tabs { padding-top: 20px; border-bottom: 0; gap: 24px; }
 .media-keywords > .newsroom-content-tabs button { font-size: 26px; font-weight: 750; }
-.media-keywords > .newsroom-content-tabs button + button { border-left: 1px solid var(--line); border-radius: 0; padding-left: 24px; font-size: 22px; font-weight: 500; }
+.media-keywords > .newsroom-content-tabs button + button { border-left: 1px solid var(--line); border-radius: 0; padding-left: 24px; }
 .media-keyword-bars { display: grid; gap: 24px; padding: 20px 12px; }
 .media-keyword-bars > button { display: grid; grid-template-columns: 160px minmax(0, 1fr) 108px; align-items: center; gap: 18px; text-align: left; background: none; border: 0; padding: 0; }
 .media-keyword-bars b, .media-keyword-bars strong { font-size: 23px; }
@@ -619,7 +619,6 @@ label > span { color: var(--muted); font-size: 14px; }
   .newsroom-brand { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
   .newsroom-global-actions, .newsroom-data-status { display: contents; }
   .newsroom-data-status > span { grid-column: 2; grid-row: 2; }
-  .newsroom-data-status time { grid-column: 1; grid-row: 2; width: 100%; }
   .newsroom-collect { grid-column: 2; grid-row: 1; justify-self: end; }
   .newsroom-navigation { grid-column: 1 / -1; grid-row: 3; margin: 0; }
   .work-notice { right: 16px; bottom: 16px; }
@@ -651,7 +650,7 @@ label > span { color: var(--muted); font-size: 14px; }
   .tone-axis-note { flex-basis: 100%; margin-left: 0; font-size: 12px; }
   .media-trend-heading .newsroom-tone-legend { font-size: 14px; margin-left: 0; }
   .media-keywords > .newsroom-content-tabs button { font-size: 20px; }
-  .media-keywords > .newsroom-content-tabs button + button { font-size: 16px; padding-left: 14px; }
+  .media-keywords > .newsroom-content-tabs button + button { padding-left: 14px; }
   .media-keyword-bars { padding-inline: 0; gap: 18px; }
   .media-keyword-bars > button { grid-template-columns: 108px minmax(0,1fr) 76px; gap: 10px; }
   .media-keyword-bars b, .media-keyword-bars strong { font-size: 16px; }

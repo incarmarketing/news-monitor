@@ -9,6 +9,11 @@ export function expectedSection(id, width) {
 export async function navigateSection(page, id) {
   const entry = page.locator(`.newsroom-navigation > button[data-section="${id}"]`);
   if (await entry.isVisible()) return entry.click();
+  if (id === "management") {
+    const url = new URL(page.url());
+    url.searchParams.set("section", id);
+    return page.goto(url.href, { waitUntil: "domcontentloaded" });
+  }
   await page.getByRole("button", { name: "더보기", exact: true }).click();
   await page.getByRole("dialog", { name: "더보기" }).locator(`button[data-mobile-section="${id}"]`).click();
 }

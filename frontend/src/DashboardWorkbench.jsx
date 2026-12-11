@@ -111,7 +111,11 @@ export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonit
       <span className="desk-story-publisher" title={resolvePublisher(issue)}>{resolvePublisher(issue)}</span>
       <Action issue={issue} onOpenMonitoring={onOpenMonitoring}><ArrowUpRight aria-hidden="true" /><span className="sr-only">{headline} 원문 열기</span></Action>
     </article>;
-    })}{!loading && Array.from({ length: Math.max(0, 5 - rows.length) }, (_, index) => <article className="desk-story-empty" key={`empty-${index}`} aria-hidden="true"><b className="desk-story-rank">{String(rows.length + index + 1).padStart(2, "0")}</b><span className="desk-story-category" /><span className="desk-tone" /><h3 /><span className="desk-story-publisher" /><span className="editorial-issue-link" /></article>)}</div>
+    })}{!loading && Array.from({ length: Math.max(0, 5 - rows.length) }, (_, index) =>
+      <article className="desk-story-empty" key={`empty-${index}`} aria-hidden="true">
+        <b className="desk-story-rank">{String(rows.length + index + 1).padStart(2, "0")}</b>
+      </article>
+    )}</div>
     {!loading && !rows.length && <p className="sr-only" role="status">{sort === "own" ? "오늘 수집 기사 중 당사 직접 언급 기사가 없습니다." : "오늘 기준으로 표시할 주요 이슈가 없습니다."}</p>}
   </section>;
 }

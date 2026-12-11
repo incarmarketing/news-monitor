@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, ChartNoAxesColumn, ChevronRight, FileText, House, Landmark, LayoutGrid, Newspaper, Settings, Star, TrendingUp, X } from "lucide-react";
+import { Bookmark, ChartNoAxesColumn, ChevronRight, FileText, House, Landmark, LayoutGrid, Newspaper, Star, TrendingUp, X } from "lucide-react";
 import { buildDashboardCompositionRows } from "./dashboardRisk.js";
 
-const icons = { overview: House, monitoring: Newspaper, media: ChartNoAxesColumn, clipping: Bookmark, regulators: Landmark, scraps: Star, reports: FileText, stocks: TrendingUp, management: Settings };
+const icons = { overview: House, monitoring: Newspaper, media: ChartNoAxesColumn, clipping: Bookmark, regulators: Landmark, scraps: Star, reports: FileText, stocks: TrendingUp };
 const primary = new Set(["overview", "monitoring", "media", "clipping"]);
 
 export function MobileNavIcon({ section }) {
@@ -11,6 +11,7 @@ export function MobileNavIcon({ section }) {
 }
 
 export function MobileMore({ items, active, navigate }) {
+  const moreItems = items.filter(item => !primary.has(item.id) && item.id !== "management");
   const dialog = useRef(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -20,12 +21,12 @@ export function MobileMore({ items, active, navigate }) {
     return () => phone.removeEventListener("change", onResize);
   }, []);
   return <>
-    <button type="button" className="mobile-more-trigger" data-current={!primary.has(active)} aria-haspopup="dialog" aria-expanded={open} onClick={() => { dialog.current.showModal(); setOpen(true); }}><LayoutGrid aria-hidden="true"/><span>더보기</span></button>
+    <button type="button" className="mobile-more-trigger" data-current={moreItems.some(item => item.id === active)} aria-haspopup="dialog" aria-expanded={open} onClick={() => { dialog.current.showModal(); setOpen(true); }}><LayoutGrid aria-hidden="true"/><span>더보기</span></button>
     <dialog className="mobile-menu-sheet" ref={dialog} aria-label="더보기" onClose={() => setOpen(false)} onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
       <div><header><strong>더보기</strong><button type="button" aria-label="닫기" onClick={() => dialog.current.close()}><X/></button></header>
-        {items.filter(item => !primary.has(item.id)).map(item => {
+        {moreItems.map(item => {
           const Icon = icons[item.id];
-          return <button type="button" key={item.id} data-mobile-section={item.id} aria-current={active === item.id ? "page" : undefined} onClick={() => { dialog.current.close(); navigate(item.id); }}><Icon aria-hidden="true"/><span>{item.id === "stocks" ? "주가·시장" : item.id === "management" ? "운영관리" : item.label}</span><ChevronRight aria-hidden="true"/></button>;
+          return <button type="button" key={item.id} data-mobile-section={item.id} aria-current={active === item.id ? "page" : undefined} onClick={() => { dialog.current.close(); navigate(item.id); }}><Icon aria-hidden="true"/><span>{item.id === "stocks" ? "주가·시장" : item.label}</span><ChevronRight aria-hidden="true"/></button>;
         })}
       </div>
     </dialog>

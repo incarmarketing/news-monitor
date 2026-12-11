@@ -94,6 +94,7 @@ import { toneChartSeries, tonePanelStats } from "./toneTrendModel.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
 import { useWorkspaceState, useWorkspaceScroll } from "./workspaceState.js";
 import { MobileFacts, MobileMore, MobileNavIcon, MobileVolumeChart } from "./MobileNewsroom.jsx";
+import { usePhoneViewport } from "./phoneViewport.js";
 import "./mobile-newsroom.css";
 
 const loadManagement = () => import("./Management");
@@ -968,11 +969,7 @@ function Header() {
 
   return (
     <div className="newsroom-brand" title={userText}>
-        <img
-          className="newsroom-logo"
-          src={`${import.meta.env.BASE_URL || "./"}assets/incar-logo-white.png`}
-          alt="인카금융서비스"
-        />
+      <img className="newsroom-logo" src={`${import.meta.env.BASE_URL || "./"}assets/incar-logo-white.png`} alt="인카금융서비스" />
     </div>
   );
 }
@@ -1126,11 +1123,12 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
 }
 
 function NewsroomDataStatus({ operations }) {
+  const phone = usePhoneViewport();
   const status = headerDataStatus(operations);
   const StatusIcon = status.state === "ok" ? Check : status.state === "error" ? AlertTriangle : Clock3;
   const detail = `${status.label} · ${status.timeTitle}`;
   return <p className="newsroom-data-status" role="group" aria-label="기사 데이터 상태">
-    <NewsroomClock />
+    {!phone && <NewsroomClock />}
     <span className="newsroom-connection-status" data-state={status.state} role="img" aria-label={detail} title={detail}><Server aria-hidden="true"/><StatusIcon className="newsroom-connection-mark" aria-hidden="true"/></span>
   </p>;
 }
@@ -1921,7 +1919,7 @@ function RegulatorReleaseFeed({ rows = [], selected, onToggle }) {
   );
 }
 
-function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitoring, onScrapSaved, setActiveSection }) {
+function Clipping({ articles = [], allArticles = [], scraps = [], onScrapSaved, setActiveSection }) {
   const root = useRef(null);
   useWorkspaceScroll("clipping", root);
   const [category, setCategory] = useWorkspaceState("clipping.category", "all");
@@ -1945,11 +1943,6 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
         eyebrow={`후보 ${candidates.length}건 · 스크랩 ${scraps.length}건`}
         title="클리핑"
         description="보고서와 임원 공유에 넣을 만한 기사 후보를 별도로 모아 검토합니다. 통합 대시보드는 현황판으로 두고, 클리핑 판단은 이 화면에서 처리합니다."
-        right={(
-          <button type="button" className="ghost-button" onClick={() => onOpenMonitoring?.({ clipping: true })}>
-            <Search />모니터링에서 보기
-          </button>
-        )}
       />
       <section className="clipping-workspace">
         <div className="clipping-summary-grid sr-only">

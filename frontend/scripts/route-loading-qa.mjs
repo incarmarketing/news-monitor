@@ -48,7 +48,8 @@ try {
       await page.locator('.desk-priority[aria-busy="false"]').waitFor();
       await page.evaluate(() => document.fonts.ready);
       const masthead = await page.locator('.newsroom-masthead').boundingBox();
-      const headerControls = await page.locator('.newsroom-global-actions').locator('time').boundingBox();
+      const anchor = page.locator(width <= 760 ? '.newsroom-connection-status' : '.newsroom-global-actions time');
+      const headerControls = await anchor.boundingBox();
       await navigateSection(page, section);
       const skeleton = page.locator(`.workspace-loading[data-loading-section="${section}"]`);
       await skeleton.waitFor();
@@ -63,7 +64,7 @@ try {
       for (const control of await skeleton.locator('button,input,select,textarea,[role="combobox"]').all()) {
         assert.ok(await control.isDisabled(), 'loading shell exposes an active command');
       }
-      assert.deepEqual(await page.locator('.newsroom-global-actions time').boundingBox(), headerControls, 'route loading moved the global clock');
+      assert.deepEqual(await anchor.boundingBox(), headerControls, 'route loading moved the header controls');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'skeleton exceeds viewport width');
       if (width > 1200 && ['media', 'reports'].includes(section)) assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'skeleton introduces page scrolling');
       await page.screenshot({ path: path.join(out, `${width}-${section}-loading.png`), animations: 'disabled' });
@@ -84,16 +85,19 @@ try {
       const afterSummary = section === 'management' ? await main.locator('.management-summary').boundingBox() : null;
       if (beforeSummary) assert.deepEqual(afterSummary, beforeSummary, 'management metrics moved or resized when the route became ready');
       assert.ok(Math.abs(after.x - before.x) <= 1 && Math.abs(after.y - before.y) <= 1, `loading title moves on resolution: ${JSON.stringify({ width, section, before, after })}`);
-      assert.deepEqual(await page.locator('.newsroom-global-actions time').boundingBox(), headerControls);
+      assert.deepEqual(await anchor.boundingBox(), headerControls);
       await page.screenshot({ path: path.join(out, `${width}-${section}-ready.png`), animations: 'disabled' });
       await page.evaluate(() => {
         window.__loadingFlashes = 0;
         new MutationObserver(() => { if (document.querySelector('.workspace-loading')) window.__loadingFlashes++; }).observe(document, { subtree: true, childList: true });
       });
       await page.locator('[data-section="overview"]').click();
-      await navigateSection(page, section);
-      await main.locator('h1').waitFor();
-      assert.equal(await page.evaluate(() => window.__loadingFlashes), 0, 'returning to a loaded route unnecessarily replaced content with a skeleton');
+      // Management is direct-link only on phones; only menu routes can be reopened in the same document.
+      if (section !== 'management' || width > 760) {
+        await navigateSection(page, section);
+        await main.locator('h1').waitFor();
+        assert.equal(await page.evaluate(() => window.__loadingFlashes), 0, 'returning to a loaded route unnecessarily replaced content with a skeleton');
+      }
       result.rounds.push({ width, height, section, before, after, beforeSummary, afterSummary });
       await context.close();
     }

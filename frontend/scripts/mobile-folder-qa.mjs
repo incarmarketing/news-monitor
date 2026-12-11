@@ -69,7 +69,10 @@ try {
     await page.locator(".newsroom-masthead").waitFor();
     const menu = page.getByRole("button", { name: "더보기", exact: true });
     await menu.click();
-    assert.equal(await page.getByRole("dialog", { name: "더보기" }).getByRole("button").count(), 6);
+    const sheet = page.getByRole("dialog", { name: "더보기" });
+    assert.deepEqual(await sheet.locator("[data-mobile-section]").evaluateAll(nodes => nodes.map(n => n.dataset.mobileSection).sort()), ["regulators", "reports", "scraps", "stocks"]);
+    assert.ok(await sheet.getByRole("button", { name: "닫기" }).isVisible());
+    assert.equal(await sheet.getByRole("button", { name: /운영\s*관리/ }).count(), 0);
     await page.keyboard.press("Escape");
     await page.locator('.mobile-more-trigger[aria-expanded="false"]').waitFor();
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
@@ -108,7 +111,17 @@ try {
         assert.ok(await main.isVisible(), "history close left home");
       }
       assert.equal(await main.getByRole("button", {name: /다운로드|PDF 저장|CSV 내보내기|선택 .*CSV/}).count(), 0, id + " mobile file export");
+      if (id === "media") {
+        const tabs = main.locator(".media-keywords [role=tab]");
+        for (const tab of await tabs.all()) {
+          await tab.click();
+          const type = await tabs.evaluateAll(items => items.map(n => [getComputedStyle(n).fontSize, getComputedStyle(n).fontWeight]));
+          assert.equal(type.length, 2);
+          assert.deepEqual(type[0], type[1], "media section tab typography differs");
+        }
+      }
       if (id === "clipping") {
+        assert.equal(await main.getByRole("button", { name: "모니터링에서 보기" }).count(), 0);
         const tabs = folder.getByRole("tab");
         assert.equal(await tabs.count(), 5);
         assert.ok(await tabs.evaluateAll(items => items.every(node =>
@@ -156,6 +169,19 @@ try {
       for (const w of [320, 359, 389, 430, 760, 761, 1440]) {
         await page.setViewportSize({ width: w, height: 900 });
         assert.equal(await menu.isVisible(), w <= 760, "dock at width " + w);
+        await page.locator(".newsroom-digital-clock").waitFor({ state: w <= 760 ? "detached" : "visible" });
+        const logo = await page.locator(".newsroom-brand").evaluate(async brand => {
+          const img = brand.querySelector("img");
+          await img.decode();
+          const style = getComputedStyle(brand);
+          return { image: img.currentSrc, mask: style.maskImage, color: style.backgroundColor, label: brand.innerText.trim() };
+        });
+        assert.ok(logo.image.endsWith("/assets/incar-logo-white.png"));
+        assert.equal(logo.label, "");
+        if (w <= 760) {
+          assert.ok(logo.mask.includes(logo.image), "mobile must tint the original mark, not a signature");
+          assert.equal(logo.color, indigo);
+        } else assert.equal(logo.mask, "none");
         const kpi = page.locator('.editorial-kpi-strip[aria-busy="false"]:visible');
         const color = await kpi.evaluate(el => getComputedStyle(el).backgroundColor);
         assert.equal(color === indigo, w <= 760, "folder at width " + w);

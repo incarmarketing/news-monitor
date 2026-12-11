@@ -20,12 +20,18 @@
   }
   .newsroom-masthead .newsroom-brand { margin-right: auto; }
   .newsroom-masthead .newsroom-logo { width: 78px; height: 32px; }
+  @supports ((mask-image: url("")) or (-webkit-mask-image: url(""))) {
+    .newsroom-masthead .newsroom-brand {
+      --brand-mark: url("/assets/incar-logo-white.png");
+      background-color: var(--mobile-folder);
+      -webkit-mask: var(--brand-mark) center / contain no-repeat;
+      mask: var(--brand-mark) center / contain no-repeat;
+    }
+    .newsroom-masthead .newsroom-logo { opacity: 0; }
+  }
   .newsroom-masthead :is(.newsroom-global-actions, .newsroom-data-status) {
     display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 0; border: 0;
   }
-  .newsroom-masthead .newsroom-data-status time { width: 94px; min-width: 94px; height: 44px; }
-  .newsroom-masthead .newsroom-clock-date { display: none; }
-  .newsroom-masthead .newsroom-clock-digits { padding: 0; border: 0; }
   .newsroom-masthead .newsroom-connection-status { width: 44px; height: 44px; }
   .newsroom-masthead .newsroom-global-actions button { width: 44px; height: 44px; background: transparent; border: 0; }
   .newsroom-masthead .newsroom-navigation {
@@ -130,8 +136,8 @@
   .desk-story-grid .desk-tone { grid-area: 2 / 4; width: auto; height: 20px; font-size: 12px; }
   .desk-story-grid .desk-story-category { grid-area: 2 / 3; width: auto; height: auto; font-size: 12px; }
   .desk-story-grid article > .editorial-issue-link { grid-area: 1 / 5 / 3 / 6; width: 28px; min-height: 44px; }
-  .desk-story-grid .desk-story-empty { height: 36px; min-height: 36px; grid-template-rows: 1fr; }
-  .desk-story-grid .desk-story-empty .desk-story-rank { height: auto; }
+  .desk-story-grid .desk-story-empty { height: 36px; min-height: 36px; grid-template-rows: minmax(0, 1fr); row-gap: 0; padding-block: 0; }
+  .desk-story-grid .desk-story-empty > .desk-story-rank { grid-area: 1 / 1 / 2 / 2; align-self: stretch; height: auto; line-height: 1; }
   .app-shell .editorial-kpi-strip button.negative b { color: white; }
 
   .workspace .monitor-header { padding-bottom: 8px; }

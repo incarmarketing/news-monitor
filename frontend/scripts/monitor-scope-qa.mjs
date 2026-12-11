@@ -64,31 +64,28 @@ try {
     const blueBackground = await state.evaluate(node => getComputedStyle(node).backgroundColor);
     const blueRgb = blue.match(/\d+/g).map(Number);
     assert.ok(blueRgb[2] > blueRgb[0], 'healthy indicator must be blue, not red');
-    const headerBounds = async () => ({ state: await state.boundingBox(), time: await time.boundingBox(), button: await page.getByRole('button', { name: '새 기사 수집', exact: true }).boundingBox() });
+    const headerBounds = async () => ({ state: await state.boundingBox(), time: width > 760 ? await time.boundingBox() : null, button: await page.getByRole('button', { name: '새 기사 수집', exact: true }).boundingBox() });
     const header = await headerBounds();
-    assert.ok(header.time.width > header.state.width);
-    assert.equal(header.state.height, 44); assert.equal(header.time.height, 44); assert.equal(header.button.height, 44);
-    assert.equal(header.state.y, header.time.y);
-    assert.ok(header.state.x >= header.time.x + header.time.width + 7, 'clock is not the leftmost status control');
-    if (width > 760) assert.ok(header.button.x >= header.state.x + header.state.width + 7 && header.button.y === header.time.y);
+    assert.equal(header.state.height, 44); assert.equal(header.button.height, 44);
+    assert.ok(header.button.x >= header.state.x + header.state.width + 7 && header.button.y === header.state.y);
     assert.equal(await page.locator('.newsroom-data-status button').count(), 0, "read-only status displays became fake actions");
-    assert.match(await time.locator('.newsroom-clock-date').innerText(), /^\d{2}\.\d{2}$/);
-    assert.match(await time.locator('.newsroom-clock-digits').innerText(), /^\d{2}:\d{2}$/);
-    const clockDate = await time.locator('.newsroom-clock-date').boundingBox(), clockDigits = await time.locator('.newsroom-clock-digits').boundingBox();
-    assert.ok(clockDigits, 'digital time is missing');
     if (width > 760) {
+      assert.ok(header.time.width > header.state.width);
+      assert.equal(header.time.height, 44);
+      assert.equal(header.state.y, header.time.y);
+      assert.ok(header.state.x >= header.time.x + header.time.width + 7, 'clock is not the leftmost status control');
+      assert.match(await time.locator('.newsroom-clock-date').innerText(), /^\d{2}\.\d{2}$/);
+      assert.match(await time.locator('.newsroom-clock-digits').innerText(), /^\d{2}:\d{2}$/);
+      const clockDate = await time.locator('.newsroom-clock-date').boundingBox(), clockDigits = await time.locator('.newsroom-clock-digits').boundingBox();
       assert.ok(clockDate && Math.abs(clockDate.y + clockDate.height / 2 - clockDigits.y - clockDigits.height / 2) <= 1, 'digital date and time wrapped onto different lines');
-    } else {
-      assert.equal(clockDate, null, 'compact clock repeats the date visually');
       assert.match(await time.getAttribute('aria-label'), /^현재 한국 시각 \d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/);
-      assert.ok(clockDigits.x >= header.time.x && clockDigits.x + clockDigits.width <= header.time.x + header.time.width + 1, 'compact clock cuts off the digits');
-    }
-    assert.ok(await time.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number).slice(0, 3).every(value => value < 50)), 'clock face must be dark');
-    assert.equal(await time.locator('.newsroom-clock-digit').count(), 4);
-    assert.equal(await time.locator('[data-segment]').count(), 28);
-    assert.equal(await time.locator('.newsroom-clock-colon').count(), 1);
-    const digit = await time.locator('.newsroom-clock-digit').first().boundingBox();
-    assert.equal(digit.width, 16); assert.equal(digit.height, 28);
+      assert.ok(await time.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number).slice(0, 3).every(value => value < 50)), 'clock face must be dark');
+      assert.equal(await time.locator('.newsroom-clock-digit').count(), 4);
+      assert.equal(await time.locator('[data-segment]').count(), 28);
+      assert.equal(await time.locator('.newsroom-clock-colon').count(), 1);
+      const digit = await time.locator('.newsroom-clock-digit').first().boundingBox();
+      assert.equal(digit.width, 16); assert.equal(digit.height, 28);
+    } else assert.equal(await time.count(), 0, 'mobile header mounted a clock');
     warnings = ["notifications_unavailable"];
     const warningRead = page.waitForResponse(response => response.request().method() === 'POST'
       && response.url().startsWith('https://qa-scope.invalid/') && response.request().postDataJSON()?.action === 'changes');
@@ -105,7 +102,7 @@ try {
     assert.ok(redRgb[0] > redRgb[2] && red !== blue, 'attention indicator must turn red');
     assert.deepEqual(await headerBounds(), header, "a longer status label moved header controls");
     assert.ok(await state.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight));
-    assert.ok(await time.evaluate(node => node.scrollWidth <= node.clientWidth));
+    if (width > 760) assert.ok(await time.evaluate(node => node.scrollWidth <= node.clientWidth));
     warnings = [];
     await context.setOffline(false);
     await page.locator('.newsroom-connection-status[data-state="ok"]').waitFor();

@@ -42,6 +42,21 @@ try {
     await page.locator('.desk-priority[aria-busy="false"]').waitFor({ timeout: 90000 });
     await page.waitForLoadState("networkidle");
     const clock = page.locator(".newsroom-digital-clock");
+    if (width <= 760) {
+      assert.equal(await clock.count(), 0);
+      await page.evaluate(() => { window.__clockVisibility(false); window.__clockVisibility(true); });
+      assert.equal(await clock.count(), 0, "returning to the mobile page mounted the desktop clock");
+      assert.ok(await page.locator(".newsroom-connection-status").isVisible());
+      assert.ok(await page.getByRole("button", { name: "새 기사 수집", exact: true }).isVisible());
+      await page.setViewportSize({ width: 761, height });
+      await clock.waitFor();
+      assert.equal(await clock.locator(".newsroom-clock-digits").innerText(), "10:00");
+      await page.setViewportSize({ width: 760, height });
+      await clock.waitFor({ state: "detached" });
+      result.rounds.push({ width, reducedMotion, mobileClockAbsent: true, breakpointVerified: true });
+      await context.close();
+      continue;
+    }
     const text = () => clock.locator(".newsroom-clock-digits").innerText();
     assert.equal(await text(), "10:00", "wall clock was tied to the 08:00 snapshot");
     const bounds = await clock.boundingBox();

@@ -41,7 +41,6 @@
 .editorial-issue-link { display: inline; padding: 0; border: 0; color: inherit; background: transparent; text-align: inherit; font: inherit; }
 .desk-story-publisher { display: flex; align-items: center; height: 30px; overflow: hidden; color: var(--muted); font-size: 18px; white-space: nowrap; }
 .desk-story-empty .desk-story-rank { color: var(--muted); opacity: .5; }
-.desk-story-empty .desk-tone { visibility: hidden; }
 .desk-headline-preview { position: fixed; z-index: 240; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--paper); box-shadow: var(--shadow); font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; pointer-events: none; }
 .desk-skeleton-fill { display: block; width: 100%; height: 20px; border: 0; border-radius: 4px; background: #e5e9e7; animation: desk-skeleton-pulse 1.7s ease-in-out infinite; }
 .desk-story-skeleton h3 > span { width: 86%; }
