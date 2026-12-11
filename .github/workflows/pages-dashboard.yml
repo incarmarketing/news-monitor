@@ -8,6 +8,7 @@ on:
       - "templates/dashboard.html"
       - "templates/email.html"
       - "templates/period_report.html"
+      - "templates/mobile-report-actions.html"
       - "frontend/**"
       - "dashboard_builder.py"
       - "news_collector.py"

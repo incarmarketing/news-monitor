@@ -7,6 +7,7 @@ import { buildA4ReportStats, publicationMeta, reportArticleHeadline, reportCateg
 import NewsroomChart from "./NewsroomChart.jsx";
 import AppSelect from "./AppSelect.jsx";
 import { readReportPdfModel } from "./reportPdfModel.js";
+import { usePhoneViewport } from "./phoneViewport.js";
 
 let reportHelpers = {};
 
@@ -51,12 +52,13 @@ function isOwnSponsoredSportsArticle(...args) { return callHelper("isOwnSponsore
 function isOwnSponsoredSportsBrandArticle(...args) { return callHelper("isOwnSponsoredSportsBrandArticle", () => false, ...args); }
 export default function Reports({ data, period, setPeriod, articles, allArticles = [], scraps, onOpenMonitoring, operations, helpers = {} }) {
   reportHelpers = helpers;
+  const phone = usePhoneViewport();
   const stageRef=useRef(null);
   useWorkspaceScroll("reports", stageRef);
   const [pdfBusy,setPdfBusy]=useState(false);
   const [pdfError,setPdfError]=useState("");
   const savePdf=async()=>{
-    if (pdfBusy) return;
+    if (phone || pdfBusy) return;
     setPdfBusy(true);setPdfError("");
     try {
       const model=readReportPdfModel(stageRef.current?.querySelector(".a4-report-sheet"));
@@ -116,12 +118,12 @@ export default function Reports({ data, period, setPeriod, articles, allArticles
           )}
           {calendarLabel && period !== "monthly" && <span className="report-calendar"><CalendarDays />{calendarLabel.replaceAll("-", ".")}</span>}
         </div>
-        <div className="report-command-actions">
+        {!phone && <div className="report-command-actions">
           <button className="primary-button report-download-button" onClick={savePdf} disabled={pdfBusy} aria-busy={pdfBusy}>
             {pdfBusy ? <LoaderCircle className="report-download-spinner"/> : <Download/>}{pdfBusy ? "PDF 생성 중" : "PDF 저장"}
           </button>
           {pdfError && <p className="report-download-error" role="alert">{pdfError}</p>}
-        </div>
+        </div>}
       </section>
       <A4ReportStage
         stageRef={stageRef}

@@ -136,6 +136,16 @@ def history_ready() -> bool:
             and len(list((REPORTS_DIR / "daily").glob("*.html"))) == int(expected))
 
 
+def copy_public_report(source: Path, target: Path) -> None:
+    # Stored monthly editions may predate the mobile toolbar. Keep their source archive intact.
+    html = source.read_bytes()
+    if b"window.print()" in html and b'id="mobile-report-actions"' not in html and b"</head>" in html:
+        style = (BASE_DIR / "templates" / "mobile-report-actions.html").read_bytes()
+        target.write_bytes(html.replace(b"</head>", style + b"\n</head>", 1))
+    else:
+        shutil.copy2(source, target)
+
+
 def publish() -> Path:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -170,8 +180,8 @@ def publish() -> Path:
             print(f"Static daily slot: {stable_target}")
     elif source:
         archive_target = REPORTS_DIR / source.name
-        shutil.copy2(source, archive_target)
-        shutil.copy2(source, index_target)
+        copy_public_report(source, archive_target)
+        copy_public_report(source, index_target)
         publish_supabase_daily_slots(set(), canonical_index)
         print(f"Published latest report: {source.name}")
         print(f"Static index: {index_target}")
@@ -355,9 +365,9 @@ def publish_period_report(period: str) -> None:
     legacy_dir = PUBLIC_DIR / "period_reports"
     archive_dir.mkdir(parents=True, exist_ok=True)
     legacy_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, PUBLIC_DIR / f"{period}.html")
-    shutil.copy2(source, legacy_dir / f"{period}.html")
-    shutil.copy2(source, archive_dir / source.name)
+    copy_public_report(source, PUBLIC_DIR / f"{period}.html")
+    copy_public_report(source, legacy_dir / f"{period}.html")
+    copy_public_report(source, archive_dir / source.name)
     print(f"Published {period} report: {source.name}")
 
 
@@ -369,8 +379,8 @@ def publish_monthly_archives() -> None:
     latest_by_month: dict[str, Path] = {}
     for source in PERIOD_DIR.glob("monthly-????-??.html"):
         month_key = source.stem.removeprefix("monthly-")
-        shutil.copy2(source, monthly_dir / f"{month_key}.html")
-        shutil.copy2(source, legacy_dir / source.name)
+        copy_public_report(source, monthly_dir / f"{month_key}.html")
+        copy_public_report(source, legacy_dir / source.name)
     for source in sorted(LOG_DIR.glob("monthly_????_??_report_*.html"), key=lambda p: p.stat().st_mtime):
         match = re.match(r"monthly_(20\d{2})_(\d{2})_report_", source.name)
         if not match:
@@ -378,10 +388,10 @@ def publish_monthly_archives() -> None:
         month_key = f"{match.group(1)}-{match.group(2)}"
         latest_by_month[month_key] = source
     for month_key, source in latest_by_month.items():
-        shutil.copy2(source, monthly_dir / f"{month_key}.html")
+        copy_public_report(source, monthly_dir / f"{month_key}.html")
         PERIOD_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, PERIOD_DIR / f"monthly-{month_key}.html")
-        shutil.copy2(source, legacy_dir / f"monthly-{month_key}.html")
+        copy_public_report(source, legacy_dir / f"monthly-{month_key}.html")
         print(f"Published monthly archive {month_key}: {source.name}")
 
 

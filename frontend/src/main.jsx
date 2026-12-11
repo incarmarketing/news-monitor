@@ -2328,12 +2328,14 @@ function buildScrapAnalysisReportDocument(row = {}) {
   <head>
     <meta charset="utf-8" />
     <title>${escapeHtml(report.title || row.title || "스크랩 기사 분석 보고서")}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style>
       @page { size: A4 portrait; margin: 11mm; }
       * { box-sizing: border-box; }
       body { margin: 0; background: #f3f6fb; color: #0b163f; font-family: "Malgun Gothic", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .toolbar { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; background: rgba(243, 246, 251, .92); border-bottom: 1px solid #dbe3ee; }
       .toolbar button { height: 36px; padding: 0 14px; border: 1px solid #c9d5e6; border-radius: 8px; background: #fff; color: #0b163f; font-weight: 900; cursor: pointer; }
+      @media screen and (max-width: 760px) { .toolbar { display: none; } }
       .sheet { width: min(850px, calc(100vw - 28px)); margin: 18px auto; padding: 24px 26px; background: #fff; border: 1px solid #d8e0ec; box-shadow: 0 18px 42px rgba(15, 23, 42, .12); }
       header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; padding-bottom: 18px; border-bottom: 4px double #18214a; }
       .eyebrow { color: #2855d9; font-size: 11px; font-weight: 950; letter-spacing: .04em; text-transform: uppercase; }

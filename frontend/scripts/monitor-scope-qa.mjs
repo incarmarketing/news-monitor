@@ -90,7 +90,13 @@ try {
     const digit = await time.locator('.newsroom-clock-digit').first().boundingBox();
     assert.equal(digit.width, 16); assert.equal(digit.height, 28);
     warnings = ["notifications_unavailable"];
+    const warningRead = page.waitForResponse(response => response.request().method() === 'POST'
+      && response.url().startsWith('https://qa-scope.invalid/') && response.request().postDataJSON()?.action === 'changes');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.deepEqual((await (await warningRead).json()).warnings, warnings);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await state.getAttribute('data-state'), 'ok', 'delivery history outages are not article database outages');
+    await context.setOffline(true);
     await page.locator('.newsroom-connection-status[data-state="error"]').waitFor();
     assert.equal((await state.innerText()).trim(), '');
     const red = await state.evaluate(node => getComputedStyle(node).color);
@@ -101,7 +107,7 @@ try {
     assert.ok(await state.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight));
     assert.ok(await time.evaluate(node => node.scrollWidth <= node.clientWidth));
     warnings = [];
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await context.setOffline(false);
     await page.locator('.newsroom-connection-status[data-state="ok"]').waitFor();
 
     await page.waitForFunction(() => Boolean(localStorage.getItem('incar_core_snapshot_v3')));

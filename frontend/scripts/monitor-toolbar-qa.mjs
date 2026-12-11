@@ -28,20 +28,25 @@ try{
  assert.equal(await collection.locator('svg').count(),2);
  assert.equal(await main.locator('.monitor-header button').count(),0);
  const exportButton=main.locator('.monitor-results-header .monitor-export');
- for(const [width,height] of [[1280,720],[1366,768],[1440,900],[1600,900],[1920,1080],[1024,768],[390,844]]){
+ for(const [width,height] of [[1280,720],[1366,768],[1440,900],[1600,900],[1920,1080],[1024,768],[761,844],[760,844],[390,844],[320,740]]){
    await page.setViewportSize({width,height});
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const layout=await main.evaluate(node=>{
      const box=selector=>{const r=node.querySelector(selector).getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
      return{width:innerWidth,overflowX:document.documentElement.scrollWidth-innerWidth,overflowY:document.documentElement.scrollHeight-innerHeight,
-       title:box('.monitor-header'),updated:box('.monitor-updated'),category:box('.monitor-category-tabs'),csv:box('.monitor-export'),
+       title:box('.monitor-header'),updated:box('.monitor-updated'),category:box('.monitor-category-tabs'),csv:node.querySelector('.monitor-export') ? box('.monitor-export') : null,
        headers:[...node.querySelectorAll('thead th')].filter(n=>n.getBoundingClientRect().width).map(n=>({font:getComputedStyle(n).fontSize,align:getComputedStyle(n).textAlign}))};
    });
    assert.ok(layout.overflowX<=1);
    if(width>1200)assert.ok(layout.overflowY<=1);
    assert.ok(Math.abs(layout.updated.right-layout.title.right)<=1,'date is not right aligned');
-   assert.ok(layout.category.right+10<=layout.csv.x,'CSV overlaps the category tabs');
-   assert.ok(Math.abs(layout.category.y+layout.category.height/2-layout.csv.y-layout.csv.height/2)<=1,'CSV is not on the category row');
+   if(width<=760){
+     assert.equal(layout.csv,null,'mobile CSV export still renders');
+     assert.equal(await main.locator('.monitor-check input').count(),0,'mobile CSV checkboxes remain');
+   }else{
+     assert.ok(layout.category.right+10<=layout.csv.x,'CSV overlaps the category tabs');
+     assert.ok(Math.abs(layout.category.y+layout.category.height/2-layout.csv.y-layout.csv.height/2)<=1,'CSV is not on the category row');
+   }
    assert.ok(layout.headers.every(h=>h.align==='center' && h.font===(width>760?'16px':'14px')));
    assert.ok((await main.locator('.monitor-category-tabs button').evaluateAll(nodes=>nodes.map(node=>node.scrollWidth-node.clientWidth))).every(overflow=>overflow<=1),'category labels shrink and overlap');
    assert.ok((await main.locator('.monitor-time small,.monitor-clock').evaluateAll(nodes=>nodes.map(node=>node.scrollWidth-node.clientWidth))).every(overflow=>overflow<=1),'publication date/time wraps or overflows');

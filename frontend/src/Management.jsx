@@ -25,6 +25,7 @@ import {
   saveReporterProfile,
 } from "./liveData";
 import AppSelect from "./AppSelect.jsx";
+import { usePhoneViewport } from "./phoneViewport.js";
 import { useWorkspaceScroll, useWorkspaceState } from "./workspaceState.js";
 import "./managementFeedback.css";
 
@@ -683,6 +684,7 @@ function ReporterManagement({ rows = [] }) {
 }
 
 function AdManagement({ rows = [] }) {
+  const phone = usePhoneViewport();
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const adData = useMemo(() => buildAdSpendData(rows), [rows]);
@@ -725,7 +727,7 @@ function AdManagement({ rows = [] }) {
       <div className="management-toolbar ad-toolbar">
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="매체명, 메모 검색" />
         <button className="ghost-button">월별 보기</button>
-        <button className="ghost-button" onClick={() => printAdReport(rows)}><Download />인쇄/PDF 저장</button>
+        {!phone && <button className="ghost-button" onClick={() => printAdReport(rows)}><Download />인쇄/PDF 저장</button>}
         <button className="primary-button">광고비 추가</button>
       </div>
       <div className="data-table-wrap">

@@ -4,6 +4,7 @@ import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { monitoringCategories, monitoringCategoryKey, monitoringCategoryLabel, monitoringCsv, monitoringDateRange, monitoringPage } from "./monitoringPresentation.js";
 import "./monitoring-workbench.css";
 import AppSelect from "./AppSelect.jsx";
+import { usePhoneViewport } from "./phoneViewport.js";
 
 function PageCheckbox({ mixed = false, ...props }) {
   const input = useRef(null);
@@ -13,6 +14,7 @@ function PageCheckbox({ mixed = false, ...props }) {
 
 export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, filters, onChange, onApply, onReset, onPeriod, isUpdating, updatedLabel,
   normalizeRow, rowKey, timeLabel, onOpenArticle, ScrapButton, isScrapped, scraps, onScrapSaved, Details, onFeedbackSaved, filterKey, focusLabel }) {
+  const phone = usePhoneViewport();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState(() => new Set());
@@ -25,7 +27,7 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
   const categoryTabs = useRef(null);
   const paginated = useMemo(() => monitoringPage(rows, page, pageSize), [rows, page, pageSize]);
   const pageRows = useMemo(() => paginated.rows.map(normalizeRow), [paginated.rows, normalizeRow]);
-  const selectedRows = useMemo(() => rows.filter(row => selected.has(rowKey(row))), [rows, selected, rowKey]);
+  const selectedRows = useMemo(() => phone || !selected.size ? [] : rows.filter(row => selected.has(rowKey(row))), [phone, rows, selected, rowKey]);
   const allSelected = pageRows.length > 0 && pageRows.every(row => selected.has(rowKey(row)));
   const someSelected = pageRows.some(row => selected.has(rowKey(row)));
   const startPage = Math.max(1, Math.min(paginated.current - 2, paginated.pages - 4));
@@ -57,6 +59,7 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
     return next;
   });
   const exportCsv = () => {
+    if (phone) return;
     const articles = (selectedRows.length ? selectedRows : exportRows).map(normalizeRow);
     if (!articles.length) return;
     const url = URL.createObjectURL(new Blob([monitoringCsv(articles)], { type: "text/csv;charset=utf-8;" }));
@@ -112,7 +115,7 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
           <button type="button" role="tab" aria-selected={filters.category === "all"} onClick={() => onChange("category", "all")}>전체 <b>{Object.values(categoryCounts).reduce((sum, n) => sum + n, 0)}</b></button>
           {tabs.map(item => <button key={item.key} type="button" role="tab" aria-selected={filters.category !== "all" && activeCategory === item.key} onClick={() => onChange("category", item.key)}>{item.label} <b>{categoryCounts[item.key]}</b></button>)}
         </div>
-        <button type="button" className="monitor-command monitor-export" onClick={exportCsv} disabled={!exportRows.length || isUpdating}><Download aria-hidden="true"/><span>{selectedRows.length ? `선택 ${selectedRows.length}건 CSV` : "CSV 내보내기"}</span></button>
+        {!phone && <button type="button" className="monitor-command monitor-export" onClick={exportCsv} disabled={!exportRows.length || isUpdating}><Download aria-hidden="true"/><span>{selectedRows.length ? `선택 ${selectedRows.length}건 CSV` : "CSV 내보내기"}</span></button>}
       </header>
       <div className="monitor-status-bar">
         <div className="monitor-scope">{scopeLabel && <button className="monitor-scope-chip" type="button" aria-label={`${scopeLabel} 필터 해제`} title={`${scopeLabel} · 필터 해제`} onClick={clearScope}><span>{scopeLabel}</span><X size={16} aria-hidden="true" /></button>}</div>
@@ -120,7 +123,7 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
       </div>
       <div className="monitor-table-scroll" ref={scrollBox}>
         <table className="monitor-table"><caption className="sr-only">수집 기사 목록</caption><colgroup><col className="monitor-col-check"/><col className="monitor-col-time"/><col className="monitor-col-tone"/><col className="monitor-col-category"/><col className="monitor-col-publisher"/><col/><col className="monitor-col-action"/><col className="monitor-col-action"/><col className="monitor-col-expand"/></colgroup>
-          <thead><tr><th><PageCheckbox aria-label="현재 페이지 기사 전체 선택" checked={allSelected} mixed={someSelected && !allSelected} onChange={togglePage}/></th><th>작성 시간</th><th>논조</th><th>분류</th><th className="monitor-publisher-column">언론사</th><th className="monitor-title-column">기사 제목</th><th><Bookmark aria-label="스크랩"/></th><th><ExternalLink aria-label="원문"/></th><th><span className="sr-only">상세</span></th></tr></thead>
+          <thead><tr><th className="monitor-check">{!phone && <PageCheckbox aria-label="현재 페이지 기사 전체 선택" checked={allSelected} mixed={someSelected && !allSelected} onChange={togglePage}/>}</th><th>작성 시간</th><th>논조</th><th>분류</th><th className="monitor-publisher-column">언론사</th><th className="monitor-title-column">기사 제목</th><th><Bookmark aria-label="스크랩"/></th><th><ExternalLink aria-label="원문"/></th><th><span className="sr-only">상세</span></th></tr></thead>
           <tbody>{pageRows.map((row, index) => {
             const key = rowKey(row);
             const open = expanded === key;
@@ -131,8 +134,8 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
             const publishedAt = /^\d{4}-\d{2}-\d{2}$/.test(row.date || "") ? `${row.date}${hasClock ? `T${clock}:00+09:00` : ""}` : undefined;
             const relatedCount = Array.isArray(row.relatedArticles) ? row.relatedArticles.length : 0;
             const detailId = `${id}-row-${index}`;
-            return <Fragment key={key}><tr className="monitor-article-row" data-selected={selected.has(key)} data-expanded={open}>
-              <td className="monitor-check"><input type="checkbox" aria-label={`${headline} 선택`} checked={selected.has(key)} onChange={() => toggle(key)}/></td>
+            return <Fragment key={key}><tr className="monitor-article-row" data-selected={!phone && selected.has(key)} data-expanded={open}>
+              <td className="monitor-check">{!phone && <input type="checkbox" aria-label={`${headline} 선택`} checked={selected.has(key)} onChange={() => toggle(key)}/>}</td>
               <td className="monitor-time"><time dateTime={publishedAt} title={[row.date, hasClock ? clock : ""].filter(Boolean).join(" ")}><small>{String(row.date || "").replaceAll("-", ".") || "날짜 미확인"}</small>{hasClock && <span className="monitor-clock">{clock}</span>}</time></td>
               <td className="monitor-tone-cell"><span className="monitor-tone" data-tone={row.tone}>{row.tone || "중립"}</span></td>
               <td className="monitor-category-cell">{monitoringCategoryLabel(row.category)}</td>

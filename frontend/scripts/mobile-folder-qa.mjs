@@ -64,6 +64,7 @@ try {
       assert.equal(metrics.dock, 5, id + " nav");
       assert.ok(metrics.width >= width * 0.75 && metrics.overflow <= 1, id + " layout: " + JSON.stringify(metrics));
       if (id === "overview") await assertArticleCentered(folder, width);
+      assert.equal(await main.getByRole("button", {name: /다운로드|PDF 저장|CSV 내보내기|선택 .*CSV/}).count(), 0, id + " mobile file export");
       if (id === "clipping") {
         const tabs = folder.getByRole("tab");
         assert.equal(await tabs.count(), 5);
@@ -81,6 +82,7 @@ try {
         await page.getByRole("option", {name:"추천순"}).click();
       }
       if (id === "monitoring") {
+        assert.equal(await main.locator(".monitor-check input").count(), 0);
         const dates = main.getByRole("button", { name: "조회 날짜 변경" });
         await dates.click();
         assert.ok(await main.getByLabel("시작일").isVisible());

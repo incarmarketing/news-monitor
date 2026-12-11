@@ -2887,6 +2887,9 @@
       .bar-row > div:first-child { grid-column:1 / -1; }
     }
     @page { size:A4 landscape; margin:7mm; }
+    @media screen and (max-width: 760px) {
+      #exportCsv, .report-head-actions, #printAds, button[onclick="printScrapReport()"] { display:none; }
+    }
     @media print {
       * { box-shadow:none !important; text-shadow:none !important; }
       html,body { width:100%; height:auto; overflow:visible !important; background:#fff; color:#111827; font-size:9px; line-height:1.25; }
