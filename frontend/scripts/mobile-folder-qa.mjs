@@ -83,14 +83,22 @@ try {
       await folder.waitFor();
       if (id === "overview") await main.locator('.desk-priority[aria-busy="false"]').waitFor();
       await page.evaluate(() => document.fonts.ready);
-      const metrics = await folder.evaluate(node => ({
-        color: getComputedStyle(node).backgroundColor,
-        tab: getComputedStyle(node,"::before").backgroundColor,
-        marker: getComputedStyle(node,"::after").backgroundColor,
-        width: node.getBoundingClientRect().width,
-        overflow: document.documentElement.scrollWidth - innerWidth,
-        dock: [...document.querySelectorAll(".newsroom-navigation > button")].filter(b => b.getBoundingClientRect().width).length,
-      }));
+      // A loading folder may be replaced between two Playwright calls. Sample the live node in one frame.
+      const sample = await page.waitForFunction(section => {
+        const selector = `.app-shell[data-active-section="${section}"] main.workspace:not(.workspace-loading) [data-mobile-folder]`;
+        const node = [...document.querySelectorAll(selector)].find(el => el.getBoundingClientRect().width > 0);
+        if (!node) return false;
+        return {
+          color: getComputedStyle(node).backgroundColor,
+          tab: getComputedStyle(node, "::before").backgroundColor,
+          marker: getComputedStyle(node, "::after").backgroundColor,
+          width: node.getBoundingClientRect().width,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          dock: [...document.querySelectorAll(".newsroom-navigation > button")].filter(b => b.getBoundingClientRect().width).length,
+        };
+      }, id);
+      const metrics = await sample.jsonValue();
+      await sample.dispose();
       assert.equal(metrics.color, indigo, id);
       assert.equal(metrics.tab, indigo, id + " tab");
       assert.equal(metrics.marker, "rgb(255, 222, 0)", id + " marker");

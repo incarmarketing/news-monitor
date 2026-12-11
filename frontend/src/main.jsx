@@ -552,6 +552,8 @@ function App() {
 
   const baseData = periodData[period];
   const needsPeriodData = activeSection === "reports";
+  // The monthly report owns its calendar-month selection; a rolling aggregate would be discarded.
+  const needsRollingReport = needsPeriodData && period !== "monthly";
   const needsMediaData = activeSection === "media";
   const liveConnected = operations.status === "live";
   const activeArticleProfile = {
@@ -612,12 +614,12 @@ function App() {
     [allArticles, period, needsScopedArticles],
   );
   const scopedReportRuns = useMemo(
-    () => needsPeriodData ? filterRowsByPeriod(operations.reportRuns || [], period) : [],
-    [operations.reportRuns, period, needsPeriodData],
+    () => needsRollingReport ? filterRowsByPeriod(operations.reportRuns || [], period) : [],
+    [operations.reportRuns, period, needsRollingReport],
   );
   const data = useMemo(
-    () => needsPeriodData ? composePeriodData(baseData, scopedArticles, scopedReportRuns, liveConnected, period) : baseData,
-    [baseData, scopedArticles, scopedReportRuns, liveConnected, period, needsPeriodData],
+    () => needsRollingReport ? composePeriodData(baseData, scopedArticles, scopedReportRuns, liveConnected, period) : baseData,
+    [baseData, scopedArticles, scopedReportRuns, liveConnected, period, needsRollingReport],
   );
   const realtimeArticles = dashboardSnapshot.realtimeArticles;
   const realtimeData = dashboardSnapshot.data;
@@ -1202,7 +1204,7 @@ function dashboardDisplayScore(issue = {}) {
   return dashboardRiskIndex(issue);
 }
 
-function buildDashboardMomentum(articles = [], scopeDate = "") {
+function buildDashboardMomentum(articles = [], scopeDate = "", prepareArticle) {
   const dated = articles.filter((article) => rowDateKey(article));
   const endDate = scopeDate || latestArticleDate(dated);
   const dates = endDate
@@ -1226,10 +1228,11 @@ function buildDashboardMomentum(articles = [], scopeDate = "") {
     industryCaution: 0,
   }]));
   const seenRiskArticles = new Set();
-  dated.forEach((article) => {
-    const date = rowDateKey(article);
+  dated.forEach((rawArticle) => {
+    const date = rowDateKey(rawArticle);
     const bucket = buckets.get(date);
     if (!bucket) return;
+    const article = prepareArticle ? prepareArticle(rawArticle) : rawArticle;
     const series = classifyDashboardArticleSeries(article);
     bucket[series] += 1;
 
@@ -4144,7 +4147,7 @@ function toneCssClass(tone) {
   }[tone] || "plain";
 }
 
-function composePeriodData(base, articles, reportRuns = [], liveConnected = false, period = "daily") {
+function composePeriodData(base, articles, reportRuns = [], liveConnected = false, period = "daily", { deferIssueFallback = false } = {}) {
   if (!liveConnected) {
     return buildDisconnectedPeriodData(base);
   }
@@ -4154,6 +4157,7 @@ function composePeriodData(base, articles, reportRuns = [], liveConnected = fals
   }
   const usableArticles = articles.filter(isUsableArticle);
   const periodScope = buildReportPeriodScope(usableArticles.length ? usableArticles : reportRuns, period, base.scope);
+  const resolveIssueFallback = () => usableArticles.length ? buildIssues(usableArticles, base.issues) : [];
   const ownMentions = usableArticles.filter(isOwnArticle).length;
   const ownNegative = usableArticles.filter((article) => isOwnArticle(article) && article.tone === "부정").length;
   const caution = usableArticles.filter((article) => article.tone === "주의").length;
@@ -4186,7 +4190,7 @@ function composePeriodData(base, articles, reportRuns = [], liveConnected = fals
     }).format(new Date()),
     scope: periodScope.scopeLabel || base.scope,
     periodScope,
-    issues: usableArticles.length ? buildIssues(usableArticles, base.issues) : [],
+    ...(deferIssueFallback ? { issues: [], resolveIssueFallback } : { issues: resolveIssueFallback() }),
     categoryFlow: buildCategoryFlowRows(usableArticles),
     toneTrend: buildToneTrend(usableArticles),
     pressInfluence: buildPressInfluence(usableArticles),
@@ -4289,7 +4293,9 @@ function buildIssues(articles, fallback) {
   const important = buildDashboardIssueGroups(usableArticles)
     .filter((article) => article?.title)
     .filter(isMajorIssueCandidate)
-    .sort((a, b) => dashboardIssueScore(b) - dashboardIssueScore(a) || articleTimeValue(b) - articleTimeValue(a));
+    .map((article) => ({ article, score: dashboardIssueScore(article), time: articleTimeValue(article) }))
+    .sort((a, b) => b.score - a.score || b.time - a.time)
+    .map((entry) => entry.article);
   const uniqueIssues = [];
   const seenIssueKeys = new Set();
   for (const article of important) {
@@ -5552,7 +5558,7 @@ function normalizeReportSlot(article = {}) {
   return ["8", "08", "13", "18"].includes(numeric) ? numeric.padStart(2, "0") : raw;
 }
 
-function expandReportIssues(issues, articles, period) {
+function expandReportIssues(issues, articles, period, resolveFallback) {
   const max = period === "daily" ? 6 : 10;
   const scoped = articles
     .filter((article) => article?.title && article.tone !== "제외")
@@ -5561,7 +5567,7 @@ function expandReportIssues(issues, articles, period) {
     .map((group) => normalizeMediaIssueGroup(group, period))
     .filter((issue) => issue.title && buildArticleSummaryLines(issue).length)
     .sort((a, b) => mediaIssueScore(b, period) - mediaIssueScore(a, period) || articleTimeValue(b) - articleTimeValue(a));
-  const fallbackRows = rows.length ? [] : issues;
+  const fallbackRows = rows.length ? [] : (resolveFallback ? resolveFallback() : issues);
   const seen = new Set();
   return selectBalancedMediaIssues([...rows, ...fallbackRows], period, max).filter((item) => {
     const key = normalizeGroupTitle(item.title || "");

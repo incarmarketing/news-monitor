@@ -68,10 +68,6 @@ export default function Reports({ data, period, setPeriod, articles, allArticles
     finally { setPdfBusy(false); }
   };
   const reportSourceArticles = allArticles.length ? allArticles : articles || [];
-  const normalizedReportSourceArticles = useMemo(
-    () => reportSourceArticles.map((article) => normalizeArticleDisplay(article)),
-    [reportSourceArticles, helpers]
-  );
   const monthOptions = useMemo(() => availableReportMonths(reportSourceArticles), [reportSourceArticles]);
   const [reportMonth, setReportMonth] = useWorkspaceState("reports.month", "");
   useEffect(() => {
@@ -85,21 +81,23 @@ export default function Reports({ data, period, setPeriod, articles, allArticles
     }
   }, [period, monthOptions, reportMonth]);
   const selectedMonth = period === "monthly" ? reportMonth || monthOptions[0] || "" : "";
-  const reportArticles = useMemo(() => (
-    period === "monthly" && selectedMonth
-      ? filterRowsByMonth(normalizedReportSourceArticles, selectedMonth)
-      : (articles || []).map((article) => normalizeArticleDisplay(article))
-  ), [period, selectedMonth, normalizedReportSourceArticles, articles, helpers]);
+  const reportArticles = useMemo(() => {
+    const rows = period === "monthly" && selectedMonth
+      ? filterRowsByMonth(reportSourceArticles, selectedMonth)
+      : articles || [];
+    return rows.map((article) => normalizeArticleDisplay(article));
+  }, [period, selectedMonth, reportSourceArticles, articles, helpers]);
   const reportRuns = useMemo(() => (
     period === "monthly" && selectedMonth
       ? filterRowsByMonth(operations?.reportRuns || [], selectedMonth)
       : filterRowsByPeriod(operations?.reportRuns || [], period)
   ), [period, selectedMonth, operations?.reportRuns]);
-  const reportData = useMemo(() => (
-    period === "monthly" && selectedMonth
-      ? composePeriodData(periodData.monthly, reportArticles, reportRuns, true, "monthly")
-      : data
-  ), [period, selectedMonth, reportArticles, reportRuns, data]);
+  const reportData = useMemo(() => {
+    if (period !== "monthly") return data;
+    const options = { deferIssueFallback: true };
+    if (selectedMonth) return composePeriodData(periodData.monthly, reportArticles, reportRuns, true, "monthly", options);
+    return composePeriodData(data, articles || [], reportRuns, operations?.status === "live", "monthly", options);
+  }, [period, selectedMonth, reportArticles, reportRuns, data, articles, operations?.status]);
   const calendarLabel = selectedMonth || String(reportArticles[0]?.date || reportData.scope || "").match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
   return (
     <main className="workspace report-workspace">
@@ -130,7 +128,7 @@ export default function Reports({ data, period, setPeriod, articles, allArticles
         data={reportData}
         period={period}
         articles={reportArticles || []}
-        historyArticles={normalizedReportSourceArticles}
+        historyArticles={reportSourceArticles}
         scraps={scraps}
         onOpenMonitoring={onOpenMonitoring}
       />
@@ -167,17 +165,20 @@ function A4ReportStage({
   const reportArticles = articles || [];
   const reportScope = buildReportPeriodScope(reportArticles.length ? reportArticles : [], period, data.scope);
   const edition = publicationMeta(period, { ...data, periodScope: reportScope });
-  const expandedIssues = expandReportIssues(data.issues, reportArticles, period);
-  const lead = buildReportLead(period, data, reportArticles, expandedIssues);
+  const expandedIssues = useMemo(
+    () => expandReportIssues(data.issues, reportArticles, period, data.resolveIssueFallback),
+    [data.issues, reportArticles, period, data.resolveIssueFallback],
+  );
+  const lead = useMemo(() => buildReportLead(period, data, reportArticles, expandedIssues), [period, data, reportArticles, expandedIssues]);
   const secondaryLimit = period === "daily" ? 4 : period === "monthly" ? 3 : 4;
-  const secondary = expandedIssues
+  const secondary = useMemo(() => expandedIssues
     .filter((issue) => !sameIssue(issue, lead))
-    .slice(0, secondaryLimit);
+    .slice(0, secondaryLimit), [expandedIssues, lead, secondaryLimit]);
   const reportTrend = trendRows?.length
     ? trendRows
     : buildReportToneTrend(reportArticles, period, data.toneTrend);
   const dailyHistory = useMemo(() => period === "daily" && typeof reportHelpers.buildDashboardMomentum === "function"
-    ? reportHelpers.buildDashboardMomentum(historyArticles).map(row => ({ ...row, total: ["own", "ga", "insurance", "regulation"].reduce((sum, key) => sum + Number(row[key] || 0), 0) }))
+    ? reportHelpers.buildDashboardMomentum(historyArticles, "", normalizeArticleDisplay).map(row => ({ ...row, total: ["own", "ga", "insurance", "regulation"].reduce((sum, key) => sum + Number(row[key] || 0), 0) }))
     : [], [historyArticles, period]);
   const reportKeywords = keywordRows?.length
     ? keywordRows

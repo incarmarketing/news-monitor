@@ -65,6 +65,34 @@ test("a new date with no eligible articles does not reuse yesterday's counts", (
   assert.equal(rows.at(-2).own, 1);
 });
 
+test("the report normalizes only its seven plotted days without changing the daily series", () => {
+  const raw = ["2026-11-22", "2026-12-01", "2026-12-06", "2026-12-07", ""].map((date, i) => ({
+    id: String(i), date, title: "인카금융서비스 보험 동향", category: "기타", tone: "중립",
+  }));
+  const normalized = (row) => ({ ...row, category: "당사", tone: "주의", ownMentioned: true });
+  const visited = [];
+  const result = momentum(raw, "", row => { visited.push(row.date); return normalized(row); });
+  assert.deepEqual(result, momentum(raw.map(normalized)));
+  assert.deepEqual(visited, ["2026-12-01", "2026-12-06", "2026-12-07"]);
+});
+
+test("report issue selection evaluates its fallback only when no editorial items are present", () => {
+  const expand = mainFunction("expandReportIssues", {
+    isUsableArticle: () => true, buildRelatedArticleGroups: rows => rows, normalizeMediaIssueGroup: row => row,
+    buildArticleSummaryLines: row => row.lines || [], mediaIssueScore: row => row.score, articleTimeValue: () => 0,
+    selectBalancedMediaIssues: rows => rows, normalizeGroupTitle: title => title,
+  });
+  const rows = [{ title: "A", score: 2, lines: ["A"] }, { title: "B", score: 5, lines: ["B"] }];
+  const fallback = [{ title: "C" }];
+  let calls = 0;
+  const buildFallback = () => { calls += 1; return fallback; };
+  assert.deepEqual(expand([], rows, "monthly", buildFallback), [rows[1], rows[0]]);
+  assert.equal(calls, 0);
+  assert.deepEqual(expand([], [{ title: "unconfirmed" }], "monthly", buildFallback), fallback);
+  assert.equal(calls, 1);
+  assert.deepEqual(expand(fallback, [], "daily"), fallback);
+});
+
 test("home KPI totals use the entire daily feed while ranking stays bounded", () => {
   const articles = Array.from({ length: 600 }, (_, index) => ({ date: "2026-12-07", category: index >= 595 ? "당사" : "보험사", ownMentioned: index >= 590, tone: index >= 598 ? "부정" : "중립" }));
   const compose = mainFunction("composeRealtimeData", {
