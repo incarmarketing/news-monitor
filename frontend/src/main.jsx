@@ -878,6 +878,7 @@ function App() {
         scopeDate={dashboardSnapshot.scopeDate}
         notifications={notifications}
         setActiveSection={navigateSection}
+        setReportPeriod={setPeriod}
         onOpenMonitoring={openMonitoring}
         operations={operations}
         workflowHealth={workflowHealth}
@@ -1038,7 +1039,7 @@ function LoginDialog({ open, onClose, onLoggedIn }) {
 
 const MemoizedOverview = React.memo(Overview);
 
-function Overview({ data, articles, allArticles = [], scopeDate = "", notifications, setActiveSection, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
+function Overview({ data, articles, allArticles = [], scopeDate = "", notifications, setActiveSection, setReportPeriod, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
   const { summary } = data;
   const [issueSort, setIssueSort] = useState("risk");
   const [slackHistoryOpen, setSlackHistoryOpen] = useState(false);
@@ -1106,7 +1107,7 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
       </nav>
 
       <DashboardPriorityTable active={active} rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
-      <button type="button" className="mobile-action-strip" onClick={() => setActiveSection("reports")}><FileText/><b>일일 보고서</b><span>리포트 열기</span><ChevronRight/></button>
+      <button type="button" className="mobile-action-strip" onClick={() => { setReportPeriod("daily"); setActiveSection("reports"); }}><FileText/><b>일일 보고서</b><span>리포트 열기</span><ChevronRight/></button>
       <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setSlackHistoryOpen(true)} />
       <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} />
       {riskHistoryOpen && <DashboardDialog title="최근 7일 전체 리스크" onClose={() => setRiskHistoryOpen(false)}><DashboardLeadSparkline rows={momentumRows} /></DashboardDialog>}

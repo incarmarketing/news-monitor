@@ -28,6 +28,7 @@ try {
     await menu.click();
     assert.equal(await page.getByRole("dialog", { name: "더보기" }).getByRole("button").count(), 6);
     await page.keyboard.press("Escape");
+    await page.locator('.mobile-more-trigger[aria-expanded="false"]').waitFor();
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
     for (const { id } of sections) {
       await navigateSection(page, id);
@@ -65,9 +66,12 @@ try {
       await page.screenshot({ path: path.join(out, width + "-" + id + ".png"), animations: "disabled" });
       console.log(width, id, metrics.color, "overflow=" + metrics.overflow);
     }
+    await navigateSection(page, "reports");
+    await page.locator(".report-workspace:visible").getByRole("button", { name: "월", exact: true }).click();
+    await page.locator(".newspaper-report-sheet.monthly:visible").waitFor();
     await navigateSection(page, "overview");
     await page.locator("main.workspace:visible .mobile-action-strip").first().click();
-    await page.locator('.app-shell[data-active-section="reports"] .newspaper-masthead:visible').first().waitFor();
+    await page.locator('.app-shell[data-active-section="reports"] .newspaper-report-sheet.daily:visible').waitFor();
     if (width === 390) {
       await page.emulateMedia({ media: "print" });
       const printed = await page.locator('.report-workspace .newspaper-masthead').first().evaluate(el => getComputedStyle(el).backgroundColor);
