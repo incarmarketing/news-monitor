@@ -21,6 +21,32 @@ async function assertArticleCentered(folder, width) {
   });
   assert.ok(offsets.every(n => Math.abs(n) <= 1), width + "px article label/count are off center by " + offsets.join(", ") + "px");
 }
+async function assertCompactOperations(page, width) {
+  const strip = page.getByRole("region", { name: "운영 현황" });
+  const layout = await strip.evaluate(node => {
+    const items = [...node.children].map(el => el.getBoundingClientRect());
+    const buttons = [...node.querySelectorAll("button")];
+    const fits = () => buttons.every(b => [...b.children].filter(el => el.getClientRects().length).every(el => {
+      const r = el.getBoundingClientRect(), cell = b.getBoundingClientRect();
+      return r.left >= cell.left - 1 && r.right <= cell.right + 1 && el.scrollWidth <= el.clientWidth + 1;
+    }));
+    const fit = fits();
+    const values = buttons.map(b => b.querySelector("b"));
+    const original = values.map(value => value.textContent);
+    values.forEach(value => { value.textContent = "미확인"; });
+    const unknownFit = fits();
+    values.forEach((value, index) => { value.textContent = original[index]; });
+    return {
+      height: node.offsetHeight, overflow: node.scrollWidth - node.clientWidth,
+      oneLine: items.every(r => Math.abs(r.top + r.height / 2 - items[0].top - items[0].height / 2) <= 1),
+      touch: buttons.length === 3 && buttons.every(b => b.clientHeight >= 44 && b.clientWidth >= 44),
+      fit: fit && unknownFit,
+    };
+  });
+  assert.ok(layout.height <= 48 && layout.overflow <= 1 && layout.oneLine && layout.touch && layout.fit,
+    width + "px single-line operations: " + JSON.stringify(layout));
+  assert.match(await strip.locator(".phone-ops-report").innerText(), /[0-3]\/3|미확인/);
+}
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH });
 try {
@@ -63,7 +89,20 @@ try {
       assert.equal(metrics.marker, "rgb(255, 222, 0)", id + " marker");
       assert.equal(metrics.dock, 5, id + " nav");
       assert.ok(metrics.width >= width * 0.75 && metrics.overflow <= 1, id + " layout: " + JSON.stringify(metrics));
-      if (id === "overview") await assertArticleCentered(folder, width);
+      if (id === "overview") {
+        await assertArticleCentered(folder, width);
+        await assertCompactOperations(page, width);
+        for (const button of [".phone-ops-watch", ".phone-ops-report"]) {
+          await main.locator(button).click();
+          const detail = page.getByRole("dialog", { name: "운영 상세" });
+          assert.deepEqual(await detail.locator("li time").allTextContents(), ["08:00", "13:00", "18:00"]);
+          assert.match(await detail.innerText(), /10분 주기/);
+          await detail.getByRole("button", { name: "닫기" }).click();
+        }
+        await main.getByRole("button", { name: /^텔레그램 발송 이력 열기/ }).click();
+        await page.getByRole("dialog", { name: "텔레그램 발송 이력" }).getByRole("button", { name: "닫기" }).click();
+        assert.ok(await main.isVisible(), "history close left home");
+      }
       assert.equal(await main.getByRole("button", {name: /다운로드|PDF 저장|CSV 내보내기|선택 .*CSV/}).count(), 0, id + " mobile file export");
       if (id === "clipping") {
         const tabs = folder.getByRole("tab");
@@ -110,13 +149,17 @@ try {
       assert.notEqual(printed, indigo, "mobile theme leaked into print");
       await page.emulateMedia({ media: "screen" });
       await navigateSection(page, "overview");
-      for (const w of [320, 430, 760, 761, 1440]) {
+      for (const w of [320, 359, 389, 430, 760, 761, 1440]) {
         await page.setViewportSize({ width: w, height: 900 });
         assert.equal(await menu.isVisible(), w <= 760, "dock at width " + w);
         const kpi = page.locator('.editorial-kpi-strip[aria-busy="false"]:visible');
         const color = await kpi.evaluate(el => getComputedStyle(el).backgroundColor);
         assert.equal(color === indigo, w <= 760, "folder at width " + w);
-        if (w <= 760) await assertArticleCentered(kpi, w);
+        assert.equal(await page.locator(".phone-ops-line").count(), w <= 760 ? 1 : 0);
+        if (w <= 760) {
+          await assertArticleCentered(kpi, w);
+          await assertCompactOperations(page, w);
+        }
       }
       await page.screenshot({ path: path.join(out, "desktop.png"), animations: "disabled" });
     }

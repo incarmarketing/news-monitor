@@ -3,6 +3,7 @@ import { AlertCircle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Cl
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { buildDashboardCompositionRows, formatDashboardCompositionShare } from "./dashboardRisk.js";
 import { articleClock, dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
+import { usePhoneViewport } from "./phoneViewport.js";
 import AppSelect from "./AppSelect.jsx";
 import OverflowHeadline from "./OverflowHeadline.jsx";
 
@@ -19,9 +20,43 @@ export function DashboardDialog({ title, onClose, children, className = "" }) {
   </dialog>;
 }
 
+function PhoneOperationsStrip({ watchHealth, notificationHealth, reportState, slots, completed, cadence, onOpenHistory }) {
+  const [details, setDetails] = useState(false);
+  const watch = watchHealth?.label || "확인 중", delivery = notificationHealth?.label || "확인 중";
+  const watchState = watchHealth?.status || "unknown", sendState = notificationHealth?.status || "unknown";
+  const lastSent = latestDeliveryLabel(notificationHealth);
+  const shortState = (label) => label === "확인 불가" ? "미확인" : label;
+  const receipt = sendState === "ok" && lastSent !== "미확인" ? lastSent : shortState(delivery);
+  const hasSchedule = slots.some(slot => slot.status !== "unknown");
+  const progress = hasSchedule ? `${completed}/${slots.length}` : "미확인";
+  return <>
+    <section className="desk-operations phone-ops-line" aria-label="운영 현황">
+      <strong className="desk-operations-title">운영<span className="phone-ops-long-title"> 현황</span></strong>
+      <button type="button" className="phone-ops-watch" onClick={() => setDetails(true)} aria-label={`부정기사 감시 ${watch}, 운영 상세 보기`}>
+        <span>감시</span><b className={`desk-health ${watchState}`}>{shortState(watch)}</b>
+      </button>
+      <button type="button" className="phone-ops-delivery" onClick={onOpenHistory} aria-label={`텔레그램 발송 이력 열기, ${delivery}, 최근 성공 ${lastSent}`}>
+        <Send aria-hidden="true"/><span className="phone-ops-channel-name">텔레그램</span><b className={`desk-health ${sendState}`}>{receipt}</b>
+      </button>
+      <button type="button" className="phone-ops-report" onClick={() => setDetails(true)} aria-label={`일일 보고서 ${progress} 발송, 회차별 상태 보기`}>
+        <span>보고서</span><b className={`desk-health ${reportState}`}>{progress}</b><ChevronRight aria-hidden="true"/>
+      </button>
+    </section>
+    {details && <DashboardDialog title="운영 상세" onClose={() => setDetails(false)} className="phone-ops-dialog">
+      <dl><dt>부정기사 감시</dt><dd><b className={`desk-health ${watchState}`}>{watch}</b> · {cadence}</dd>
+      <dt>텔레그램 발송</dt><dd><b className={`desk-health ${sendState}`}>{delivery}</b> · 최근 성공 {lastSent}</dd></dl>
+      <h3>일일 보고서 <span>{hasSchedule ? `${progress} 발송` : "발송 확인 중"}</span></h3>
+      <ul>{slots.map(slot => <li key={slot.slot}><time>{slot.slot}:00</time><b className={`desk-health ${slot.status}`}>{slot.state || "확인 중"}</b></li>)}</ul>
+    </DashboardDialog>}
+  </>;
+}
+
 export function DashboardOperationsStrip({ watchHealth, notificationHealth, reportHealth, cadence, onOpenHistory }) {
+  const phone = usePhoneViewport();
   const slots = reportSlotPresentation(reportHealth);
   const completed = slots.filter((slot) => slot.notificationOk).length;
+  if (phone) return <PhoneOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportState={reportHealth?.status || "unknown"}
+    slots={slots} completed={completed} cadence={cadence} onOpenHistory={onOpenHistory} />;
   const WatchIcon = watchHealth?.status === "ok" ? CheckCircle2 : AlertCircle;
   return <section className="desk-operations" aria-label="운영 현황">
     <strong className="desk-operations-title">운영 현황</strong>

@@ -104,8 +104,8 @@ test("home skeletons, live stories and delivery states use the same inner footpr
   assert.match(css, /\.desk-story-grid \.desk-tone \{[^}]*width: 48px; height: 27px/);
   assert.match(css, /grid-template-rows: 34px 46\.8px 24px/);
   assert.match(css, /grid-template-columns: 32px 76px minmax\(0, 1fr\) 28px/);
-  assert.match(css, /grid-template-rows: 22px 20px; height: 48px/);
-  assert.match(css, /\.desk-operations > \.desk-slots \{[^}]*height: 44px/);
+  assert.match(css, /\.phone-ops-line \{[^}]*grid-template-rows: 44px;[^}]*white-space: nowrap/);
+  assert.match(css, /\.phone-ops-line > button \{[^}]*min-height: 44px/);
   assert.match(css, /\.desk-series-count \{[^}]*width: 4ch/);
   assert.match(css, /grid-template-rows: 27px 24px/);
 });
