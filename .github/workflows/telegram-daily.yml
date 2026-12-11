@@ -30,7 +30,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
@@ -89,5 +89,9 @@ jobs:
           if os.environ['RENDERED'] != 'success':
               print("::warning::Image unavailable; sending verified report links in text.")
               card = None
-          send_daily(os.environ['EDITION'], card)
+          from schedule_guard import wait_for_release
+          edition = os.environ['EDITION']
+          day, slot = edition.rsplit('-', 1)
+          wait_for_release(day, slot)
+          send_daily(edition, card)
           PY

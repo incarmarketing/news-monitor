@@ -33,6 +33,8 @@ test("unknown data timestamps remain four dashes rather than an invented time", 
 const live = { status: "live", source: "supabase", generatedAt: "2026-11-27T07:37:00Z" };
 
 test("header indicator requires a verified healthy connection", () => {
+  assert.equal(headerDataStatus({ ...live, articleConnection: "ok", source: "static", dataLoadWarnings: ["feedback_unavailable"], statusReadFailed: true }).state, "ok");
+  assert.equal(headerDataStatus({ ...live, articleConnection: "error" }).state, "error");
   assert.equal(headerDataStatus(live).state, "ok");
   for (const patch of [{ source: "static" }, { degraded: true }, { statusReadFailed: true }, { dataLoadWarnings: ["ledger_unavailable"] }, { status: "error" }]) {
     assert.equal(headerDataStatus({ ...live, ...patch }).state, "error");

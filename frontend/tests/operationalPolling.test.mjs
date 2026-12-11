@@ -21,8 +21,8 @@ function harness() {
 test('a verified core snapshot clears obsolete connection failures but not current warnings', () => {
   const old = { coreCheckPending: true, degraded: true, statusReadFailed: true };
   const recovered = { ...old, ...coreSnapshotConnection({ source: 'supabase', status: 'live', dataLoadWarnings: [] }) };
-  assert.deepEqual(recovered, { coreCheckPending: false, degraded: false, statusReadFailed: false });
-  assert.deepEqual(coreSnapshotConnection({ source: 'static', status: 'live' }), { coreCheckPending: false, degraded: true, statusReadFailed: true });
+  assert.deepEqual(recovered, { coreCheckPending: false, articleConnection: 'ok', degraded: false, statusReadFailed: false });
+  assert.deepEqual(coreSnapshotConnection({ source: 'static', status: 'live' }), { coreCheckPending: false, articleConnection: 'error', degraded: true, statusReadFailed: true });
   assert.equal(coreSnapshotConnection({ source: 'supabase', status: 'live', dataLoadWarnings: ['notifications_unavailable'] }).statusReadFailed, true);
   assert.equal(coreSnapshotConnection({ source: 'supabase', status: 'live', degraded: true }).degraded, true);
 });

@@ -3,16 +3,16 @@ import test from "node:test";
 
 import { normalizeOperationalStatusPayload } from "../src/liveData.js";
 
-test("public operations payload exposes the latest Slack and daily report state", () => {
+test("public operations payload exposes the latest Telegram and daily report state", () => {
   const status = normalizeOperationalStatusPayload({
     generated_at: "2026-08-20T08:13:00+09:00",
     notifications: [
       {
         id: 1,
         sent_at: "2026-08-19T23:12:57Z",
-        channel: "slack",
+        channel: "telegram",
         message_type: "daily_report",
-        dedupe_key: "slack:daily_report:언론 동향 2026-08-20 08",
+        dedupe_key: "telegram:daily_report:언론 동향 2026-08-20 08",
         title: "언론 동향 2026-08-20 08",
         status: "success",
       },
@@ -49,16 +49,17 @@ test("public operations payload exposes the latest Slack and daily report state"
   assert.equal(status.jobRuns[0].status, "success");
 });
 
-test("non-delivery channels stay out of the public Slack history", () => {
+test("non-delivery channels stay out of the public Telegram history", () => {
   const status = normalizeOperationalStatusPayload({
     notifications: [
       { id: 1, sent_at: "2026-08-19T23:12:57Z", channel: "email", status: "success" },
-      { id: 2, sent_at: "2026-08-19T23:12:57Z", channel: "slack", status: "success" },
+      { id: 3, channel: "slack", status: "success" }, { id: 4, status: "success" },
+      { id: 2, sent_at: "2026-08-19T23:12:57Z", channel: "telegram", status: "success" },
     ],
   });
 
   assert.equal(status.notifications.length, 1);
-  assert.equal(status.notifications[0].channel, "slack");
+  assert.equal(status.notifications[0].channel, "telegram");
 });
 
 test("public report aggregates are normalized as dashboard metrics", () => {

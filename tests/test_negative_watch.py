@@ -50,7 +50,7 @@ class NegativeWatchDelayedExposureTests(unittest.TestCase):
             negative_watch, "negative_alert_link_already_sent", return_value=True
         ) as by_link:
             self.assertTrue(negative_watch.notification_already_sent_for_article(article))
-            by_link.assert_called_once_with(article["link"], channel="slack")
+            by_link.assert_called_once_with(article["link"], channel="telegram")
 
     def test_risk_query_window_defaults_to_24_hours(self) -> None:
         with patch.dict(os.environ, {}, clear=True):

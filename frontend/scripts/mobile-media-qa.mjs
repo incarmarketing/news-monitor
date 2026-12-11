@@ -52,6 +52,7 @@ try {
       const labels=chart.locator("li > small");
       const assertCompactAxis=async()=>{
         assert.doesNotMatch(await folder.innerText(),/\d{2}\/\d{2}\s*[~–-]\s*\d{2}\/\d{2}/,"duplicate date range below axis");
+        assert.doesNotMatch(await folder.innerText(),/합계\s*·\s*건/);
         const bottomGap=await chart.evaluate(node=>node.closest("section").getBoundingClientRect().bottom-node.getBoundingClientRect().bottom);
         assert.ok(bottomGap>=0 && bottomGap<=8,"space left below axis: "+bottomGap);
       };

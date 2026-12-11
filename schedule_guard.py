@@ -122,7 +122,7 @@ def begin_manual_or_push(event_name: str) -> None:
         event_name != "workflow_dispatch"
         or (os.getenv("MANUAL_PERIOD_REPORTS", "none") != "none") != (manual_slot == PERIOD_SLOT)
         or os.getenv("MANUAL_BACKFILL_ONLY", "").lower() == "true"
-        or os.getenv("FORCE_SLACK_SEND")
+        or os.getenv("FORCE_REPORT_REBUILD")
         or preparation_cutoff(prepare_for, manual_slot, datetime.now(KST)) is None
     ):
         skip_schedule("Invalid or stale preparation request.")
@@ -143,7 +143,7 @@ def begin_manual_or_push(event_name: str) -> None:
         marker_path = marker.as_posix()
         should_mark = "true"
         backfill_only = os.getenv("MANUAL_BACKFILL_ONLY", "").strip().lower() in {"1", "true", "yes", "y"}
-        force_send = os.getenv("FORCE_SLACK_SEND", "").strip().lower() in {"1", "true", "yes", "y"}
+        force_send = os.getenv("FORCE_REPORT_REBUILD", "").strip().lower() in {"1", "true", "yes", "y"}
         if is_period_dispatch and not period_report_due(now):
             should_run = "false"
             print("Period report dispatch skipped: not Monday or first day of month.")
@@ -229,7 +229,7 @@ def period_reports_succeeded(now: datetime) -> bool:
             rows = supabase_select(
                 "notification_sends",
                 "select=id"
-                "&channel=eq.slack"
+                "&channel=eq.telegram"
                 f"&message_type=eq.{quote(message_type)}"
                 "&status=eq.success"
                 f"&sent_at=gte.{quote(start_iso)}"
@@ -278,7 +278,7 @@ def daily_report_succeeded(report_date: str, slot: str) -> bool | None:
         notification_rows = supabase_select(
             "notification_sends",
             "select=id"
-            "&channel=eq.slack"
+            "&channel=eq.telegram"
             "&message_type=in.(daily_report,daily_report_manual)"
             f"&title=eq.{quote(daily_notification_title(report_date, slot))}"
             "&status=eq.success"
@@ -290,9 +290,9 @@ def daily_report_succeeded(report_date: str, slot: str) -> bool | None:
     report_complete = bool(report_rows) or bool(job_rows)
     notification_sent = bool(notification_rows)
     if notification_sent and not report_complete:
-        print(f"Slack send is confirmed but report completion rows are missing for {report_date} {slot}.")
+        print(f"Telegram delivery is confirmed but report completion rows are missing for {report_date} {slot}.")
     if report_complete and not notification_sent:
-        print(f"Report exists but Slack send is not confirmed for {report_date} {slot}.")
+        print(f"Report exists but Telegram delivery is not confirmed for {report_date} {slot}.")
     return notification_sent
 
 

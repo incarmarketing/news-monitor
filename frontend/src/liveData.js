@@ -1,4 +1,5 @@
 import { watchRunDisplayState } from "./watchHealth.js";
+import { isDeliveryNotification } from "./operationalPolling.js";
 import { resolvePublisher } from "./publisherIdentity.js";
 import { collapsePortalArticleAliases } from "./articleAliases.js";
 import { validRegistryPayload } from "./mediaRegistryModel.mjs";
@@ -155,6 +156,7 @@ export function loadCachedCoreSnapshot() {
       return {
         ...cached.data,
         articles,
+        notifications: (cached.data.notifications || []).filter(isDeliveryNotification),
         source: "cache",
         dataLoadWarnings: ["cached_snapshot"],
         status: "live",
@@ -2017,11 +2019,6 @@ function normalizeNotification(row) {
     body: row.body || row.error || "",
     link: row.link_url || "",
   };
-}
-
-function isDeliveryNotification(row = {}) {
-  const channel = String(row.channel || "").trim().toLowerCase();
-  return !channel || channel === "slack" || channel === "teams";
 }
 
 function compactNotificationTitle(row) {

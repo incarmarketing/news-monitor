@@ -130,17 +130,11 @@ def teams_enabled(kind: str = "report") -> bool:
 
 
 def post_to_slack(payload: dict, *, kind: str = "report") -> dict:
-    response = requests.post(slack_webhook_url(kind), json=payload, timeout=15)
-    if response.status_code >= 400:
-        raise SlackNotifyError(f"Slack webhook failed: HTTP {response.status_code} {response.text[:300]}")
-    return {"ok": True, "status_code": response.status_code, "body": response.text[:200]}
+    raise SlackNotifyError("Slack delivery has been retired; use Telegram.")
 
 
 def post_to_teams(payload: dict, *, kind: str = "report") -> dict:
-    response = requests.post(teams_webhook_url(kind), json=payload, timeout=15)
-    if response.status_code >= 400:
-        raise TeamsNotifyError(f"Teams webhook failed: HTTP {response.status_code} {response.text[:300]}")
-    return {"ok": True, "status_code": response.status_code, "body": response.text[:200]}
+    raise TeamsNotifyError("Only Telegram delivery is enabled.")
 
 
 def text_obj(text: str, *, plain: bool = False) -> dict:
@@ -1024,4 +1018,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Slack delivery is disabled. Use telegram_notify.py.")

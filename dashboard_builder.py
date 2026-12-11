@@ -1451,7 +1451,8 @@ def invalid_notification_report_history(notifications: list[dict], report_runs: 
     daily_success_keys = {
         daily_notification_key(row)
         for row in notifications
-        if (row.get("channel") or "slack") == "slack"
+        if (row.get("channel") == "telegram" or (
+            (row.get("channel") or "slack") == "slack" and daily_notification_key(row)[:10] < "2026-12-11"))
         and str(row.get("status") or "").lower() == "success" and valid_daily_notification_key(row)
     }
     scoped_runs = latest_report_date_rows(report_runs)

@@ -23,7 +23,6 @@ import analyzer
 import classification_normalizer
 import config
 import news_collector
-import slack_notify
 from supabase_store import (
     apply_classification_feedback_to_articles,
     apply_cached_analysis_to_articles,
@@ -967,20 +966,16 @@ def fallback_risk_response_draft(draft_type: str, article: dict, issue: str) -> 
     )
 
 
-def send_slack_alert(text: str, link_url: str, article: dict) -> dict:
-    title = clean_alert_title(article.get("title", ""), 100) or "부정/주의 기사 감지"
-    article_url = str(article.get("link") or "").strip()
-    return slack_notify.send_alert(text, link_url, title=title, article_url=article_url)
-
-
 def alert_title_for_article(article: dict) -> str:
     return f"부정기사 감지 {article_key(article)}"
 
 
 def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
-    """Hand off fresh detections before applying Slack's own delivery history."""
+    """Hand off only verified fresh detections; the delivery worker owns the receipt."""
     path = os.getenv("TELEGRAM_CANDIDATES_PATH")
     if not path:
+        if any((article.get("_alert_freshness") or {}).get("eligible") is True for article in articles):
+            raise RuntimeError("TELEGRAM_CANDIDATES_PATH is required for eligible alerts")
         return
     try:
         candidates = {
@@ -995,19 +990,19 @@ def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
             Path(path).write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             github_output("telegram_ready", "true")
     except Exception:
-        print("::warning::Telegram alert handoff failed.")
+        raise RuntimeError("Telegram alert handoff failed") from None
 
 
 def notification_already_sent_for_article(article: dict) -> bool:
     strict = os.getenv("NEGATIVE_WATCH_REQUIRE_DB_LOG", "").lower() in {"1", "true", "yes", "y"}
     try:
         current_title = alert_title_for_article(article)
-        if notification_already_sent("negative_alert", current_title, strict=strict, channel="slack"):
+        if notification_already_sent("negative_alert", current_title, strict=strict, channel="telegram"):
             return True
         legacy_title = f"부정기사 감지 {legacy_article_key(article)}"
-        if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, strict=strict, channel="slack"):
+        if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, strict=strict, channel="telegram"):
             return True
-        return negative_alert_link_already_sent(str(article.get("link") or ""), channel="slack")
+        return negative_alert_link_already_sent(str(article.get("link") or ""), channel="telegram")
     except Exception as error:
         if strict:
             raise
@@ -1156,13 +1151,12 @@ def main() -> None:
         metrics["own_total"] = max(metrics.get("own_total", 0), len(db_negatives))
 
     state = load_state()
-    sent = set(state.get("sent_keys", []))
+    sent = set()  # Legacy local keys are not Telegram delivery receipts.
     all_negatives = merge_negative_candidates(db_negatives, negatives, recover_missing_alert_state_articles(state))
     persist_negative_articles(all_negatives, metrics, scanned_at, minutes_back)
     dry_run = os.getenv("NEGATIVE_WATCH_DRY_RUN", "").lower() in {"1", "true", "yes", "y"}
-    if not dry_run:
-        stage_telegram_candidates(all_negatives, scanned_at)
-    new_negatives = filter_unsent_negative_articles(all_negatives, sent)
+    fresh = [row for row in all_negatives if (row.get("_alert_freshness") or {}).get("eligible") is True]
+    new_negatives = filter_unsent_negative_articles(fresh, sent)
 
     print(
         f"Negative watcher scanned {len(articles)} company articles; "
@@ -1193,90 +1187,19 @@ def main() -> None:
             status="dry_run",
             message="dry run",
         )
-        print("Dry run: Slack alert was not sent.")
+        print("Dry run: no Telegram alert was sent.")
         print(build_alert_message(new_negatives, metrics, minutes_back, len(db_negatives)))
         return
 
     persist_risk_response_drafts(new_negatives, scanned_at)
 
-    link = build_alert_link(new_negatives[0])
-    message = build_alert_message(new_negatives, metrics, minutes_back, len(db_negatives))
-    alert_title = alert_title_for_article(new_negatives[0])
-    if notification_already_sent("negative_alert", alert_title, channel="slack"):
-        print(f"Negative alert already sent: {alert_title}")
-        for article in new_negatives:
-            sent.add(article_key(article))
-        state["sent_keys"] = list(sent)
-        save_state(state)
-        finish_watch_run(
-            scanned_at=scanned_at,
-            minutes_back=minutes_back,
-            scanned_count=len(articles) + len(db_negatives),
-            negative_count=len(all_negatives),
-            new_negative_count=0,
-            status="success",
-            message="duplicate alert already sent",
-        )
-        return
-    state_persisted = False
-    try:
-        result = send_slack_alert(message, link, new_negatives[0])
-        mark_alerts_sent(state, sent, new_negatives, scanned_at)
-        save_state(state)
-        state_persisted = True
-        save_notification_send(
-            message_type="negative_alert",
-            title=alert_title,
-            body=message,
-            link_url=link,
-            status="success",
-            provider_response=result,
-            channel="slack",
-        )
-        for article in new_negatives[1:]:
-            save_notification_send(
-                message_type="negative_alert",
-                title=alert_title_for_article(article),
-                body=f"동일 알림 묶음에 포함된 부정기사: {clean_alert_title(article.get('title', ''), 140)}",
-                link_url=build_alert_link(article),
-                status="success",
-                provider_response={"grouped_with": alert_title},
-                channel="slack",
-            )
-        finish_watch_run(
-            scanned_at=scanned_at,
-            minutes_back=minutes_back,
-            scanned_count=len(articles) + len(db_negatives),
-            negative_count=len(all_negatives),
-            new_negative_count=len(new_negatives),
-            status="alert_sent",
-            message=f"{len(new_negatives)} new negative article(s)",
-        )
-        print("Slack negative alert result:", result)
-    except Exception as error:
-        save_notification_send(
-            message_type="negative_alert",
-            title=alert_title,
-            body=message,
-            link_url=link,
-            status="failed",
-            error=str(error),
-            channel="slack",
-        )
-        finish_watch_run(
-            scanned_at=scanned_at,
-            minutes_back=minutes_back,
-            scanned_count=len(articles) + len(db_negatives),
-            negative_count=len(all_negatives),
-            new_negative_count=len(new_negatives),
-            status="alert_failed",
-            message=str(error),
-        )
-        raise
-
-    if not state_persisted:
-        mark_alerts_sent(state, sent, new_negatives, scanned_at)
-        save_state(state)
+    stage_telegram_candidates(new_negatives, scanned_at)
+    finish_watch_run(
+        scanned_at=scanned_at, minutes_back=minutes_back,
+        scanned_count=len(articles) + len(db_negatives), negative_count=len(all_negatives),
+        new_negative_count=len(new_negatives), status="success",
+        message=f"{len(new_negatives)} new candidate(s); see Telegram delivery receipts",
+    )
 
 
 if __name__ == "__main__":

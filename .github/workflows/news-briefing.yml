@@ -17,18 +17,23 @@ on:
           - weekly
           - monthly
           - both
+      delivery:
+        description: "Delivery: telegram, none, or auto for existing cron clients"
+        type: choice
+        default: auto
+        options: [auto, telegram, none]
       send_slack:
-        description: "Send Slack notification"
+        description: "Legacy cron send flag (auto mode only; delivers via Telegram)"
         required: true
         default: true
         type: boolean
       force_slack_send:
-        description: "Force resend even when the same report was already sent"
+        description: "Rebuild the edition; never duplicate a confirmed Telegram delivery"
         required: true
         default: false
         type: boolean
       dashboard_send:
-        description: "Manual Slack send requested from dashboard"
+        description: "Authenticated manual report request"
         required: true
         default: false
         type: boolean
@@ -92,6 +97,7 @@ jobs:
       should_mark: ${{ steps.guard.outputs.should_mark }}
       marker_path: ${{ steps.guard.outputs.marker_path }}
       revision: ${{ steps.source.outputs.revision }}
+      notify: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.backfill_only != true && (inputs.delivery == 'telegram' || (inputs.delivery != 'none' && inputs.send_slack == true))) }}
 
     steps:
       - name: Checkout
@@ -129,7 +135,7 @@ jobs:
           PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
           MANUAL_PERIOD_REPORTS: ${{ github.event.inputs.period_reports }}
           MANUAL_BACKFILL_ONLY: ${{ github.event.inputs.backfill_only }}
-          FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
+          FORCE_REPORT_REBUILD: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
@@ -149,7 +155,7 @@ jobs:
 
       - name: Test report delivery recovery
         if: steps.guard.outputs.should_run == 'true'
-        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_slack_notify tests.test_job_ledger tests.test_delivery_timing
+        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_telegram_notify tests.test_job_ledger tests.test_delivery_timing
 
       - name: Build rebuilt dashboard
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
@@ -159,7 +165,7 @@ jobs:
           npm run build
 
       - name: Check Supabase write secret
-        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none') || contains(github.event.head_commit.message, '[send-slack]'))
+        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none'))
         run: |
           if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "::error::SUPABASE_SERVICE_ROLE_KEY secret is missing. Daily reports would be sent without dashboard DB persistence."
@@ -170,7 +176,7 @@ jobs:
 
       - name: Generate briefing
         id: briefing
-        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none') || contains(github.event.head_commit.message, '[send-slack]'))
+        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none'))
         run: python run_once.py
         env:
           PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
@@ -187,7 +193,7 @@ jobs:
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
           REPORT_SLOT: ${{ steps.guard.outputs.kst_hour }}
           RESUME_GENERATED_REPORT: "true"
-          FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
+          FORCE_REPORT_REBUILD: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -316,17 +322,13 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           JOB_PROVIDER: github_actions
 
-  # Parallel to Slack: the Telegram job waits for this edition's public HTML, not a Slack receipt.
   telegram-daily:
     needs: build-and-send
     if: >-
       github.ref == 'refs/heads/main' &&
       needs.build-and-send.outputs.should_run == 'true' &&
       contains(fromJSON('["08","13","18"]'), needs.build-and-send.outputs.kst_hour) &&
-      (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none' &&
-        github.event.inputs.backfill_only != 'true' && github.event.inputs.dashboard_send != 'true' &&
-        github.event.inputs.force_slack_send != 'true' && github.event.inputs.send_slack == 'true'))
+      needs.build-and-send.outputs.notify == 'true'
     permissions:
       contents: read
       actions: read
@@ -339,7 +341,6 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
-  # A dependent job avoids racing Pages artifact discovery against its upload.
   deliver:
     needs: build-and-send
     if: needs.build-and-send.outputs.should_run == 'true'
@@ -348,6 +349,31 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout prepared report revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.build-and-send.outputs.revision }}
+          fetch-depth: 0
+
+      - name: Hold prepared edition until KST release
+        if: github.event.inputs.prepare_for != ''
+        run: python schedule_guard.py release
+        env:
+          PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
+          REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
+
+      - name: Deploy to GitHub Pages
+        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  finalize:
+    needs: [build-and-send, deliver, telegram-daily]
+    if: ${{ !cancelled() && needs.build-and-send.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: github-pages
     steps:
       - name: Checkout prepared report revision
         uses: actions/checkout@v5
@@ -371,75 +397,43 @@ jobs:
           name: briefing-state
           path: .
 
-      - name: Hold prepared edition until KST release
-        if: github.event.inputs.prepare_for != ''
-        run: python schedule_guard.py release
-        env:
-          PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
-          REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
+      - name: Require successful publication and requested daily delivery
+        if: needs.deliver.result != 'success' || (needs.build-and-send.outputs.notify == 'true' && contains(fromJSON('["08","13","18"]'), needs.build-and-send.outputs.kst_hour) && needs.telegram-daily.result != 'success')
+        run: exit 1
 
-      - name: Deploy to GitHub Pages
-        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
-        id: deployment
-        uses: actions/deploy-pages@v5
-
-      - name: Send Slack report link
-        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name != 'workflow_dispatch' || github.event.inputs.backfill_only != 'true') && ((github.event_name == 'schedule' && needs.build-and-send.outputs.should_period != 'true') || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none' && github.event.inputs.send_slack == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[send-slack]')))
-        run: python slack_notify.py daily
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          SLACK_REPORT_WEBHOOK_URL: ${{ secrets.SLACK_REPORT_WEBHOOK_URL }}
-          SLACK_AI_USAGE_WEBHOOK_URL: ${{ secrets.SLACK_AI_USAGE_WEBHOOK_URL }}
-          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
-          TEAMS_REPORT_WEBHOOK_URL: ${{ secrets.TEAMS_REPORT_WEBHOOK_URL }}
-          REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
-          REPORT_PUBLIC_URL: https://incarmarketing.github.io/news-monitor/
-          VERIFY_DAILY_EDITION: "true"
-          REQUIRE_REPORT_LINK_OK: "true"
-          FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
-          DASHBOARD_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dashboard_send == 'true' && '1' || '' }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-
-      - name: Send period Slack report link
-        if: needs.build-and-send.outputs.should_run == 'true' && (needs.build-and-send.outputs.should_period == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports != 'none' && github.event.inputs.send_slack == 'true'))
+      - name: Deliver period report via Telegram
+        if: needs.build-and-send.outputs.notify == 'true' && (needs.build-and-send.outputs.should_period == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports != 'none'))
         run: |
           PERIOD="${{ github.event.inputs.period_reports }}"
           REPORT_MONTH="${{ github.event.inputs.report_month }}"
 
           if [ "${{ needs.build-and-send.outputs.should_period }}" = "true" ]; then
             if [ "$(TZ=Asia/Seoul date +%u)" = "1" ]; then
-              python slack_notify.py period weekly
+              python telegram_notify.py period weekly
             fi
             if [ "$(TZ=Asia/Seoul date +%d)" = "01" ]; then
               PREVIOUS_MONTH="$(TZ=Asia/Seoul date -d 'last month' +%Y-%m)"
-              python slack_notify.py period monthly "$PREVIOUS_MONTH"
+              python telegram_notify.py period monthly "$PREVIOUS_MONTH"
             fi
           else
             if [ "$PERIOD" = "weekly" ] || [ "$PERIOD" = "both" ]; then
-              python slack_notify.py period weekly
+              python telegram_notify.py period weekly
             fi
             if [ "$PERIOD" = "monthly" ] || [ "$PERIOD" = "both" ]; then
               if [ -n "$REPORT_MONTH" ]; then
-                python slack_notify.py period monthly "$REPORT_MONTH"
+                python telegram_notify.py period monthly "$REPORT_MONTH"
               else
-                python slack_notify.py period monthly
+                python telegram_notify.py period monthly
               fi
             fi
           fi
         env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          SLACK_REPORT_WEBHOOK_URL: ${{ secrets.SLACK_REPORT_WEBHOOK_URL }}
-          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
-          TEAMS_REPORT_WEBHOOK_URL: ${{ secrets.TEAMS_REPORT_WEBHOOK_URL }}
           REPORT_PUBLIC_URL: https://incarmarketing.github.io/news-monitor/
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           REQUIRE_REPORT_LINK_OK: "true"
-          FORCE_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_slack_send == 'true' && '1' || '' }}
-          DASHBOARD_SLACK_SEND: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dashboard_send == 'true' && '1' || '' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Record report finish after notification
         if: always() && needs.build-and-send.outputs.should_run == 'true' && needs.build-and-send.outputs.kst_hour != 'manual' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
@@ -461,9 +455,9 @@ jobs:
           REQUIRE_DASHBOARD_HISTORY: "true"
 
       - name: Persist run archive
-        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[send-slack]'))
+        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: |
-          if [ "${{ needs.build-and-send.outputs.should_mark }}" = "true" ]; then
+          if [ "${{ needs.build-and-send.outputs.should_mark }}" = "true" ] && [ "${{ needs.build-and-send.outputs.notify }}" = "true" ]; then
             python schedule_guard.py mark "${{ needs.build-and-send.outputs.marker_path }}"
           fi
           git switch -C main

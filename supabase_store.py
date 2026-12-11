@@ -1019,7 +1019,8 @@ def notification_already_sent(
     if not is_enabled() or not message_type or not title:
         return False
     dedupe_key = notification_dedupe_key(message_type, title, status, channel=channel or "")
-    if dedupe_key and notification_dedupe_key_exists(dedupe_key, channel=channel):
+    # Telegram reserves its final key before posting. Pending is not a receipt.
+    if channel != "telegram" and dedupe_key and notification_dedupe_key_exists(dedupe_key, channel=channel):
         return True
     channel_filter = f"&channel=eq.{quote(str(channel), safe='')}" if channel else ""
     query = (
@@ -1045,6 +1046,10 @@ def negative_alert_link_already_sent(link: str, *, channel: str = "slack") -> bo
     if not is_enabled() or not re.match(r"https?://", link or ""):
         return False
     encoded_link = urlencode({"article_link": link})
+    if channel == "telegram":
+        return bool(request("GET", "notification_sends?select=id&channel=eq.telegram"
+                            "&message_type=eq.negative_alert&status=eq.success"
+                            f"&link_url=eq.{quote(link, safe='')}&limit=1").json())
     query = (
         "notification_sends?select=link_url"
         "&message_type=eq.negative_alert&status=eq.success"

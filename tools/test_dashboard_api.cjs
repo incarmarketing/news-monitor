@@ -10,7 +10,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.Scri
 const origin = 'https://incarmarketing.github.io';
 const fixture = {
   articles: [{ article_hash: 'a1', title: 'Insurance news', category: 'industry', tone: 'neutral', summary: 'Public summary' }],
-  notifications: [{ id: 1, title: 'daily_report', sent_at: '2026-09-09T01:12:00Z', message_type: 'daily_report', dedupe_key: 'daily:2026-09-09:08', link_url: 'https://example.com/report', status: 'success', body: '2026-09-09 report_slot=08 PRIVATE_MESSAGE', error: 'PRIVATE_ERROR' }],
+  notifications: [{ id: 1, channel: 'telegram', title: 'daily_report', sent_at: '2026-09-09T01:12:00Z', message_type: 'daily_report', dedupe_key: 'daily:2026-09-09:08', link_url: 'https://example.com/report', status: 'success', body: '2026-09-09 report_slot=08 PRIVATE_MESSAGE', error: 'PRIVATE_ERROR' }],
   watch_runs: [{ run_key: 'watch', status: 'failed', scanned_at: '2026-09-09T00:20:00Z', scanned_count: 12, new_negative_count: 0, message: 'no_new_negative_articles PRIVATE_PROVIDER' }],
   report_runs: [{ run_key: 'daily:2026-09-09:08', report_date: '2026-09-09', report_slot: '08', timestamp: '2026-09-09T00:12:00Z', risk_level: 'LOW', metrics: { total_collected: 12, total_after_cluster: 10, own_total: 2, own_negative: 0, by_category: { own: 2, industry: 10 }, by_tone: { neutral: 10, caution: 2 }, own_by_tone: { positive: 2 }, risk_level: 'LOW', private_summary: 'PRIVATE_SUMMARY' } }],
   job_runs: [{ run_key: 'daily_report:2026-09-09:08', status: 'success', job_type: 'daily_report', report_slot: '08', report_date: '2026-09-09', error: 'PRIVATE_JOB_ERROR', details: { secret: 'PRIVATE_DETAILS' } }],

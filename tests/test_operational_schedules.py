@@ -138,7 +138,9 @@ class OperationalScheduleTests(unittest.TestCase):
         self.assertIn("Restore prepared report state", deliver)
         self.assertIn("needs.build-and-send.outputs.revision", deliver)
         self.assertNotIn("steps.guard.outputs", deliver)
-        self.assertLess(deliver.index("uses: actions/deploy-pages@v5"), deliver.index("run: python slack_notify.py daily"))
+        self.assertIn("needs: [build-and-send, deliver, telegram-daily]", deliver)
+        self.assertLess(deliver.index("uses: actions/deploy-pages@v5"), deliver.index("Record report finish after notification"))
+        self.assertNotIn("python slack_notify.py", workflow)
         self.assertIn("Record report finish after notification", deliver)
         self.assertIn("git push origin HEAD:main", deliver)
 

@@ -8,6 +8,19 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODUL
 const base = new URL(process.env.DESIGN_QA_URL || "http://127.0.0.1:4196/");
 const out = path.resolve(process.env.DESIGN_QA_OUT || ".qa/mobile-folders");
 const indigo = "rgb(39, 57, 140)";
+async function assertArticleCentered(folder, width) {
+  const offsets = await folder.evaluate(node => {
+    const left = node.getBoundingClientRect().left;
+    const divider = node.querySelector(".mobile-volume").getBoundingClientRect().left;
+    return ["small", "b"].map(tag => {
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector("button:first-of-type " + tag));
+      const rect = range.getBoundingClientRect();
+      return (rect.left + rect.right - left - divider) / 2;
+    });
+  });
+  assert.ok(offsets.every(n => Math.abs(n) <= 1), width + "px article label/count are off center by " + offsets.join(", ") + "px");
+}
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH });
 try {
@@ -50,6 +63,23 @@ try {
       assert.equal(metrics.marker, "rgb(255, 222, 0)", id + " marker");
       assert.equal(metrics.dock, 5, id + " nav");
       assert.ok(metrics.width >= width * 0.75 && metrics.overflow <= 1, id + " layout: " + JSON.stringify(metrics));
+      if (id === "overview") await assertArticleCentered(folder, width);
+      if (id === "clipping") {
+        const tabs = folder.getByRole("tab");
+        assert.equal(await tabs.count(), 5);
+        assert.ok(await tabs.evaluateAll(items => items.every(node =>
+          node.offsetTop === items[0].offsetTop && node.scrollWidth <= node.clientWidth + 1)));
+        const sort = main.getByRole("combobox", {name: "클리핑 정렬"});
+        assert.ok((await sort.boundingBox()).y >= (await folder.boundingBox()).y + (await folder.boundingBox()).height);
+        await tabs.last().click();
+        assert.equal(await tabs.last().getAttribute("aria-selected"), "true");
+        await sort.click();
+        await page.getByRole("option", {name:"최신순"}).click();
+        assert.equal(await sort.getAttribute("data-value"), "latest");
+        await tabs.first().click();
+        await sort.click();
+        await page.getByRole("option", {name:"추천순"}).click();
+      }
       if (id === "monitoring") {
         const dates = main.getByRole("button", { name: "조회 날짜 변경" });
         await dates.click();
@@ -78,11 +108,13 @@ try {
       assert.notEqual(printed, indigo, "mobile theme leaked into print");
       await page.emulateMedia({ media: "screen" });
       await navigateSection(page, "overview");
-      for (const w of [760, 761, 1440]) {
+      for (const w of [320, 430, 760, 761, 1440]) {
         await page.setViewportSize({ width: w, height: 900 });
         assert.equal(await menu.isVisible(), w <= 760, "dock at width " + w);
-        const color = await page.locator(".editorial-kpi-strip:visible").evaluate(el => getComputedStyle(el).backgroundColor);
+        const kpi = page.locator('.editorial-kpi-strip[aria-busy="false"]:visible');
+        const color = await kpi.evaluate(el => getComputedStyle(el).backgroundColor);
         assert.equal(color === indigo, w <= 760, "folder at width " + w);
+        if (w <= 760) await assertArticleCentered(kpi, w);
       }
       await page.screenshot({ path: path.join(out, "desktop.png"), animations: "disabled" });
     }

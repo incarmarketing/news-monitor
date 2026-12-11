@@ -22,9 +22,10 @@ export function currentKstClock(timestamp = Date.now()) {
 }
 
 export function headerDataStatus(operations = {}) {
-  const live = operations.status === "live" && operations.source === "supabase"
-    && !operations.degraded && !operations.statusReadFailed && !operations.dataLoadWarnings?.length;
-  const pending = operations.coreCheckPending === true || !operations.status || operations.status === "loading";
+  // Supplementary views and notification history do not determine article connectivity.
+  const live = operations.articleConnection ? operations.articleConnection === "ok"
+    : operations.status === "live" && operations.source === "supabase" && !operations.degraded && !operations.statusReadFailed && !operations.dataLoadWarnings?.length;
+  const pending = operations.coreCheckPending === true || (!operations.articleConnection && (!operations.status || operations.status === "loading"));
   const state = pending ? "pending" : live ? "ok" : "error";
   const label = pending ? "데이터 상태 확인 중" : live ? "데이터 연결 정상"
     : operations.status === "live" ? "저장본 또는 일부 연결 확인 필요" : "데이터 연결 확인 필요";

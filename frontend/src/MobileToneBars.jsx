@@ -14,9 +14,9 @@ export default function MobileToneBars({ rows = [], rangeKey = "", loading = fal
   const label = choices.find(item => item.key === tone).label;
   return <section className="panel mobile-tone-panel" aria-label="일별 논조 흐름" data-mobile-folder="일별 논조 흐름">
     <div className="mobile-tone-head">
-      {status ? <span className="mobile-tone-status" role="status" aria-label="언론동향 갱신 상태">
+      {status && <span className="mobile-tone-status" role="status" aria-label="언론동향 갱신 상태">
         {status === "stale" ? <>이전 집계<button type="button" aria-label="다시 조회" title="다시 조회" onClick={onRetry}><RefreshCw aria-hidden="true"/></button></> : "갱신 중"}
-      </span> : <small>{pages > 1 ? "합계 · 건" : "선택 기간 합계 · 건"}</small>}
+      </span>}
       {!loading && !error && pages > 1 && <div className="mobile-tone-pager" role="group" aria-label="그래프 표시 구간">
         <button type="button" aria-label="이전 7일" disabled={fromEnd + 1 >= pages} onClick={() => move(fromEnd + 1)}><ChevronLeft aria-hidden="true"/></button>
         <span aria-live="polite">{pages - fromEnd} / {pages}</span>

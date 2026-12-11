@@ -13,7 +13,7 @@ import supabase_store
 def restore_generated_daily_report() -> bool:
     if os.getenv("RESUME_GENERATED_REPORT", "").lower() not in {"1", "true", "yes"}:
         return False
-    if os.getenv("FORCE_SLACK_SEND", "").lower() in {"1", "true", "yes"}:
+    if os.getenv("FORCE_REPORT_REBUILD", "").lower() in {"1", "true", "yes"}:
         return False
     if os.getenv("REPORT_BACKFILL_ONLY", "").lower() in {"1", "true", "yes"}:
         return False

@@ -73,28 +73,32 @@ class ReviewedAlertRecoveryTests(unittest.TestCase):
 
     def test_existing_claim_never_resends(self):
         with patch.object(recovery, "claim_delivery", return_value=False), \
-                patch.object(recovery.negative_watch, "send_slack_alert") as send:
+                patch.object(recovery.telegram_notify, "send_message") as send:
             with self.assertRaises(RuntimeError):
                 recovery.deliver(self.article, "evidence", "review")
             send.assert_not_called()
 
     def test_success_logs_original_publication_date(self):
         with patch.object(recovery, "claim_delivery", return_value=True), \
-                patch.object(recovery.negative_watch, "send_slack_alert", return_value={"ok": True}) as send, \
-                patch.object(recovery.store, "save_notification_send") as save, \
+                patch.object(recovery.telegram_notify, "_configured_group", return_value=("token", "-42")), \
+                patch.object(recovery.store, "claim_telegram_alert", return_value=True), \
+                patch.object(recovery.telegram_notify, "send_message", return_value=("success", "")) as send, \
+                patch.object(recovery.store, "complete_telegram_alert") as save, \
                 patch.object(recovery.store, "request"):
             recovery.deliver(self.article, "evidence", "review")
-            self.assertIn("2026.10.08 18:07", send.call_args.args[0])
-            self.assertIn("과거 기사", send.call_args.args[0])
-            self.assertEqual(save.call_args.kwargs["status"], "success")
+            self.assertIn("2026.10.08 18:07", send.call_args.args[2])
+            self.assertIn("과거 기사", send.call_args.args[2])
+            self.assertEqual(save.call_args.args[1], "success")
 
-    def test_uncertain_slack_failure_is_not_marked_success(self):
+    def test_uncertain_telegram_failure_is_not_marked_success(self):
         with patch.object(recovery, "claim_delivery", return_value=True), \
-                patch.object(recovery.negative_watch, "send_slack_alert", side_effect=TimeoutError), \
-                patch.object(recovery.store, "save_notification_send") as save:
-            with self.assertRaises(TimeoutError):
+                patch.object(recovery.telegram_notify, "_configured_group", return_value=("token", "-42")), \
+                patch.object(recovery.store, "claim_telegram_alert", return_value=True), \
+                patch.object(recovery.telegram_notify, "send_message", return_value=("unknown", "delivery_unconfirmed")), \
+                patch.object(recovery.store, "complete_telegram_alert") as save:
+            with self.assertRaisesRegex(RuntimeError, "not confirmed"):
                 recovery.deliver(self.article, "evidence", "review")
-            save.assert_not_called()
+            self.assertEqual(save.call_args.args[1], "unknown")
 
 
 if __name__ == "__main__":

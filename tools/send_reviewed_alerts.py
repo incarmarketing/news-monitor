@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 import article_body
 import deterministic_risk
 import negative_watch
+import telegram_notify
 import supabase_store as store
 
 KST = timezone(timedelta(hours=9))
@@ -33,7 +34,7 @@ def already_sent(article: dict) -> bool:
     # Fail closed on ledger errors; historical recovery must never guess.
     titles = {negative_watch.alert_title_for_article(article),
               f"부정기사 감지 {negative_watch.legacy_article_key(article)}"}
-    return any(store.notification_already_sent("negative_alert", title, channel="slack", strict=True)
+    return any(store.notification_already_sent("negative_alert", title, channel="telegram", strict=True)
                for title in titles)
 
 
@@ -73,19 +74,22 @@ def claim_delivery(key: str, article_id: int, review_id: str) -> bool:
 
 
 def deliver(article: dict, evidence: str, review_id: str) -> None:
-    claim_key = f"reviewed-alert-recovery:{negative_watch.article_key(article)}"
+    claim_key = f"reviewed-alert-recovery:telegram:{negative_watch.article_key(article)}"
     if not claim_delivery(claim_key, article["id"], review_id):
-        raise RuntimeError(f"Article {article['id']} has a previous delivery attempt; verify Slack before retrying")
+        raise RuntimeError(f"Article {article['id']} has a previous delivery attempt; verify Telegram before retrying")
     published = datetime.fromisoformat(article["pub_date"].replace("Z", "+00:00")).astimezone(KST)
     message = (f"[원문 확인 부정기사]\n기사 발행: {published:%Y.%m.%d %H:%M} (과거 기사)\n"
                f"[{article['source']}] {article['title']}\n\n확인 근거: {evidence}")
-    link = negative_watch.build_alert_link(article)
-    # No automatic retry after Slack/network uncertainty. The persistent claim
-    # keeps a rerun from duplicating a message that Slack may have accepted.
-    result = negative_watch.send_slack_alert(message, link, article)
-    store.save_notification_send(message_type="negative_alert",
-        title=negative_watch.alert_title_for_article(article), body=message, link_url=link,
-        status="success", provider_response=result, channel="slack", require_log=True)
+    token, chat_id = telegram_notify._configured_group()
+    link = telegram_notify.article_link(article)
+    title = negative_watch.alert_title_for_article(article)
+    key = store.notification_dedupe_key("negative_alert", title, channel="telegram")
+    if not store.claim_telegram_alert(key, title, message, link, retry=False):
+        raise RuntimeError("Previous Telegram reservation exists; not resending")
+    status, error = telegram_notify.send_message(token, chat_id, message, link)
+    store.complete_telegram_alert(key, status, error)
+    if status != "success":
+        raise RuntimeError(f"Telegram delivery not confirmed: {error}")
     store.request("PATCH", f"classification_maintenance_runs?run_id=eq.{quote(claim_key, safe='')}",
                   data=json.dumps({"report": {"mode": "reviewed_alert_recovery", "status": "sent",
                     "article_id": article["id"], "review_id": review_id,

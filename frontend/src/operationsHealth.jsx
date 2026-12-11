@@ -1,5 +1,6 @@
 import { Bell, CalendarDays, Radar, RefreshCw, ShieldCheck } from "lucide-react";
 import { deriveWatchHealthState } from "./watchHealth";
+import { isDeliveryNotification } from "./operationalPolling.js";
 
 export const NEGATIVE_WATCH_CADENCE_LABEL = "24시간 · 10분";
 export const NEGATIVE_WATCH_SHORT_LABEL = "10분 주기";
@@ -9,12 +10,13 @@ export function HealthStatusPill({ status = "unknown", label }) {
 }
 
 export function buildOperationsHealth({ operations, notifications, watchRuns, reportRuns, jobRuns, workflowHealth }) {
+  const deliveries = (notifications || []).filter(isDeliveryNotification);
   const items = [
     buildWatchHealth(watchRuns, workflowHealth, operations?.watchJob),
-    buildDailyReportHealth(notifications, reportRuns, jobRuns, operations),
-    buildNotificationHealth(notifications),
+    buildDailyReportHealth(deliveries, reportRuns, jobRuns, operations),
+    buildNotificationHealth(deliveries),
     buildWorkflowActionsHealth(workflowHealth),
-    buildHistorySourceHealth(operations, notifications, watchRuns, reportRuns, jobRuns),
+    buildHistorySourceHealth(operations, deliveries, watchRuns, reportRuns, jobRuns),
   ];
   if (operations?.statusReadFailed) {
     for (const item of items.slice(0, 3)) {
@@ -117,15 +119,12 @@ function buildDailyReportHealth(notifications = [], reportRuns = [], jobRuns = [
     const confirmedOk = notificationOk || generatedOk;
     let state = "예정";
     let status = "pending";
-    if (due && notificationOk) {
+    if (notificationOk) {
       state = "발송완료";
       status = "ok";
-    } else if (due && generatedOk && !hasNotificationLedger) {
-      state = "생성확인";
-      status = "ok";
-    } else if (due && generatedOk) {
+    } else if (generatedOk) {
       state = "생성완료";
-      status = "warn";
+      status = due ? "warn" : "pending";
     } else if (due) {
       state = "미확인";
       status = "fail";
@@ -156,37 +155,27 @@ function buildDailyReportHealth(notifications = [], reportRuns = [], jobRuns = [
   };
 }
 
-function buildNotificationHealth(notifications = []) {
-  const deliveryRows = notifications.filter((item) => {
-    const channel = String(item.channel || "").toLowerCase();
-    return !channel || channel === "slack" || channel === "teams";
-  });
+function buildNotificationHealth(deliveryRows = []) {
   const recent = deliveryRows.filter((item) => {
     const minutes = minutesSince(item.sentAt);
     return minutes !== null && minutes <= 24 * 60;
   });
-  const scoped = latestNotificationRowsByKey(recent.length ? recent : deliveryRows.slice(0, 12));
-  const failed = scoped.filter((item) => !isNotificationSuccess(item));
-  const latest = deliveryRows[0];
-  const latestAge = latest ? minutesSince(latest.sentAt) : null;
-  const latestScoped = scoped[0] || latest;
-  const latestSuccess = latest && isNotificationSuccess(latest);
-  const latestFailed = latestScoped && !isNotificationSuccess(latestScoped);
-  const status = !scoped.length ? "warn" : latestSuccess ? "ok" : latestFailed ? "fail" : latestAge !== null && latestAge > 24 * 60 ? "warn" : "ok";
-  const detail = !scoped.length
-    ? "발송 이력 없음"
-    : latestSuccess
-      ? failed.length ? `최근 발송 정상 · 이전 실패 ${failed.length}` : "최근 발송 정상"
-      : latestFailed
-        ? `최근 발송 실패${failed.length > 1 ? ` · 실패 ${failed.length}` : ""}`
-        : "최근 발송 정상";
+  const sorted = latestNotificationRowsByKey(deliveryRows);
+  const latest = latestNotificationRowsByKey(recent)[0];
+  const receipt = sorted.find(isNotificationSuccess);
+  const raw = String(latest?.rawStatus || latest?.status || "").toLowerCase();
+  const failed = ["failed", "failure", "error", "실패"].includes(raw);
+  const pending = ["pending", "대기"].includes(raw);
+  const status = !latest ? "warn" : isNotificationSuccess(latest) ? "ok" : failed ? "fail" : pending ? "pending" : "warn";
+  const detail = !latest ? (sorted.length ? "최근 24시간 발송 이력 없음" : "발송 이력 없음")
+    : status === "ok" ? "최근 발송 정상" : failed ? "최근 발송 실패" : pending ? "전송 확인 대기" : "수신 여부 확인 필요";
   return {
     title: "발송",
     icon: Bell,
     status,
     label: healthStatusLabel(status),
     detail,
-    meta: latest ? `최신 ${latest.time} · ${latest.type}` : "발송 기록 확인 필요",
+    meta: receipt ? `최신 ${receipt.time} · ${receipt.type}` : "발송 기록 확인 필요",
   };
 }
 
@@ -208,8 +197,8 @@ function notificationLogicalKey(item = {}) {
   if (dedupe) return dedupe.replace(/:(?:success|sent|failed|failure|error)$/i, "");
   const slotKey = notificationSlotKey(item);
   if (slotKey) return slotKey;
-  const title = String(item.rawTitle || item.type || item.messageType || "slack").replace(/\s+/g, " ").trim();
-  return `${String(item.channel || "slack").toLowerCase()}:${String(item.messageType || "").toLowerCase()}:${title}`;
+  const title = String(item.rawTitle || item.type || item.messageType || "").replace(/\s+/g, " ").trim();
+  return `${String(item.channel || "").toLowerCase()}:${String(item.messageType || "").toLowerCase()}:${title}`;
 }
 
 function buildWorkflowActionsHealth(workflowHealth = {}) {
@@ -253,11 +242,7 @@ function buildWorkflowActionsHealth(workflowHealth = {}) {
   };
 }
 
-function buildHistorySourceHealth(operations = {}, notifications = [], watchRuns = [], reportRuns = [], jobRuns = []) {
-  const deliveryRows = notifications.filter((item) => {
-    const channel = String(item.channel || "").toLowerCase();
-    return !channel || channel === "slack" || channel === "teams";
-  });
+function buildHistorySourceHealth(operations = {}, deliveryRows = [], watchRuns = [], reportRuns = [], jobRuns = []) {
   const reportRecords = reportRuns.length + jobRuns.filter((row) => {
     const status = String(row.status || "").toLowerCase();
     return row.jobType && ["success", "ok", "completed"].includes(status);
@@ -360,6 +345,9 @@ function kstHour(value) {
 }
 
 function isDailyReportNotificationForSlot(item = {}, dateKey, slot) {
+  if (item.messageType && item.messageType !== "daily_report") return false;
+  const edition = (item.rawTitle || item.dedupeKey || item.link || "").match(/(20\d{2}-\d{2}-\d{2})[ :-](08|13|18)(?!\d)/);
+  if (edition) return isNotificationSuccess(item) && edition[1] === dateKey && edition[2] === slot;
   const text = `${item.rawTitle || item.type || ""} ${item.messageType || ""} ${item.body || ""} ${item.link || ""} ${item.dedupeKey || ""}`.toLowerCase();
   const isDaily = /daily_report|일일|언론 동향/.test(text);
   if (!isDaily) return false;
@@ -419,8 +407,7 @@ function isArticleForReportSlot(row = {}, dateKey, slot) {
 }
 
 function isNotificationSuccess(item = {}) {
-  const text = `${item.status || ""} ${item.rawStatus || ""}`.toLowerCase();
-  return text.includes("성공") || text.includes("success") || text.includes("sent");
+  return ["success", "sent", "성공"].includes(String(item.rawStatus || item.status || "").trim().toLowerCase());
 }
 
 function formatWorkflowConclusion(run) {

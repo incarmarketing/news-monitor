@@ -1,4 +1,5 @@
 export const STATUS_POLL_MS = 60_000;
+export const isDeliveryNotification = (row = {}) => String(row.channel || "").trim().toLowerCase() === "telegram";
 const FALLBACK_POLL_MS = 5 * 60_000;
 const topicFields = {
   notification_sends: "notifications", negative_watch_runs: "watchRuns",
@@ -9,6 +10,7 @@ export function coreSnapshotConnection(snapshot = {}) {
   const verified = snapshot.source === "supabase" && snapshot.status === "live";
   return {
     coreCheckPending: false,
+    articleConnection: verified && !snapshot.degraded ? "ok" : "error",
     degraded: !verified || Boolean(snapshot.degraded),
     statusReadFailed: !verified || Boolean(snapshot.dataLoadWarnings?.length),
   };

@@ -139,7 +139,7 @@ AI/룰 기반 분석
 - 로컬 PC는 개발, 테스트, 화면 확인용입니다.
 - GitHub Actions는 실제 운영 실행자입니다.
 - cron-job.org는 부정기사 감시를 10분마다 깨우는 단일 주 스케줄러입니다.
-- [텔레그램 부정기사 알림 설정](docs/telegram-negative-alerts.md): Slack과 독립적으로 당사 부정기사만 개인 대화 또는 비공개 그룹 한 곳에 보냅니다.
+- [텔레그램 발송 설정](docs/telegram-negative-alerts.md): 당사 부정기사 경보와 정기보고서는 텔레그램으로만 발송합니다.
 - Supabase Cron은 마지막 정상 감시가 25분 넘게 없을 때만 GitHub Actions를 복구 호출하는 보조 백업입니다.
 - Supabase는 수집 자료, 키워드, 스크랩, 언론사, 기자, 광고비, 발송 이력, 부정기사 감시 로그를 저장합니다.
 - GitHub Pages는 최신 대시보드와 보고서를 보여줍니다.

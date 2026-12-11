@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, X } from "lucide-react";
+import { AlertCircle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, Send, X } from "lucide-react";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { buildDashboardCompositionRows, formatDashboardCompositionShare } from "./dashboardRisk.js";
 import { articleClock, dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
-import slackMarkUrl from "./assets/slack-mark.png";
 import AppSelect from "./AppSelect.jsx";
 import OverflowHeadline from "./OverflowHeadline.jsx";
 
@@ -22,16 +21,16 @@ export function DashboardDialog({ title, onClose, children, className = "" }) {
 
 export function DashboardOperationsStrip({ watchHealth, notificationHealth, reportHealth, cadence, onOpenHistory }) {
   const slots = reportSlotPresentation(reportHealth);
-  const completed = slots.filter((slot) => slot.status === "ok").length;
+  const completed = slots.filter((slot) => slot.notificationOk).length;
   const WatchIcon = watchHealth?.status === "ok" ? CheckCircle2 : AlertCircle;
   return <section className="desk-operations" aria-label="운영 현황">
     <strong className="desk-operations-title">운영 현황</strong>
     <span className="desk-watch" title={watchHealth?.meta || "감시 상태 확인 중"}><WatchIcon className={`desk-health ${watchHealth?.status || "unknown"}`} /><b>감시 {watchHealth?.status === "ok" ? "정상" : watchHealth?.label || "확인 중"}</b><span>· {cadence}</span></span>
-    <button type="button" className="desk-slack" onClick={onOpenHistory} aria-label="Slack 발송 이력 열기" title={`${notificationHealth?.label || "확인 중"} · 최근 ${latestDeliveryLabel(notificationHealth)}`}><img src={slackMarkUrl} alt="Slack" /><b className={`desk-health ${notificationHealth?.status || "unknown"}`}>Slack {notificationHealth?.status === "ok" ? "" : notificationHealth?.label || "확인 중"}</b><span>최근 {latestDeliveryLabel(notificationHealth)}</span></button>
+    <button type="button" className="desk-delivery" onClick={onOpenHistory} aria-label="텔레그램 발송 이력 열기" title={`${notificationHealth?.detail || "확인 중"} · 최근 ${latestDeliveryLabel(notificationHealth)}`}><Send className="delivery-icon" aria-hidden="true"/><b className={`desk-health ${notificationHealth?.status || "unknown"}`}>텔레그램</b><span>최근 {latestDeliveryLabel(notificationHealth)}</span></button>
     <span className="desk-report-status sr-only"><CalendarDays /><b>일일 보고서</b><strong>{completed}/3 완료</strong></span>
     <span className="desk-slots">{slots.map((slot) => {
-      const SlotIcon = slot.status === "ok" ? CheckCircle2 : slot.status === "error" ? AlertCircle : Clock3;
-      return <span key={slot.slot}><SlotIcon className={`desk-health ${slot.status}`} /><time>{slot.slot}:00</time><b className={`desk-health ${slot.status}`}>{slot.status === "ok" ? "발송완료" : slot.state || "확인 중"}</b></span>;
+      const SlotIcon = slot.notificationOk ? CheckCircle2 : slot.status === "fail" ? AlertCircle : Clock3;
+      return <span key={slot.slot}><SlotIcon className={`desk-health ${slot.status}`} /><time>{slot.slot}:00</time><b className={`desk-health ${slot.status}`}>{slot.state || "확인 중"}</b></span>;
     })}</span>
     <button type="button" className="desk-history" onClick={onOpenHistory} title="발송 이력 보기" aria-label="발송 이력 보기"><ChevronRight /></button>
   </section>;

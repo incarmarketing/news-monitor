@@ -169,6 +169,7 @@ class TelegramTests(unittest.TestCase):
         card = Mock()
         card.read_bytes.return_value = b"\x89PNG\r\n\x1a\nexample"
         self.post.return_value.json.return_value["result"]["photo"] = [{}]
+        self.enterContext(patch.object(store, "notification_already_sent", return_value=True))
         self.claim.side_effect = [True, False]
         telegram.send_daily("2026-12-10-08", card)
         telegram.send_daily("2026-12-10-08", card)
@@ -181,6 +182,43 @@ class TelegramTests(unittest.TestCase):
         self.assertTrue(buttons[1]["url"].endswith("dashboard.html?section=monitoring"))
         self.assertEqual(self.claim.call_args.kwargs["message_type"], "daily_report")
         self.finish.assert_called_once_with("telegram:daily_report:언론 동향 2026-12-10 08", "success", "")
+
+    def test_unconfirmed_report_reservation_is_not_sent_again_or_counted(self):
+        self.published_daily()
+        self.claim.return_value = False
+        with patch.object(store, "notification_already_sent", return_value=False) as receipt:
+            with self.assertRaisesRegex(RuntimeError, "no confirmed receipt"):
+                telegram.send_daily("2026-12-10-08")
+        self.assertEqual(receipt.call_args.kwargs["channel"], "telegram")
+        self.post.assert_not_called()
+
+    def test_weekly_and_monthly_use_separate_receipts(self):
+        self.published_daily()
+        self.claim.side_effect = [True, False, True, False]
+        with patch.object(store, "notification_already_sent", return_value=True):
+            for period, month in (("weekly", ""), ("monthly", "2026-11")):
+                telegram.send_period(period, month)
+                telegram.send_period(period, month)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual([c.args[0] for c in self.finish.call_args_list],
+                         ["telegram:weekly_report:주간 언론 동향 2026-12-07",
+                          "telegram:monthly_report:월간 언론 동향 2026-11"])
+
+    def test_unconfirmed_alert_is_not_resent_or_reclassified_as_success(self):
+        for status in ("pending", "unknown", "failed"):
+            self.history.return_value = [{"dedupe_key": KEY, "status": status}]
+            with self.assertRaisesRegex(RuntimeError, "not confirmed"):
+                telegram.notify({TITLE: ARTICLE}, STAMP, required=True)
+        self.post.assert_not_called()
+
+    def test_retired_channels_never_post_even_if_configured(self):
+        with patch.dict(os.environ, {"SLACK_WEBHOOK_URL": "https://example.invalid",
+                                     "TEAMS_WEBHOOK_URL": "https://example.invalid"}):
+            for sender, error in ((slack_notify.post_to_slack, slack_notify.SlackNotifyError),
+                                  (slack_notify.post_to_teams, slack_notify.TeamsNotifyError)):
+                with self.assertRaises(error):
+                    sender({"text": "test"})
+        self.post.assert_not_called()
 
     def test_daily_wrong_slot_stale_link_or_future_must_never_send(self):
         get = self.published_daily()
@@ -281,8 +319,7 @@ class TelegramHandoffTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
         self.assertFalse(self.output.exists())
 
-    def run_watch(self, *, already_sent=False, fail=False):
-        slack = Mock(side_effect=RuntimeError("Slack down") if fail else None, return_value={})
+    def run_watch(self, *, already_sent=False):
         lookup = Mock(return_value=already_sent)
         with patch.object(watch.news_collector, "configure_context_rules_from_supabase"), \
                 patch.multiple(watch, load_dotenv=Mock(), effective_minutes_back=Mock(return_value=10),
@@ -291,39 +328,33 @@ class TelegramHandoffTests(unittest.TestCase):
                     collect_recent_db_negatives=Mock(return_value=[]), apply_classification_feedback_to_articles=Mock(),
                     persist_watch_articles=Mock(), persist_negative_articles=Mock(), persist_risk_response_drafts=Mock(),
                     merge_negative_candidates=Mock(return_value=[ARTICLE]), notification_already_sent=lookup,
-                    negative_alert_link_already_sent=Mock(return_value=False), send_slack_alert=slack,
+                    negative_alert_link_already_sent=Mock(return_value=False),
                     save_notification_send=Mock(), finish_watch_run=Mock()):
-            if fail:
-                with self.assertRaisesRegex(RuntimeError, "Slack down"):
-                    watch.main()
-            else:
-                watch.main()
+            watch.main()
         for call in lookup.call_args_list:
-            self.assertEqual(call.kwargs["channel"], "slack")
-        return slack
+            self.assertEqual(call.kwargs["channel"], "telegram")
 
-    def test_slack_success_or_previous_delivery_or_failure_does_not_filter_telegram(self):
-        for already_sent, fail in [(True, False), (False, False), (False, True)]:
-            with self.subTest(already_sent=already_sent, fail=fail):
-                self.path.unlink(missing_ok=True)
-                slack = self.run_watch(already_sent=already_sent, fail=fail)
-                self.assertEqual(slack.call_count, int(not already_sent))
-                self.assertIn("telegram_ready=true", self.output.read_text())
-                with patch.object(telegram, "notify") as notify:
-                    telegram.main()
-                    candidates = notify.call_args.args[0]
-                    self.assertEqual(list(candidates), [TITLE])
-                    self.assertNotIn("body", candidates[TITLE])
-                    self.assertNotIn("summary", candidates[TITLE])
+    def test_only_unsent_eligible_articles_reach_the_telegram_worker(self):
+        self.run_watch(already_sent=True)
+        self.assertFalse(self.path.exists())
+        self.run_watch()
+        self.assertIn("telegram_ready=true", self.output.read_text())
+        with patch.object(telegram, "notify") as notify:
+            telegram.main()
+            candidates = notify.call_args.args[0]
+            self.assertEqual(list(candidates), [TITLE])
+            self.assertNotIn("body", candidates[TITLE])
+            self.assertTrue(notify.call_args.kwargs["required"])
 
-    def test_telegram_handoff_error_does_not_stop_slack(self):
+    def test_handoff_failure_is_visible(self):
         with patch.object(Path, "write_text", side_effect=OSError("write failure")):
-            self.run_watch().assert_called_once()
+            with self.assertRaisesRegex(RuntimeError, "handoff failed"):
+                self.run_watch()
         self.assertFalse(self.output.exists())
 
-    def test_dry_run_sends_neither(self):
+    def test_dry_run_does_not_stage_delivery(self):
         os.environ["NEGATIVE_WATCH_DRY_RUN"] = "true"
-        self.run_watch().assert_not_called()
+        self.run_watch()
         self.assertFalse(self.path.exists())
 
     def test_telegram_secrets_only_available_to_dedicated_steps(self):
@@ -365,14 +396,20 @@ class TelegramHandoffTests(unittest.TestCase):
                 self.assertIn("uses: ./.github/workflows/telegram-daily.yml", handoff)
                 self.assertIn("needs: build-and-send", handoff)
                 self.assertIn('["08","13","18"]', handoff)
-                for flag in ("dashboard_send", "force_slack_send", "backfill_only"):
-                    self.assertIn(f"inputs.{flag} != 'true'", handoff)
+                self.assertIn("needs.build-and-send.outputs.notify == 'true'", handoff)
+                self.assertIn("inputs.backfill_only != true", build)
                 self.assertNotIn("SLACK_", handoff)
-                content = build + delivery
+                before, period = delivery.split("- name: Deliver period report via Telegram")
+                step, after = period.split("- name: Record report finish after notification")
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
+                content = build + before + after
+            if path.name == "reviewed-alert-recovery.yml":
+                content, step = content.split("- name: Recover reviewed unsent alerts")
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
             if path.name == "negative-watch.yml":
                 content, step = content.split("- name: Deliver Telegram negative alerts")
                 self.assertIn("!cancelled() && steps.watch.outputs.telegram_ready", step)
-                self.assertIn("continue-on-error: true", step)
+                self.assertNotIn("continue-on-error: true", step)
                 self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
                 self.assertIn("secrets.TELEGRAM_CHAT_ID", step)
                 self.assertNotIn("SLACK_", step)

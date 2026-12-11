@@ -16,12 +16,12 @@ import run_once
 
 class ReportRecoveryTests(unittest.TestCase):
     def setUp(self):
-        self.environment = patch.dict(os.environ, {"RESUME_GENERATED_REPORT": "true", "REPORT_SLOT": "08", "FORCE_SLACK_SEND": "", "REPORT_BACKFILL_ONLY": ""})
+        self.environment = patch.dict(os.environ, {"RESUME_GENERATED_REPORT": "true", "REPORT_SLOT": "08", "FORCE_REPORT_REBUILD": "", "REPORT_BACKFILL_ONLY": ""})
         self.environment.start()
         self.addCleanup(self.environment.stop)
 
     def test_only_opted_in_daily_slots_resume(self):
-        for values in [{"RESUME_GENERATED_REPORT": ""}, {"REPORT_SLOT": "07"}, {"FORCE_SLACK_SEND": "1"}, {"REPORT_BACKFILL_ONLY": "true"}]:
+        for values in [{"RESUME_GENERATED_REPORT": ""}, {"REPORT_SLOT": "07"}, {"FORCE_REPORT_REBUILD": "1"}, {"REPORT_BACKFILL_ONLY": "true"}]:
             with patch.dict(os.environ, values), patch.object(report_recovery.supabase_store, "load_report_run_archives") as load:
                 self.assertFalse(report_recovery.restore_generated_daily_report())
                 load.assert_not_called()

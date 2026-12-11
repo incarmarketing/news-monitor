@@ -462,12 +462,16 @@ function App() {
     operationalPoller.current = poller;
     poller.start();
     const resume = () => { poller.resume(); };
+    const offline = () => setOperations(current => ({ ...current, articleConnection: "error", coreCheckPending: false }));
+    const online = () => { poller.check({ forceCore: true }); };
     document.addEventListener("visibilitychange", resume);
-    window.addEventListener("online", resume);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
     return () => {
       poller.stop();
       document.removeEventListener("visibilitychange", resume);
-      window.removeEventListener("online", resume);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
     };
   }, []);
 
@@ -1042,7 +1046,7 @@ const MemoizedOverview = React.memo(Overview);
 function Overview({ data, articles, allArticles = [], scopeDate = "", notifications, setActiveSection, setReportPeriod, onOpenMonitoring, operations, workflowHealth, loading = false, active = true }) {
   const { summary } = data;
   const [issueSort, setIssueSort] = useState("risk");
-  const [slackHistoryOpen, setSlackHistoryOpen] = useState(false);
+  const [deliveryHistoryOpen, setDeliveryHistoryOpen] = useState(false);
   const [riskHistoryOpen, setRiskHistoryOpen] = useState(false);
   const operationsHealth = useMemo(
     () => buildOperationsHealth({
@@ -1108,13 +1112,13 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
 
       <DashboardPriorityTable active={active} rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
       <button type="button" className="mobile-action-strip" onClick={() => { setReportPeriod("daily"); setActiveSection("reports"); }}><FileText/><b>일일 보고서</b><span>리포트 열기</span><ChevronRight/></button>
-      <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setSlackHistoryOpen(true)} />
+      <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setDeliveryHistoryOpen(true)} />
       <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} />
       {riskHistoryOpen && <DashboardDialog title="최근 7일 전체 리스크" onClose={() => setRiskHistoryOpen(false)}><DashboardLeadSparkline rows={momentumRows} /></DashboardDialog>}
-      {slackHistoryOpen && (
+      {deliveryHistoryOpen && (
         <NotificationHistoryDialog
           rows={notifications}
-          onClose={() => setSlackHistoryOpen(false)}
+          onClose={() => setDeliveryHistoryOpen(false)}
         />
       )}
     </main>
@@ -1970,10 +1974,12 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
             <em>검토 후 저장</em>
           </article>
         </div>
-        <div className="clipping-category-toolbar" data-mobile-folder="오늘의 클리핑">
-          <MobileFacts values={[["추천 후보", candidates.length], ["미스크랩", unsavedCount], ["스크랩", candidates.length - unsavedCount]]}/>
-          <div className="newsroom-content-tabs" role="tablist" aria-label="클리핑 기사 분류">
-            {[["all", "전체"], ["own", "당사"], ["policy", "정책·규제"], ["insurance", "보험업계"], ["ga", "GA"]].map(([key, label]) => <button type="button" role="tab" key={key} aria-selected={category === key} onClick={() => setCategory(key)}>{label}</button>)}
+        <div className="clipping-category-toolbar">
+          <div className="clipping-filter-folder" data-mobile-folder="오늘의 클리핑">
+            <MobileFacts values={[["추천 후보", candidates.length], ["미스크랩", unsavedCount], ["스크랩", candidates.length - unsavedCount]]}/>
+            <div className="newsroom-content-tabs" role="tablist" aria-label="클리핑 기사 분류">
+              {[["all", "전체"], ["own", "당사"], ["policy", "정책·규제"], ["insurance", "보험업계"], ["ga", "GA"]].map(([key, label]) => <button type="button" role="tab" key={key} aria-selected={category === key} onClick={() => setCategory(key)}>{label}</button>)}
+            </div>
           </div>
           <AppSelect aria-label="클리핑 정렬" value={sort} onChange={event => setSort(event.target.value)}><option value="recommended">추천순</option><option value="latest">최신순</option></AppSelect>
         </div>
@@ -3954,13 +3960,13 @@ function NotificationList({ rows, initiallyExpanded = false }) {
 
 function NotificationHistoryDialog({ rows = [], onClose }) {
   return (
-    <DashboardDialog title="Slack 발송 이력" onClose={onClose} className="notification-history-dialog">
+    <DashboardDialog title="텔레그램 발송 이력" onClose={onClose} className="notification-history-dialog">
         <div className="notification-history-count">최근 {rows.length.toLocaleString("ko-KR")}건</div>
         <div className="notification-history-body">
           {rows.length ? (
             <NotificationList rows={rows} initiallyExpanded />
           ) : (
-            <p className="notification-history-empty">저장된 Slack 발송 이력이 없습니다.</p>
+            <p className="notification-history-empty">저장된 텔레그램 발송 이력이 없습니다.</p>
           )}
         </div>
     </DashboardDialog>

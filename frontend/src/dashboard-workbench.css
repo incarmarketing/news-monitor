@@ -59,7 +59,7 @@
 .desk-operations > span, .desk-operations > button { display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .desk-operations button { background: none; border: 0; padding: 0; }
 .desk-operations b { font-weight: 650; }
-.desk-operations .desk-slack img { width: 28px; height: 28px; object-fit: contain; }
+.desk-operations .desk-delivery .delivery-icon { width: 28px; height: 28px; object-fit: contain; }
 .desk-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .desk-status-dot.ok { background: var(--green); }
 .desk-status-dot.warn { background: var(--amber); }
@@ -112,10 +112,10 @@
   .desk-story-grid h3 > .editorial-issue-link { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: 100%; overflow: hidden; }
   .desk-story-grid > .desk-empty { flex: 1; }
   .desk-operations { display: grid; grid-template-columns: 104px 248px 260px minmax(0, 1fr) 24px; grid-template-rows: minmax(0, 1fr); min-height: 0; padding-block: 10px; gap: 14px; }
-  .desk-watch, .desk-slack, .desk-slots { min-width: 0; }
+  .desk-watch, .desk-delivery, .desk-slots { min-width: 0; }
   .desk-operations > .desk-watch { display: grid; grid-template-columns: 22px minmax(0, 1fr) 96px; gap: 8px; }
-  .desk-operations > .desk-slack { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr); gap: 8px; text-align: left; }
-  .desk-operations > :is(.desk-watch, .desk-slack) > :is(b, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-operations > .desk-delivery { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr); gap: 8px; text-align: left; }
+  .desk-operations > :is(.desk-watch, .desk-delivery) > :is(b, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desk-watch > span { justify-self: end; }
   .desk-operations > :is(span, button):not(.sr-only) { height: 28px; line-height: 28px; white-space: nowrap; }
   .desk-operations :is(b, time, img, svg) { flex-shrink: 0; }
@@ -124,7 +124,7 @@
   .desk-slots time { font-variant-numeric: tabular-nums; }
   .desk-operations-title { height: 28px; line-height: 28px; white-space: nowrap; font-size: 21px; padding-right: 16px; }
   .desk-operations > span, .desk-operations > button { font-size: 18px; }
-  .desk-operations .desk-slack img { width: 24px; height: 24px; }
+  .desk-operations .desk-delivery .delivery-icon { width: 24px; height: 24px; }
   .desk-slots { gap: 12px !important; }
   .desk-analysis { display: grid; grid-template-rows: 40px minmax(0, 1fr); padding-top: 6px; min-height: 0; }
   .desk-analysis > .desk-section-heading { min-height: 0; padding: 0; }
@@ -154,7 +154,7 @@
   .desk-operations > span, .desk-operations > button { font-size: 15px; }
   .desk-operations { grid-template-columns: 96px 220px 230px minmax(0, 1fr) 24px; }
   .desk-operations > .desk-watch { grid-template-columns: 22px minmax(0, 1fr) 80px; }
-  .desk-operations > .desk-slack { grid-template-columns: 24px 88px minmax(0, 1fr); }
+  .desk-operations > .desk-delivery { grid-template-columns: 24px 88px minmax(0, 1fr); }
   .desk-operations-title { font-size: 19px; }
   .dashboard-chart-label, .dashboard-chart-y-label { font-size: 12px; }
   .desk-analysis { grid-template-rows: 32px minmax(0, 1fr); padding-top: 0; }
@@ -177,8 +177,8 @@
   .desk-operations { display: grid; grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr) 24px; grid-template-rows: 34px 34px; gap: 12px; }
   .desk-operations-title { grid-column: 1; grid-row: 1 / 3; white-space: nowrap; }
   .desk-operations > .desk-watch { display: grid; grid-template-columns: 22px minmax(0, 1fr) 80px; gap: 8px; }
-  .desk-operations > .desk-slack { display: grid; grid-template-columns: 28px 96px minmax(0, 1fr); gap: 8px; text-align: left; }
-  .desk-operations :is(.desk-watch, .desk-slack) > :is(b, span) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .desk-operations > .desk-delivery { display: grid; grid-template-columns: 28px 96px minmax(0, 1fr); gap: 8px; text-align: left; }
+  .desk-operations :is(.desk-watch, .desk-delivery) > :is(b, span) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .desk-operations > .desk-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-column: 2 / 4; grid-row: 2; width: 100%; }
   .desk-slots > span { display: grid; grid-template-columns: 22px 44px minmax(0, 1fr); gap: 6px; }
   .desk-slots b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -212,10 +212,10 @@
   .desk-operations { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 0; gap: 16px 12px; }
   .desk-operations-title { grid-column: 1 / -1; border: 0; font-size: 19px; }
   .desk-operations > span, .desk-operations > button { font-size: 12px; flex-wrap: wrap; gap: 6px; }
-  .desk-operations > :is(.desk-watch, .desk-slack) { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: 22px 20px; height: 48px; gap: 6px; text-align: left; }
-  .desk-operations :is(.desk-watch, .desk-slack) > :is(svg, img) { grid-column: 1; grid-row: 1 / 3; }
-  .desk-operations :is(.desk-watch, .desk-slack) > b { grid-column: 2; grid-row: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .desk-operations :is(.desk-watch, .desk-slack) > span { grid-column: 2; grid-row: 2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .desk-operations > :is(.desk-watch, .desk-delivery) { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: 22px 20px; height: 48px; gap: 6px; text-align: left; }
+  .desk-operations :is(.desk-watch, .desk-delivery) > :is(svg, img) { grid-column: 1; grid-row: 1 / 3; }
+  .desk-operations :is(.desk-watch, .desk-delivery) > b { grid-column: 2; grid-row: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .desk-operations :is(.desk-watch, .desk-delivery) > span { grid-column: 2; grid-row: 2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .desk-operations > .desk-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-column: 1 / -1; height: 44px; }
   .desk-slots > span { display: grid; grid-template-columns: 18px minmax(0, 1fr); grid-template-rows: 20px 20px; height: 44px; gap: 4px 6px; }
   .desk-slots svg { grid-column: 1; grid-row: 1 / 3; width: 18px; height: 18px; }

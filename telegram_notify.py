@@ -168,28 +168,59 @@ def send_daily(report_id: str, card: Path | None = None) -> None:
     link = f"{base}reports/daily/{report_id}.html"
     title = f"언론 동향 {due:%Y-%m-%d %H}"
     caption = f"일일 언론 동향 · {due:%Y.%m.%d %H:00}"
-    key = store.notification_dedupe_key("daily_report", title, channel="telegram")
     photo = card.read_bytes() if card else None
     if card and not photo.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Invalid daily report image")
     verify_public_report_link(link + f"?v={int(generated.timestamp())}", label="Telegram daily",
                               expected_marker=report_window.edition_marker(report), attempts=30)
+    _send_report_once("daily_report", token, chat_id, title, caption, link, photo)
+
+
+def _send_report_once(message_type: str, token: str, chat_id: str, title: str, caption: str,
+                      link: str, photo: bytes | None = None) -> None:
+    import supabase_store as store
+    key = store.notification_dedupe_key(message_type, title, channel="telegram")
     for retry in (False, True):
-        if not store.claim_telegram_alert(key, title, caption, link, retry=retry, message_type="daily_report"):
-            print("Telegram daily: existing reservation, no new message.")
-            return
+        if not store.claim_telegram_alert(key, title, caption, link, retry=retry, message_type=message_type):
+            if store.notification_already_sent(message_type, title, channel="telegram", strict=True):
+                return
+            if not retry:
+                continue
+            raise RuntimeError("Telegram reservation has no confirmed receipt; not resending")
         status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
-                                   f"{base}dashboard.html?section=monitoring")
+                                   MONITOR_URL.split("&tone=")[0])
         # A lost response is not proof of rejection. Never send a second card in that case.
         retryable = (not retry and status == "failed"
                      and (error in {"api_429", "connect_timeout"} or error.startswith("api_5")))
         store.complete_telegram_alert(key, status, f"retry:{error}" if retryable else error)
         if status == "success":
-            print(f"Telegram accepted daily report {report_id} ({'image' if photo else 'text'}).")
+            print(f"Telegram accepted {message_type} ({'image' if photo else 'text'}).")
             return
         if not retryable:
-            raise RuntimeError(f"Telegram daily: {error}")
+            raise RuntimeError(f"Telegram report: {error}")
         time.sleep(10)
+
+
+def send_period(period: str, month: str = "") -> None:
+    import report_window
+    import supabase_store as store
+    from slack_notify import verify_public_report_link
+
+    token, chat_id = _configured_group()
+    if not store.is_enabled():
+        raise RuntimeError("Telegram delivery history unavailable")
+    today = datetime.now(report_window.KST).date()
+    if period == "weekly" and not month:
+        label, identity, path = "주간", str(today - timedelta(days=today.weekday())), "weekly.html"
+    elif period == "monthly" and (not month or re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", month)):
+        label, identity = "월간", month or today.strftime("%Y-%m")
+        path = f"monthly/{month}.html" if month else "monthly.html"
+    else:
+        raise ValueError("Invalid period or month")
+    link = f"https://incarmarketing.github.io/news-monitor/{path}"
+    title = f"{label} 언론 동향 {identity}"
+    verify_public_report_link(link, label="Telegram period")
+    _send_report_once(f"{period}_report", token, chat_id, title, title, link)
 
 
 def send_group_test(*, card: Path | None = None) -> None:
@@ -209,19 +240,23 @@ def send_group_test(*, card: Path | None = None) -> None:
     print("Telegram accepted one test alert for the configured group.")
 
 
-def notify(candidates: dict[str, dict], scanned_at: str) -> None:
+def notify(candidates: dict[str, dict], scanned_at: str, *, required: bool = False) -> None:
     import supabase_store as store
 
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not candidates:
+        return
+    if required:
+        token, chat_id = _configured_group()
     if not token and not chat_id:
         return
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token) or not re.fullmatch(r"-?[1-9][0-9]*", chat_id):
         print("::warning::Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Telegram skipped.")
         return
-    if not candidates:
-        return
     if not store.is_enabled():
+        if required:
+            raise RuntimeError("Telegram delivery history unavailable")
         print("::warning::Telegram skipped: delivery history unavailable.")
         return
 
@@ -229,46 +264,63 @@ def notify(candidates: dict[str, dict], scanned_at: str) -> None:
     previous = {row["dedupe_key"]: row for row in history}
     used_links = {row["link_url"] for row in history if row.get("link_url")
                   and row["status"] in {"pending", "success", "unknown"}}
+    confirmed_links = {row["link_url"] for row in history if row.get("link_url") and row["status"] == "success"}
     last_send = None
     coverage = None
+    failures = 0
     for title, article in candidates.items():
         key = store.notification_dedupe_key("negative_alert", title, channel="telegram")
         row = previous.get(key)
         retry = bool(row and row["status"] == "failed" and str(row.get("error")).startswith("retry:"))
         if row and not retry:
+            failures += int(required and row["status"] != "success")
             continue
         link = article_link(article)
         if link and link in used_links:
+            failures += int(required and link not in confirmed_links)
             continue
         text = alert_text(article, scanned_at)
         if last_send is not None:
             time.sleep(max(0, 3.1 - (time.monotonic() - last_send)))
         if not store.claim_telegram_alert(key, title, text, link, retry=retry):
+            if required and not store.notification_already_sent("negative_alert", title, channel="telegram", strict=True):
+                failures += 1
             continue
         if link and coverage is None:
             coverage = coverage_buttons(candidates, scanned_at)
         last_send = time.monotonic()
         status, error = send_message(token, chat_id, text, link, related=(coverage or {}).get(title))
         if status != "success":
+            failures += 1
             print(f"::warning::Telegram negative alert: {error}")
             if not retry and (error in {"connect_timeout", "api_429"} or error.startswith("api_5")):
                 error = f"retry:{error}"
         else:
             print("Telegram negative alert sent.")
+            if link:
+                confirmed_links.add(link)
         store.complete_telegram_alert(key, status, error)
         if link:
             used_links.add(link)
+    if required and failures:
+        raise RuntimeError(f"{failures} Telegram delivery result(s) not confirmed")
 
 
 def main() -> None:
     try:
         path = Path(os.environ["TELEGRAM_CANDIDATES_PATH"])
         payload = json.loads(path.read_text(encoding="utf-8"))
-        notify(payload["candidates"], payload["scanned_at"])
+        notify(payload["candidates"], payload["scanned_at"], required=True)
     except Exception:
         print("::warning::Telegram alert processing failed. Check the delivery history.")
         raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) in {3, 4} and sys.argv[1] == "period":
+        send_period(*sys.argv[2:])
+    elif len(sys.argv) == 1:
+        main()
+    else:
+        raise SystemExit("Expected no arguments or: period weekly|monthly [YYYY-MM]")

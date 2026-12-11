@@ -359,7 +359,7 @@ async function dailyReportSucceeded(date: string, slot: string) {
   );
   const notificationRows = await selectRows(
     "notification_sends",
-    `select=id&channel=eq.slack&message_type=in.(daily_report,daily_report_manual)&title=eq.${encodeURIComponent(dailyNotificationTitle(date, slot))}&status=eq.success&limit=1`,
+    `select=id&channel=eq.telegram&message_type=in.(daily_report,daily_report_manual)&title=eq.${encodeURIComponent(dailyNotificationTitle(date, slot))}&status=eq.success&limit=1`,
   );
   return (reportRows.length > 0 || jobRows.length > 0) && notificationRows.length > 0;
 }
@@ -369,7 +369,7 @@ async function periodReportSucceeded(period: PeriodReportKind) {
   const bounds = kstDayBoundsIso();
   const sendRows = await selectRows(
     "notification_sends",
-    `select=id&channel=eq.slack&message_type=in.(${config.messageType},${config.messageType}_manual)&status=eq.success&sent_at=gte.${encodeURIComponent(bounds.start)}&sent_at=lt.${encodeURIComponent(bounds.end)}&limit=1`,
+    `select=id&channel=eq.telegram&message_type=in.(${config.messageType},${config.messageType}_manual)&status=eq.success&sent_at=gte.${encodeURIComponent(bounds.start)}&sent_at=lt.${encodeURIComponent(bounds.end)}&limit=1`,
   );
   return sendRows.length > 0;
 }
