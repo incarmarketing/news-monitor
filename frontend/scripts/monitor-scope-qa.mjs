@@ -75,7 +75,14 @@ try {
     assert.match(await time.locator('.newsroom-clock-date').innerText(), /^\d{2}\.\d{2}$/);
     assert.match(await time.locator('.newsroom-clock-digits').innerText(), /^\d{2}:\d{2}$/);
     const clockDate = await time.locator('.newsroom-clock-date').boundingBox(), clockDigits = await time.locator('.newsroom-clock-digits').boundingBox();
-    assert.ok(Math.abs(clockDate.y + clockDate.height / 2 - clockDigits.y - clockDigits.height / 2) <= 1, 'digital date and time wrapped onto different lines');
+    assert.ok(clockDigits, 'digital time is missing');
+    if (width > 760) {
+      assert.ok(clockDate && Math.abs(clockDate.y + clockDate.height / 2 - clockDigits.y - clockDigits.height / 2) <= 1, 'digital date and time wrapped onto different lines');
+    } else {
+      assert.equal(clockDate, null, 'compact clock repeats the date visually');
+      assert.match(await time.getAttribute('aria-label'), /^현재 한국 시각 \d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/);
+      assert.ok(clockDigits.x >= header.time.x && clockDigits.x + clockDigits.width <= header.time.x + header.time.width + 1, 'compact clock cuts off the digits');
+    }
     assert.ok(await time.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number).slice(0, 3).every(value => value < 50)), 'clock face must be dark');
     assert.equal(await time.locator('.newsroom-clock-digit').count(), 4);
     assert.equal(await time.locator('[data-segment]').count(), 28);

@@ -6,6 +6,9 @@ import MediaSkeleton from "./MediaSkeleton.jsx";
 import MediaIssueDigest from "./MediaIssueDigest.jsx";
 import AppSelect from "./AppSelect.jsx";
 import MediaCommandBar from "./MediaCommandBar.jsx";
+import MobileToneBars from "./MobileToneBars.jsx";
+import { usePhoneViewport } from "./phoneViewport.js";
+import { mediaDefaultDays } from "./toneTrendModel.js";
 
 let mediaHelpers = {};
 
@@ -78,9 +81,11 @@ async function getCachedMediaAnalysis(input) {
 export default function MediaAnalysis({ data, onOpenMonitoring, operations, helpers = {}, active = true }) {
   mediaHelpers = helpers;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const [rangeDraft, setRangeDraft] = useState({ start: "", end: "" });
-  const [activeRange, setActiveRange] = useState({ start: "", end: "" });
-  const [rollingDays, setRollingDays] = useState(30);
+  const phone = usePhoneViewport();
+  const [entryDays] = useState(() => mediaDefaultDays(phone));
+  const [selection, setSelection] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const rollingDays = selection ? selection.days : entryDays;
   const [rangeNotice, setRangeNotice] = useState("");
   const [detailTab, setDetailTab] = useState("keywords");
   const [issueSort, setIssueSort] = useState("latest");
@@ -88,24 +93,11 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
   const [retry, setRetry] = useState(0);
   const [analysisRead, setAnalysisRead] = useState({ status: "loading", key: "" });
   const [presented, setPresented] = useState(null);
-  const defaultRange = useMemo(() => {
-    const start = addDaysToDateKey(today, -29);
-    return { start: start || today, end: today };
-  }, [today]);
-  const effectiveRange = useMemo(
-    () => ({
-      start: activeRange.start || defaultRange.start,
-      end: activeRange.end || defaultRange.end,
-    }),
-    [activeRange.end, activeRange.start, defaultRange.end, defaultRange.start],
-  );
-  useEffect(() => {
-    if (!rollingDays) return;
-    const next = { start: addDaysToDateKey(today, -(rollingDays - 1)), end: today };
-    if (activeRange.start === next.start && activeRange.end === next.end) return;
-    if ((!rangeDraft.start && !rangeDraft.end) || (rangeDraft.start === activeRange.start && rangeDraft.end === activeRange.end)) setRangeDraft(next);
-    setActiveRange(next);
-  }, [activeRange.end, activeRange.start, rangeDraft.end, rangeDraft.start, rollingDays, today]);
+  const effectiveRange = useMemo(() => rollingDays
+    ? { start: addDaysToDateKey(today, 1 - rollingDays) || today, end: today }
+    : selection.range, [rollingDays, selection, today]);
+  const rangeDraft = draft ?? effectiveRange;
+  const setRangeDraft = update => setDraft(current => update(current ?? effectiveRange));
   const revision = operations?.articleRevision || operations?.articlesGeneratedAt || "";
   useEffect(() => {
     if (!active || !effectiveRange.start || !effectiveRange.end) return undefined;
@@ -202,23 +194,30 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
       nextStart = addDaysToDateKey(fallbackEnd, -(days - 1)) || fallbackEnd;
     }
     const normalized = normalizeAnalysisDateRange(nextStart, nextEnd, 90);
-    setRollingDays(days || null);
-    setRangeDraft(normalized);
-    setActiveRange(normalized);
+    setSelection({ days, range: normalized });
+    setDraft(null);
     setRangeNotice(normalized.clamped ? "최대 90일 기준으로 시작일을 조정했습니다." : "");
   };
+  const issuePanel = <div key="issues" className="media-issues">
+    <Panel title="주요 보도 이슈" icon={Newspaper} meta={<AppSelect aria-label="주요 보도 이슈 정렬" value={issueSort} onChange={event => setIssueSort(event.target.value)}><option value="latest">최신순</option><option value="related">관련순</option><option value="risk">리스크순</option></AppSelect>}>
+      <div className="media-issue-content"><MediaIssueDigest active={active} issues={issueRows} sort={issueSort} scopeKey={`${effectiveRange.start}:${effectiveRange.end}`} loading={visibleLoading || visibleIssuesLoading} error={blockingError} /></div>
+    </Panel>
+  </div>;
   return (
     <main className="workspace media-page" hidden={!active}>
-      <MediaCommandBar days={analysisDays} range={rangeDraft} onRangeChange={setRangeDraft} onApply={applyRange} onDownload={downloadArticles} downloadDisabled={visibleLoading || Boolean(blockingError) || !displayedArticles.length} />
+      <MediaCommandBar days={analysisDays} compact={phone} range={rangeDraft} onRangeChange={setRangeDraft} onApply={applyRange} onDownload={downloadArticles} downloadDisabled={visibleLoading || Boolean(blockingError) || !displayedArticles.length} />
       {rangeNotice && <p className="media-range-notice" role="status">{rangeNotice}</p>}
       <section className="media-analysis-layout media-intel-board" aria-busy={loadingRange || issuesLoading}>
         {(loadingRange || issuesLoading) && <span className="sr-only" role="status">기사 데이터를 불러오는 중입니다.</span>}
         <div className="media-main-trend">
-          <section className="panel media-trend-panel" data-mobile-folder="일별 논조 흐름">
+          {phone ? <MobileToneBars rows={dailyTrend} rangeKey={scopeLabel} loading={visibleLoading} error={blockingError} onRetry={retryRange}
+            status={retained && (analysisError ? <>갱신 실패 · 이전 집계 유지 <button type="button" onClick={retryRange}>다시 조회</button></> : (loadingRange || issuesLoading) ? "최신 기사 갱신 중" : "")}/>
+            : <section className="panel media-trend-panel">
             <header className="media-trend-heading"><h2>일별 논조 흐름</h2><span>{visibleLoading ? <MediaSkeleton kind="count" /> : blockingError ? "조회 실패" : `${displayedArticles.length.toLocaleString("ko-KR")}건`}</span><small className="tone-axis-note media-refresh-status" role="status" aria-label="언론동향 갱신 상태">{retained && analysisError ? <>갱신 실패 · 이전 집계 유지<button type="button" onClick={retryRange}>다시 조회</button></> : retained && (loadingRange || issuesLoading) ? "최신 기사 갱신 중" : "논조별 개별 눈금 · 기사 수(건)"}</small></header>
             {visibleLoading ? <MediaSkeleton kind="trend" /> : blockingError ? <div className="media-trend-message" role="alert"><p>{blockingError}</p><button type="button" className="ghost-button" onClick={retryRange}>다시 조회</button></div> : <ToneTrend active={active} rows={dailyTrend} />}
-          </section>
+          </section>}
         </div>
+        {phone && issuePanel}
         <div className="media-keywords">
           <div className="newsroom-content-tabs" role="tablist" aria-label="기사량 집계 기준"><button type="button" role="tab" id="media-keywords-tab" aria-controls="media-detail-panel" aria-selected={detailTab === "keywords"} onClick={() => setDetailTab("keywords")}>주요 키워드</button><button type="button" role="tab" id="media-publishers-tab" aria-controls="media-detail-panel" aria-selected={detailTab === "publishers"} onClick={() => setDetailTab("publishers")}>언론사별 보도량</button></div>
           <div className="media-keyword-content" id="media-detail-panel" role="tabpanel" aria-labelledby={`media-${detailTab}-tab`}>
@@ -228,13 +227,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
           </div> : visibleLoading ? <MediaSkeleton kind="publishers" /> : blockingError ? <p className="empty-list-note">선택 기간 조회를 완료하지 못했습니다.</p> : <PressInfluence rows={mediaSummaryData.pressInfluence} onOpenMonitoring={openPeriodMonitoring} />}
           </div>
         </div>
-        <div className="media-issues">
-          <Panel title="주요 보도 이슈" icon={Newspaper} meta={<AppSelect aria-label="주요 보도 이슈 정렬" value={issueSort} onChange={event => setIssueSort(event.target.value)}><option value="latest">최신순</option><option value="related">관련순</option><option value="risk">리스크순</option></AppSelect>}>
-            <div className="media-issue-content">
-            <MediaIssueDigest active={active} issues={issueRows} sort={issueSort} scopeKey={`${effectiveRange.start}:${effectiveRange.end}`} loading={visibleLoading || visibleIssuesLoading} error={blockingError} />
-            </div>
-          </Panel>
-        </div>
+        {!phone && issuePanel}
       </section>
     </main>
   );

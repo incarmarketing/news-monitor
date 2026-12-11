@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const url = new URL(process.env.DESIGN_QA_URL || "http://127.0.0.1:4196/");
+url.searchParams.set("section", "media");
+const out = path.resolve(process.env.DESIGN_QA_OUT || ".qa/mobile-media");
+await mkdir(out, { recursive: true });
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+const date = offset => new Date(Date.parse(today + "T00:00:00Z") + offset * 86400000).toISOString().slice(0,10);
+const articles = [
+  [0, "보험 지급 심사 기준 안내", "neutral"], [-1, "보험 소비자 보호 지원 확대", "positive"],
+  [-4, "보험 판매수수료 감독 검사 강화", "caution"], [-19, "보험계약 고지 의무 위반", "negative"],
+  [-89, "보험산업 월간 동향 발표", "neutral"],
+].map(([offset,title,tone],i) => ({ article_hash: "trend-" + i, title, tone, category:"industry", source:"보험저널", link:"https://example.com/trend/" + i, report_date:date(offset), pub_date:date(offset) + "T01:00:00Z" }));
+const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH });
+try {
+  for (const width of [360,390,1440]) {
+    const page = await browser.newPage({ viewport:{ width,height:844 }, reducedMotion:"reduce" });
+    const reads = [], errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/*", route => new URL(route.request().url()).origin === url.origin && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
+    await page.route(/\/supabase\.json(?:\?.*)?$/, route => route.fulfill({json:{url:"https://trend.invalid",anon_key:"fixture"}}));
+    await page.route("https://trend.invalid/**", route => {
+      const req = route.request(), headers = {"access-control-allow-origin":"*","access-control-allow-headers":"*"};
+      if (req.method() === "OPTIONS") return route.fulfill({status:204,headers});
+      const {action,payload={}} = req.postDataJSON() || {};
+      if (action === "article_range") {
+        reads.push([payload.start_date,payload.end_date]);
+        return route.fulfill({headers,json:{ok:true, articles:articles.filter(r=>r.report_date>=payload.start_date && r.report_date<=payload.end_date),next_offset:null}});
+      }
+      if (action === "snapshot") return route.fulfill({headers,json:{ok:true,data:{articles}}});
+      if (action === "changes" || action === "workflow_health" || (action === "rest" && payload.method === "GET") || req.method() === "GET") return route.fulfill({headers,json:{ok:true,data:[],revisions:{}}});
+      return route.abort();
+    });
+    await page.goto(url.href);
+    const main=page.locator(".media-page:visible:not(.workspace-loading)");
+    const ready=main.locator('.media-intel-board[aria-busy="false"]');
+    await ready.waitFor();
+    const days=width>760?30:7;
+    assert.equal(await main.getByRole("button",{name:days+"일",exact:true}).getAttribute("aria-pressed"),"true");
+    assert.ok(reads.length && reads.every(([start,end])=>start===date(1-days) && end===today),"incorrect initial request: "+JSON.stringify(reads));
+    if (width>760) {
+      assert.equal(await main.locator(".tone-panel").count(),4);
+      assert.ok(await main.getByRole("button",{name:"다운로드"}).isVisible());
+    } else {
+      const chart=main.locator(".mobile-tone-bars");
+      await chart.waitFor();
+      assert.equal(await main.locator(".tone-panel,.media-export").count(),0);
+      assert.equal(await chart.locator("li").count(),7);
+      assert.equal(await chart.getAttribute("aria-label"),"전체 날짜별 기사 수");
+      await page.screenshot({path:path.join(out,width+"-media-bars.png"),animations:"disabled"});
+      for (const name of ["전체","부정","주의","중립","긍정"]) {
+        const tab=main.locator(".mobile-tone-choices").getByRole("button",{name:new RegExp("^"+name)});
+        await tab.click();
+        const numbers=await chart.locator("li b").allTextContents();
+        assert.equal(numbers.reduce((sum,v)=>sum+Number(v.replaceAll(",","")),0),Number((await tab.locator("b").innerText()).replace(/[^\d]/g,"")));
+      }
+      assert.ok(await main.locator(".media-issues").evaluate(node=>node.getBoundingClientRect().top < node.parentNode.querySelector(".media-keywords").getBoundingClientRect().top));
+      for(const count of [30,90]){
+        await main.getByRole("button",{name:count+"일",exact:true}).click();
+        const previous=main.getByRole("button",{name:"이전 7일"});
+        await previous.waitFor();
+        await ready.waitFor();
+        const all=[];
+        while(true){
+          all.push(...await chart.locator("li > small").allTextContents());
+          if(await previous.isDisabled())break;
+          await previous.click();
+        }
+        assert.equal(all.length,count);
+        assert.equal(new Set(all).size,count);
+      }
+      await main.getByRole("button",{name:"기간 직접 선택"}).click();
+      await main.getByLabel("시작 기준일").fill(date(-2));
+      await main.getByRole("button",{name:"적용",exact:true}).click();
+      await page.waitForFunction(()=>document.querySelectorAll(".mobile-tone-bars li").length===3);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(width+"px: "+days+"-day default, range and chart OK");
+  }
+} finally { await browser.close(); }

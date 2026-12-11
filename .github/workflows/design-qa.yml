@@ -57,7 +57,9 @@ jobs:
           DESIGN_QA_OUT: .qa/design/mobile-folders
           PLAYWRIGHT_MODULE_PATH: ${{ github.workspace }}/.qa/playwright-runtime/node_modules/playwright
           PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-        run: node frontend/scripts/mobile-folder-qa.mjs
+        run: |
+          node frontend/scripts/mobile-folder-qa.mjs
+          node frontend/scripts/mobile-media-qa.mjs
 
       - name: Verify report PDF downloads
         env:
