@@ -837,7 +837,9 @@ def edition_story_view(row: dict) -> dict:
             "tone": TONE_LABELS.get(classification_normalizer.article_tone(row), "중립")}
 
 
-_EDITION_INSURANCE = re.compile(r"보험|실손|설계사|손해율|모집수수료|판매수수료|분급제|계약체결비용|(?<![a-z])GA(?![a-z])", re.I)
+_EDITION_INSURANCE = re.compile(r"보험|실손|설계사|손해율|손해사정|모집수수료|판매수수료|분급제|계약체결비용|(?<![a-z])GA(?![a-z])", re.I)
+_SOURCE_INSURANCE_FACT = re.compile(r"보험(?:료|금|상품|약관|계약|모집|설계사|대리점)|(?:화재|자동차|배상책임|실손)보험|손해사정")
+_NON_EDITORIAL_TAIL = re.compile(r"(?:사진|자료)\s*(?:제공|출처)|관련\s*기사|많이\s*본\s*(?:기사|뉴스)|무단\s*전재|copyright", re.I)
 _COMPANY_LEAD = re.compile(r"""^(?:\[[^\]]+\]\s*)*["'“‘]?인카금융""")
 _EDITION_SERIES = re.compile(r"^\[([^]\n]{3,70}(?:M/S|점유율)[^]\n]{0,30})\]", re.I)
 
@@ -856,14 +858,19 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
         own = edition_own(article)
         category = classification_normalizer.article_category(article)
         tone = classification_normalizer.article_tone(article)
+        title_scope = True
         if not own:
             if category not in {"regulation", "competitor", "industry"}:
                 continue
             if (analyzer.is_celeb_insurance_agent_noise_article(article)
-                    or analyzer.is_external_insurance_noise_article(article)
-                    or not (analyzer.insurance_subject_category(article) or _EDITION_INSURANCE.search(title))):
+                    or analyzer.is_external_insurance_noise_article(article)):
                 continue
-        tier = 0 if edition_own_negative(article) else 1 if own else 2
+            title_scope = bool(analyzer.insurance_subject_category(article) or _EDITION_INSURANCE.search(title))
+            if not title_scope:
+                lead = _NON_EDITORIAL_TAIL.split(analyzer.original_article_lead(article), maxsplit=1)[0]
+                if not _SOURCE_INSURANCE_FACT.search(lead) or analyzer.is_incidental_insurance_mention_noise_article(article):
+                    continue
+        tier = 0 if edition_own_negative(article) else 1 if own else 2 if title_scope else 3
         rank = (tier, tone not in {"negative", "caution"}, own and not _COMPANY_LEAD.match(title),
                 not own and category != "regulation",
                 article.get("_report_id") not in refs, -int(article.get("_score") or 0))

@@ -71,6 +71,19 @@ class DailyEditionTests(unittest.TestCase):
         self.assertEqual(picked, [a, c])
         self.assertEqual(further, [b])
 
+    def test_original_lead_can_justify_the_tenth_report_story_but_a_footer_cannot(self):
+        articles = [row(str(i), f"보험대리점 채널별 실적 공시 {i}", "industry") for i in range(9)]
+        policy = row("settlement", "교통사고 합의금, 달라진 기준은", "regulation",
+                     description="금감원은 자동차보험 약관과 보험료 산정 기준 개편을 설명했다.")
+        unrelated = row("footer", "지역 행사 성료", "industry", description="사진 제공: 자동차보험 협회",
+                        _summary="자동차보험 약관 개편", keyword="보험료")
+        html = ai_briefing.build_html_report("", [unrelated, policy, *articles], {}, None)
+        parsed = CoverLinks(html)
+        self.assertEqual(len(parsed.report), 10)
+        self.assertIn((10, policy["link"]), parsed.report)
+        self.assertNotIn(unrelated["link"], html)
+        self.assertEqual(parsed.stories, parsed.report[:4])
+
     def test_archive_identity_aliases_and_reviewed_order_are_in_the_actual_cover(self):
         own = row("original", "인카금융서비스, 신계약 확대 실적 발표", "own", pub_date="2026-12-11T10:25:00+09:00")
         alias = {**own, "link": "https://news.google.com/rss/articles/same", "pub_date": "2026-12-11T10:26:00+09:00"}
