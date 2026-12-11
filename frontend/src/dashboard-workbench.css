@@ -67,7 +67,7 @@
 .desk-health.ok { color: var(--green); }
 .desk-health.warn { color: var(--amber); }
 .desk-health.error { color: var(--red); }
-.desk-operations > .desk-slots { flex: 1; justify-content: space-around; gap: 18px; }
+.desk-slots { flex: 1; justify-content: space-around; gap: 18px !important; }
 .desk-slots > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .desk-history { margin-left: auto; color: var(--muted); }
 .desk-report-status > strong { font-size: 13px; font-weight: 550; color: var(--muted); }
@@ -125,7 +125,7 @@
   .desk-operations-title { height: 28px; line-height: 28px; white-space: nowrap; font-size: 21px; padding-right: 16px; }
   .desk-operations > span, .desk-operations > button { font-size: 18px; }
   .desk-operations .desk-delivery .delivery-icon { width: 24px; height: 24px; }
-  .desk-operations > .desk-slots { gap: 12px; }
+  .desk-slots { gap: 12px !important; }
   .desk-analysis { display: grid; grid-template-rows: 40px minmax(0, 1fr); padding-top: 6px; min-height: 0; }
   .desk-analysis > .desk-section-heading { min-height: 0; padding: 0; }
   .desk-section-heading h2 { font-size: 30px; }
@@ -210,7 +210,7 @@
   .desk-story-publisher { grid-column: 1 / -1; grid-row: 3; height: 24px; font-size: 13px; }
   .desk-story-grid article > .editorial-issue-link { grid-column: 4; grid-row: 1; }
   .phone-ops-line {
-    display: grid; grid-template-columns: max-content minmax(0, .95fr) minmax(0, 1.3fr) minmax(92px, 1fr);
+    display: grid; grid-template-columns: max-content minmax(0, .95fr) minmax(0, 1.3fr) minmax(100px, 1fr);
     grid-template-rows: 44px; align-items: center; gap: 0; min-height: 0; padding: 0;
     border-block: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
@@ -246,7 +246,12 @@
 }
 
 @media (max-width: 389px) {
+  .phone-ops-line { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr) minmax(100px, 1.15fr); }
+  .phone-ops-line > button { gap: 3px; padding-inline: 0; }
   .phone-ops-line .phone-ops-channel-name { display: none; }
+}
+@media (min-width: 390px) and (max-width: 429px) {
+  .phone-ops-line .phone-ops-delivery svg { display: none; }
 }
 @media (max-width: 359px) {
   .phone-ops-line .phone-ops-long-title { display: none; }

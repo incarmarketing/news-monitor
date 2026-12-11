@@ -35,12 +35,16 @@ async function assertCompactOperations(page, width) {
     const original = values.map(value => value.textContent);
     values.forEach(value => { value.textContent = "미확인"; });
     const unknownFit = fits();
+    const font = node.style.fontFamily;
+    node.style.fontFamily = '"Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif';
+    const fallbackFit = fits();
+    node.style.fontFamily = font;
     values.forEach((value, index) => { value.textContent = original[index]; });
     return {
       height: node.offsetHeight, overflow: node.scrollWidth - node.clientWidth,
       oneLine: items.every(r => Math.abs(r.top + r.height / 2 - items[0].top - items[0].height / 2) <= 1),
       touch: buttons.length === 3 && buttons.every(b => b.clientHeight >= 44 && b.clientWidth >= 44),
-      fit: fit && unknownFit,
+      fit: fit && unknownFit && fallbackFit,
     };
   });
   assert.ok(layout.height <= 48 && layout.overflow <= 1 && layout.oneLine && layout.touch && layout.fit,
