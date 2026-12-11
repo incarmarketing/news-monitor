@@ -17,7 +17,7 @@ const articles = [
 ].map(([offset,title,tone],i) => ({ article_hash: "trend-" + i, title, tone, category:"industry", source:"보험저널", link:"https://example.com/trend/" + i, report_date:date(offset), pub_date:date(offset) + "T01:00:00Z" }));
 const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH });
 try {
-  for (const width of [360,390,1440]) {
+  for (const width of [320,360,390,1440]) {
     const page = await browser.newPage({ viewport:{ width,height:844 }, reducedMotion:"reduce" });
     const reads = [], errors = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -47,9 +47,19 @@ try {
       assert.ok(await main.getByRole("button",{name:"다운로드"}).isVisible());
     } else {
       const chart=main.locator(".mobile-tone-bars");
+      const folder=main.getByRole("region",{name:"일별 논조 흐름"});
+      const pager=folder.getByRole("group",{name:"그래프 표시 구간"});
+      const labels=chart.locator("li > small");
+      const assertCompactAxis=async()=>{
+        assert.doesNotMatch(await folder.innerText(),/\d{2}\/\d{2}\s*[~–-]\s*\d{2}\/\d{2}/,"duplicate date range below axis");
+        const bottomGap=await chart.evaluate(node=>node.closest("section").getBoundingClientRect().bottom-node.getBoundingClientRect().bottom);
+        assert.ok(bottomGap>=0 && bottomGap<=8,"space left below axis: "+bottomGap);
+      };
       await chart.waitFor();
       assert.equal(await main.locator(".tone-panel,.media-export").count(),0);
-      assert.equal(await chart.locator("li").count(),7);
+      assert.deepEqual(await labels.allTextContents(),Array.from({length:7},(_,i)=>date(i-6).slice(5).replace("-","/")));
+      assert.equal(await pager.count(),0);
+      await assertCompactAxis();
       assert.equal(await chart.getAttribute("aria-label"),"전체 날짜별 기사 수");
       await page.screenshot({path:path.join(out,width+"-media-bars.png"),animations:"disabled"});
       for (const name of ["전체","부정","주의","중립","긍정"]) {
@@ -64,19 +74,27 @@ try {
         const previous=main.getByRole("button",{name:"이전 7일"});
         await previous.waitFor();
         await ready.waitFor();
+        assert.ok(await pager.evaluate(node=>node.getBoundingClientRect().bottom<=node.closest("section").querySelector("ol").getBoundingClientRect().top));
+        await assertCompactAxis();
         const all=[];
         while(true){
-          all.push(...await chart.locator("li > small").allTextContents());
+          all.push(...await labels.allTextContents());
           if(await previous.isDisabled())break;
           await previous.click();
         }
         assert.equal(all.length,count);
         assert.equal(new Set(all).size,count);
+        const next=pager.getByRole("button",{name:"다음 7일"});
+        await next.click();
+        assert.equal(await labels.count(),7);
+        await assertCompactAxis();
       }
       await main.getByRole("button",{name:"기간 직접 선택"}).click();
       await main.getByLabel("시작 기준일").fill(date(-2));
       await main.getByRole("button",{name:"적용",exact:true}).click();
       await page.waitForFunction(()=>document.querySelectorAll(".mobile-tone-bars li").length===3);
+      assert.equal(await pager.count(),0);
+      await assertCompactAxis();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
     assert.deepEqual(errors,[]);

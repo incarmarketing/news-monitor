@@ -195,7 +195,13 @@
   .media-page .media-intel-board > .media-issues { grid-area: issues; }
   .media-page .media-intel-board > .media-keywords { grid-area: keywords; }
   .app-shell .mobile-tone-panel[data-mobile-folder] { padding: 9px 10px 4px; }
-  .mobile-tone-unit { position: absolute; right: 2px; top: -21px; font-size: 12px; color: var(--muted); }
+  .mobile-tone-head { position: absolute; right: 0; bottom: 100%; height: 26px; display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; }
+  .mobile-tone-head small,.mobile-tone-status { font-size: 12px; }
+  .mobile-tone-pager,.mobile-tone-status { display: flex; align-items: center; gap: 2px; }
+  .mobile-tone-pager { color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mobile-tone-head button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--ink); }
+  .mobile-tone-head button svg { width: 16px; height: 16px; }
+  .mobile-tone-head button:disabled { opacity: .35; }
   .mobile-tone-choices { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
   .mobile-tone-choices button { display: grid; justify-items: center; align-content: center; min-width: 0; min-height: 44px; gap: 2px; padding: 3px; border: 1px solid var(--folder-line); border-radius: 4px; background: transparent; color: white; font-size: 12px; line-height: 1.05; }
   .mobile-tone-choices button[aria-pressed="true"] { color: var(--ink); background: var(--signal); border-color: var(--signal); }
@@ -206,18 +212,13 @@
   .mobile-tone-bars b { font-size: 14px; line-height: 16px; font-variant-numeric: tabular-nums; }
   .mobile-tone-bars i { width: 58%; max-width: 29px; background: var(--folder-muted); border-radius: 2px 2px 0 0; }
   .mobile-tone-bars small { color: var(--folder-muted); font-size: 12px; align-self: center; }
-  .mobile-tone-period,.mobile-tone-period > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .mobile-tone-period { min-height: 36px; padding-top: 2px; color: var(--folder-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .mobile-tone-period button { display: grid; place-items: center; width: 38px; height: 36px; padding: 2px; border: 0; background: transparent; color: white; }
-  .mobile-tone-period button svg { width: 18px; }
-  .mobile-tone-period button:disabled { opacity: .35; }
   .mobile-tone-placeholder { width: 2em; height: 17px; background: currentColor; opacity: .22; }
-  .mobile-tone-pending { align-items: end; height: 102px; padding: 0 2px 20px; margin-bottom: 36px; }
+  .mobile-tone-pending { align-items: end; height: 102px; padding: 0 2px 20px; }
   .mobile-tone-pending i { justify-self: center; width: 58%; height: 38px; background: var(--folder-line); }
-  .mobile-tone-message { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; min-height: 145px; margin: 0; color: var(--folder-muted); }
+  .mobile-tone-message { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; min-height: 109px; margin: 0; color: var(--folder-muted); }
   .mobile-tone-panel button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
-  .mobile-tone-message button,.mobile-tone-status button { border: 0; border-radius: 4px; padding: 6px 8px; background: white; color: var(--ink); }
-  .mobile-tone-status { color: var(--folder-muted); font-size: 12px; }
+  .mobile-tone-head button:focus-visible { outline-color: var(--mobile-folder); }
+  .mobile-tone-message button { border: 0; border-radius: 4px; padding: 6px 8px; background: white; color: var(--ink); }
 
   .app-shell .newspaper-masthead[data-mobile-folder] { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
   .newspaper-masthead[data-mobile-folder] :is(h2,.newspaper-publisher,.newspaper-publisher span) { color: white; }

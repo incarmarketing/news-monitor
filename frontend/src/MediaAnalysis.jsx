@@ -211,7 +211,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
         {(loadingRange || issuesLoading) && <span className="sr-only" role="status">기사 데이터를 불러오는 중입니다.</span>}
         <div className="media-main-trend">
           {phone ? <MobileToneBars rows={dailyTrend} rangeKey={scopeLabel} loading={visibleLoading} error={blockingError} onRetry={retryRange}
-            status={retained && (analysisError ? <>갱신 실패 · 이전 집계 유지 <button type="button" onClick={retryRange}>다시 조회</button></> : (loadingRange || issuesLoading) ? "최신 기사 갱신 중" : "")}/>
+            status={retained && (analysisError ? "stale" : (loadingRange || issuesLoading) ? "updating" : "")}/>
             : <section className="panel media-trend-panel">
             <header className="media-trend-heading"><h2>일별 논조 흐름</h2><span>{visibleLoading ? <MediaSkeleton kind="count" /> : blockingError ? "조회 실패" : `${displayedArticles.length.toLocaleString("ko-KR")}건`}</span><small className="tone-axis-note media-refresh-status" role="status" aria-label="언론동향 갱신 상태">{retained && analysisError ? <>갱신 실패 · 이전 집계 유지<button type="button" onClick={retryRange}>다시 조회</button></> : retained && (loadingRange || issuesLoading) ? "최신 기사 갱신 중" : "논조별 개별 눈금 · 기사 수(건)"}</small></header>
             {visibleLoading ? <MediaSkeleton kind="trend" /> : blockingError ? <div className="media-trend-message" role="alert"><p>{blockingError}</p><button type="button" className="ghost-button" onClick={retryRange}>다시 조회</button></div> : <ToneTrend active={active} rows={dailyTrend} />}

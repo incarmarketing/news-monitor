@@ -75,6 +75,7 @@ try {
     };
     await ready();
     await page.getByRole("button", { name: "90일", exact: true }).click(); await ready();
+    if (width <= 760) await page.getByRole("button", { name: "기간 직접 선택" }).click();
     await page.getByRole("tab", { name: "언론사별 보도량" }).click();
     await page.locator(".media-issue-content").evaluate(node => { node.scrollTop = 100; });
     const state = () => page.evaluate(() => ({
@@ -134,11 +135,12 @@ try {
     }
 
     if (!observeOnly) {
-      const lastCount = await page.locator('.media-trend-heading > span').innerText();
+      const rangeCount = page.locator(width <= 760 ? '.mobile-tone-choices button:first-child b' : '.media-trend-heading > span');
+      const lastCount = await rangeCount.innerText();
       rangeFails = true; revision = 4;
       await page.evaluate(() => { window.__leaveFor(10 * 60000); window.__returnToView(); });
       await page.getByRole('status', { name: "언론동향 갱신 상태" }).filter({ hasText: "이전 집계" }).waitFor({ timeout: 90000 });
-      assert.equal(await page.locator('.media-trend-heading > span').innerText(), lastCount, "failed revalidation erased the previous count");
+      assert.equal(await rangeCount.innerText(), lastCount, "failed revalidation erased the previous count");
       assert.equal(await page.locator('.media-issue-entry h3').filter({ hasText: "인카금융서비스 신규 제재 확인 3" }).count(), 1);
       assert.deepEqual((await state()).geometry, before.geometry);
       assert.equal((await state()).flashes, 0);
@@ -157,6 +159,7 @@ try {
       await page.getByLabel('시작 기준일', { exact: true }).fill(custom.start);
       await page.getByLabel('종료 기준일', { exact: true }).fill(custom.end);
       await page.getByRole('button', { name: '적용', exact: true }).click(); await ready();
+      if (width <= 760) await page.getByRole("button", { name: "기간 직접 선택" }).click();
       await page.evaluate(() => { window.__leaveFor(24 * 60 * 60000); window.__returnToView(); });
       await ready();
       assert.deepEqual((await state()).range, [custom.start, custom.end], 'a custom date range was overwritten at midnight');
