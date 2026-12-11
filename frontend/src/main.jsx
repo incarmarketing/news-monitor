@@ -1066,32 +1066,10 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
     return mergeDashboardMomentumWithReportRuns(articleRows, operations?.reportRuns || []);
   }, [allArticles, articles, scopeDate, operations?.reportRuns]);
   const compositionRows = useMemo(() => buildDashboardCompositionRows(momentumRows), [momentumRows]);
-  // composePeriodData already returns a ranked, deduplicated issue list.
-  // Re-grouping it here repeated the most expensive classification path on
-  // every dashboard mount and made route changes appear frozen.
-  const issueRows = useMemo(() => {
-    const rows = [...(data.issues || [])].map(normalizeMajorIssueGroup);
-    if (issueSort === "latest") {
-      rows.sort((a, b) => {
-        const latestTime = (issue) => Math.max(
-          articleTimeValue(issue),
-          ...(Array.isArray(issue?.relatedArticles) ? issue.relatedArticles.map(articleTimeValue) : [0]),
-        );
-        return latestTime(b) - latestTime(a) || dashboardIssueScore(b) - dashboardIssueScore(a);
-      });
-    } else if (issueSort === "own") {
-      return rows
-        .filter((issue) => issueOwnPriorityLevel(issue) > 0)
-        .sort((a, b) => issueOwnPriorityLevel(b) - issueOwnPriorityLevel(a) || dashboardIssueScore(b) - dashboardIssueScore(a))
-        .slice(0, 5)
-        .map(promoteOwnIssueRepresentative);
-    } else if (issueSort === "spread") {
-      rows.sort((a, b) => issueBundleCount(b) - issueBundleCount(a) || dashboardIssueScore(b) - dashboardIssueScore(a));
-    } else {
-      rows.sort((a, b) => dashboardIssueScore(b) - dashboardIssueScore(a) || articleTimeValue(b) - articleTimeValue(a));
-    }
-    return rows.slice(0, 5);
-  }, [data.issues, issueSort]);
+  const issueRows = useMemo(
+    () => selectHomeIssueRows(data.issues, data.dashboardCandidates, issueSort),
+    [data.issues, data.dashboardCandidates, issueSort],
+  );
   const visibleIssueRows = useMemo(() => priorityDisplayRows(issueRows, articles), [issueRows, articles]);
   const focusRiskIssues = useCallback(() => {
     setIssueSort("risk");
@@ -4147,7 +4125,7 @@ function toneCssClass(tone) {
   }[tone] || "plain";
 }
 
-function composePeriodData(base, articles, reportRuns = [], liveConnected = false, period = "daily", { deferIssueFallback = false } = {}) {
+function composePeriodData(base, articles, reportRuns = [], liveConnected = false, period = "daily", { deferIssueFallback = false, includeDashboardCandidates = false } = {}) {
   if (!liveConnected) {
     return buildDisconnectedPeriodData(base);
   }
@@ -4157,7 +4135,8 @@ function composePeriodData(base, articles, reportRuns = [], liveConnected = fals
   }
   const usableArticles = articles.filter(isUsableArticle);
   const periodScope = buildReportPeriodScope(usableArticles.length ? usableArticles : reportRuns, period, base.scope);
-  const resolveIssueFallback = () => usableArticles.length ? buildIssues(usableArticles, base.issues) : [];
+  const dashboardCandidates = includeDashboardCandidates ? rankIssueCandidates(usableArticles) : null;
+  const resolveIssueFallback = () => usableArticles.length ? issueCardsFromCandidates(dashboardCandidates ?? rankIssueCandidates(usableArticles)) : [];
   const ownMentions = usableArticles.filter(isOwnArticle).length;
   const ownNegative = usableArticles.filter((article) => isOwnArticle(article) && article.tone === "부정").length;
   const caution = usableArticles.filter((article) => article.tone === "주의").length;
@@ -4191,6 +4170,7 @@ function composePeriodData(base, articles, reportRuns = [], liveConnected = fals
     scope: periodScope.scopeLabel || base.scope,
     periodScope,
     ...(deferIssueFallback ? { issues: [], resolveIssueFallback } : { issues: resolveIssueFallback() }),
+    ...(dashboardCandidates ? { dashboardCandidates } : {}),
     categoryFlow: buildCategoryFlowRows(usableArticles),
     toneTrend: buildToneTrend(usableArticles),
     pressInfluence: buildPressInfluence(usableArticles),
@@ -4288,28 +4268,54 @@ function buildHeadline(articles, ownMentions, ownNegative, caution) {
   return `당사 직접 리스크는 낮습니다. GA·보험사 동향 ${gaInsuranceCount}건을 추적합니다.`;
 }
 
-function buildIssues(articles, fallback) {
-  const usableArticles = articles.filter(isUsableArticle);
-  const important = buildDashboardIssueGroups(usableArticles)
+function rankIssueCandidates(usableArticles) {
+  return buildDashboardIssueGroups(usableArticles)
     .filter((article) => article?.title)
     .filter(isMajorIssueCandidate)
     .map((article) => ({ article, score: dashboardIssueScore(article), time: articleTimeValue(article) }))
     .sort((a, b) => b.score - a.score || b.time - a.time)
     .map((entry) => entry.article);
+}
+
+function distinctPriorityIssues(candidates, limit) {
   const uniqueIssues = [];
   const seenIssueKeys = new Set();
-  for (const article of important) {
+  for (const article of candidates) {
     const displayArticle = normalizeArticleDisplay(article);
     const issueKey = majorIssueDedupeKey(displayArticle);
     if (!issueKey || seenIssueKeys.has(issueKey)) continue;
     seenIssueKeys.add(issueKey);
+    uniqueIssues.push(displayArticle);
+    if (uniqueIssues.length >= limit) break;
+  }
+  return uniqueIssues;
+}
+
+function selectHomeIssueRows(riskIssues = [], candidates = [], sort = "risk") {
+  if (sort === "risk") {
+    return riskIssues.map(normalizeMajorIssueGroup)
+      .sort((a, b) => dashboardIssueScore(b) - dashboardIssueScore(a) || articleTimeValue(b) - articleTimeValue(a))
+      .slice(0, 5);
+  }
+  // Rank before deduplication so an older, higher-risk representative cannot hide a newer publication.
+  const selectValue = sort === "own" ? issueOwnPriorityLevel : sort === "spread" ? issueBundleCount : articleTimeValue;
+  const ordered = candidates.map((issue) => ({ issue, value: selectValue(issue) }))
+    .filter(({ value }) => sort !== "own" || value > 0)
+    .sort((a, b) => b.value - a.value)
+    .map(({ issue }) => issue);
+  const selected = distinctPriorityIssues(ordered, 5);
+  return sort === "own" ? selected.map(promoteOwnIssueRepresentative) : selected;
+}
+
+function issueCardsFromCandidates(candidates) {
+  return distinctPriorityIssues(candidates, 10).map((displayArticle) => {
     const relatedArticles = dedupeIssueMembers(Array.isArray(displayArticle.relatedArticles) && displayArticle.relatedArticles.length
       ? displayArticle.relatedArticles.map(normalizeArticleDisplay)
       : [displayArticle]);
     const summaryLines = Array.isArray(displayArticle.summaryLines) && displayArticle.summaryLines.length
       ? displayArticle.summaryLines
       : buildArticleSummaryLines(displayArticle);
-    uniqueIssues.push({
+    return {
       tone: displayArticle.tone,
       category: displayArticle.category,
       source: displayArticle.source,
@@ -4324,10 +4330,8 @@ function buildIssues(articles, fallback) {
       relatedCount: Number(displayArticle.relatedCount || relatedArticles.length || 1),
       relatedSourceCount: Number(displayArticle.relatedSourceCount || unique(relatedArticles.map((item) => item.source).filter(Boolean)).length || 1),
       relatedSources: displayArticle.relatedSources,
-    });
-    if (uniqueIssues.length >= 10) break;
-  }
-  return uniqueIssues.length ? uniqueIssues : [];
+    };
+  });
 }
 
 function majorIssueDedupeKey(article = {}) {
@@ -7432,7 +7436,7 @@ function composeRealtimeData(base, articles, liveConnected = false, priorityArti
   if (!realtimeArticles.length) {
     return buildDisconnectedPeriodData(base, "당일 기준으로 표시할 운영 기사가 없습니다.");
   }
-  const result = composePeriodData(base, priorityArticles, [], true);
+  const result = composePeriodData(base, priorityArticles, [], true, "daily", { includeDashboardCandidates: true });
   const ownMentions = realtimeArticles.filter(isOwnArticle).length;
   const ownPrimary = monitoringCategoryCounts(realtimeArticles).own;
   const ownNegative = realtimeArticles.filter((article) => isOwnArticle(article) && article.tone === "부정").length;

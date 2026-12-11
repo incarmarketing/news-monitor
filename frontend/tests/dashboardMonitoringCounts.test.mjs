@@ -65,6 +65,29 @@ test("a new date with no eligible articles does not reuse yesterday's counts", (
   assert.equal(rows.at(-2).own, 1);
 });
 
+test("home sorts eligible coverage before the five-card limit, without changing the risk shortlist", () => {
+  const distinct = mainFunction("distinctPriorityIssues", { normalizeArticleDisplay: x => x, majorIssueDedupeKey: x => x.event });
+  const select = mainFunction("selectHomeIssueRows", {
+    normalizeMajorIssueGroup: x => x, dashboardIssueScore: x => x.risk, articleTimeValue: x => x.published,
+    issueOwnPriorityLevel: x => Number(x.own || 0), issueBundleCount: x => x.spread || 1,
+    distinctPriorityIssues: distinct, promoteOwnIssueRepresentative: x => x,
+  });
+  const morning = Array.from({ length: 12 }, (_, i) => ({ event: String(i), risk: 80 - i, published: 910 + i }));
+  const afternoon = [
+    { event: "0", risk: 0, published: 1720, spread: 1 },
+    { event: "pm", risk: 0, published: 1638, own: 2, spread: 21 },
+    { event: "pm", risk: 0, published: 1500, own: 1, spread: 3 },
+  ];
+  const risk = morning.slice(0, 10), all = [...morning, ...afternoon];
+  assert.deepEqual(select(risk, all, "risk"), morning.slice(0, 5));
+  const latest = select(risk, all, "latest");
+  assert.equal(latest.length, 5);
+  assert.deepEqual(latest.slice(0, 2), afternoon.slice(0, 2));
+  assert.deepEqual(select(risk, all, "own"), [afternoon[1]]);
+  assert.equal(select(risk, all, "spread")[0], afternoon[1]);
+  assert.deepEqual(all, [...morning, ...afternoon]);
+});
+
 test("the report normalizes only its seven plotted days without changing the daily series", () => {
   const raw = ["2026-11-22", "2026-12-01", "2026-12-06", "2026-12-07", ""].map((date, i) => ({
     id: String(i), date, title: "인카금융서비스 보험 동향", category: "기타", tone: "중립",
