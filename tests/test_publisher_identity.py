@@ -313,7 +313,7 @@ class PublisherIdentityTests(unittest.TestCase):
         article = {"source": "google", "title": "보험 업계 수수료 변화 - SBS Biz", "link": "https://news.google.com/rss/a", "_category": "regulation", "_tone": "caution", "_score": 10, "_cluster_size": 1}
         rendered = ai_briefing.build_html_report("", [article], {}, None)
         self.assertNotIn("[google]", rendered)
-        self.assertIn("[SBS Biz]", rendered)
+        self.assertIn('<span class="byline">SBS Biz</span>', rendered)
 
     def test_backfill_uses_concurrency_guard(self):
         row = {"id": 4, "updated_at": "2026-09-04T10:00:00+00:00", "source": "google", "title": "기사 - 뉴스1"}

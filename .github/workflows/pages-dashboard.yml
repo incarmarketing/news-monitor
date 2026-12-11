@@ -25,6 +25,7 @@ on:
       - "tests/test_article_aliases.py"
       - "tools/resolve_news_original.py"
       - "tests/test_article_quality.py"
+      - "tests/test_daily_edition.py"
       - "publisher_registry.json"
       - "tools/backfill_publisher_identity.py"
       - "tests/test_publisher_identity.py"
@@ -137,6 +138,7 @@ jobs:
           tests.test_news_collector
           tests.test_article_body
           tests.test_article_quality
+          tests.test_daily_edition
           tests.test_article_aliases
           tests.test_publisher_identity
           tests.test_headline_display

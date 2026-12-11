@@ -89,7 +89,7 @@ def render_archive_report(payload: dict, canonical_index: dict | None = None) ->
         articles,
         metrics,
         previous_day,
-        window_override=payload.get("window") or None,
+        window_override=({**payload["window"], "edition_date": payload.get("date")} if payload.get("window") else None),
         generated_at=timestamp,
     )
     if stable_name:

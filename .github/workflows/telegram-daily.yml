@@ -71,7 +71,10 @@ jobs:
         run: |
           npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
           npm install --prefix .qa/telegram-fonts --package-lock=false --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 @fontsource/nanum-myeongjo@5.3.1
-          node tools/render_telegram_daily_sample.mjs "$EDITION" "$RUNNER_TEMP/telegram-daily.png" --published
+          args=()
+          cover="$RUNNER_TEMP/briefing-state/public/reports/daily/$EDITION.html"
+          if [[ -f "$cover" ]]; then args+=(--report-file "$cover"); fi
+          node tools/render_telegram_daily_sample.mjs "$EDITION" "$RUNNER_TEMP/telegram-daily.png" --published "${args[@]}"
       - name: Verify public edition and deliver to Telegram once
         env:
           RENDERED: ${{ steps.render.outcome }}

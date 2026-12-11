@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
@@ -12,11 +13,13 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
 import google.generativeai as genai
 import publisher_identity
+from article_aliases import cached_full_headline, collapse_portal_article_aliases
 from article_quality import is_non_article_result
 from dotenv import load_dotenv
 from jinja2 import Environment, FileSystemLoader
@@ -95,7 +98,7 @@ def run_briefing(articles: list[dict]) -> Path:
     report = generate_report(clustered, metrics, yesterday)
     console.print(Panel(Markdown(report), title=f"일일 모니터링 보고서 [{metrics['risk_level']}]", border_style="cyan"))
 
-    html_body = build_html_report(report, clustered, metrics, yesterday)
+    html_body = build_html_report(report, collapse_portal_article_aliases(clustered), metrics, yesterday)
     send_email(html_body, metrics)
 
     timestamp = datetime.now(KST).strftime("%Y%m%d_%H%M")
@@ -577,10 +580,8 @@ def build_html_report(
     metrics = classification_normalizer.recompute_metrics(metrics, clustered)
     ensure_report_ids(clustered)
     metrics = normalize_metrics_for_template(metrics)
-    env = Environment(loader=FileSystemLoader(BASE_DIR / "templates"))
-    env.globals["display_headline"] = publisher_identity.display_headline
+    env = Environment(loader=FileSystemLoader(BASE_DIR / "templates"), autoescape=True)
     template = env.get_template("email.html")
-    y_metrics = yesterday.get("metrics") if yesterday else None
     market_count = metrics["by_category"]["competitor"] + metrics["by_category"]["industry"]
     window = window_override or report_window.current_window()
     report_md = normalize_window_phrasing(report_md, window)
@@ -588,21 +589,19 @@ def build_html_report(
     generated_at = generated_at or datetime.now(KST)
     generated_at = generated_at.astimezone(KST) if generated_at.tzinfo else generated_at.replace(tzinfo=KST)
 
+    featured, further = edition_stories(clustered, sections)
+    slot = str(window.get("slot") or "")
     return template.render(
-        subject_prefix=config.EMAIL_SUBJECT_PREFIX,
+        articles=[edition_story_view(row) for row in (featured + further)[:12]],
+        cover_count=len(featured),
+        mark=edition_brand_mark(),
+        edition_name={"08": "조간", "13": "오전판", "18": "마감판"}.get(slot, "수시판"),
+        edition_time=f"{slot}:00" if slot in {"08", "13", "18"} else "",
+        edition_date=str(window.get("edition_date") or window.get("end") or generated_at.date())[:10].replace("-", "."),
         date_str=generated_at.strftime("%Y.%m.%d %H:%M"),
-        company=config.COMPANY_NAME,
-        team=config.TEAM_NAME,
         metrics=metrics,
-        diff=build_diff_for_template(metrics, y_metrics),
-        sections=sections,
-        article_tabs=build_article_tabs(clustered, sections),
-        risk_message=risk_message(metrics),
         market_count=market_count,
-        daily_brief=build_daily_brief(sections, metrics, market_count, window),
-        daily_metrics=build_daily_metrics(metrics, market_count),
         source_rows=build_daily_source_rows(clustered),
-        methodology=build_methodology(metrics),
         window=window,
         dashboard_url=public_urls.dashboard_url(),
     )
@@ -806,112 +805,92 @@ def parse_keywords(raw: dict) -> list[str]:
     return [item.strip() for item in text.replace("\n", ",").split(",") if item.strip()]
 
 
-def select_evidence_articles(clustered: list[dict], sections: dict, limit: int = 12) -> list[dict]:
+@lru_cache(maxsize=1)
+def edition_brand_mark() -> str:
+    return base64.b64encode((BASE_DIR / "assets" / "logo.png").read_bytes()).decode("ascii")
+
+
+def edition_own(article: dict) -> bool:
+    # Use the reviewed subject, not the collection keyword or a peer's market-share table.
+    category = article.get("_category") or article.get("category")
+    context = article.get("_ai_context") or {}
+    if category == "own":
+        return context.get("own_role") != "incidental"
+    if category:
+        return False
+    return analyzer.has_own_name_in_title(article) or analyzer.has_primary_own_lead(article)
+
+
+def edition_own_negative(article: dict) -> bool:
+    target = article.get("negative_target") or (article.get("_ai_context") or {}).get("negative_target")
+    return (edition_own(article) and classification_normalizer.article_tone(article) == "negative"
+            and target in (None, "", "own"))
+
+
+def edition_story_view(row: dict) -> dict:
+    verified = row.get("_verified_display_headline")
+    full = cached_full_headline(row, verified) if isinstance(verified, dict) else ""
+    return {"link": row["link"], "title": full or publisher_identity.display_headline(row), "related": row.get("_cluster_size") or 1,
+            "source": report_source_label(row), "own": edition_own(row),
+            "own_negative": edition_own_negative(row),
+            "category": CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),
+            "tone": TONE_LABELS.get(classification_normalizer.article_tone(row), "중립")}
+
+
+_EDITION_INSURANCE = re.compile(r"보험|실손|설계사|손해율|모집수수료|판매수수료|분급제|계약체결비용|(?<![a-z])GA(?![a-z])", re.I)
+_COMPANY_LEAD = re.compile(r"""^(?:\[[^\]]+\]\s*)*["'“‘]?인카금융""")
+_EDITION_SERIES = re.compile(r"^\[([^]\n]{3,70}(?:M/S|점유율)[^]\n]{0,30})\]", re.I)
+
+
+def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tuple[list[dict], list[dict]]:
+    """Pick direct company stories first; keep remaining eligible originals in the report."""
     ensure_report_ids(clustered)
-    selected: list[dict] = []
-    seen_links: set[str] = set()
-
-    by_id = {article.get("_report_id"): article for article in clustered}
-
-    def add_article(article: dict | None) -> None:
-        if not article:
-            return
-        if not is_report_evidence_candidate(article):
-            return
-        link = article.get("link", "")
-        key = link or article.get("title", "")
-        if key in seen_links or len(selected) >= limit:
-            return
-        selected.append(article)
-        seen_links.add(key)
-
-    # Source-backed company risks must not lose their slots to model references
-    # or routine brand-rank articles, even when the headline omits the company.
-    for article in sorted(clustered, key=lambda row: (row.get("_tone") or row.get("tone")) != "negative"):
-        context = article.get("_ai_context") or {}
-        own = article.get("own_mentioned") or context.get("own_mentioned") or analyzer.is_own_article(article)
-        tone = article.get("_tone") or article.get("tone")
-        if own and tone in {"negative", "caution"}:
-            add_article(article)
-
-    for issue in sections.get("issues", []):
-        for ref_id in issue.get("refs", []):
-            add_article(by_id.get(ref_id))
-
-    def add_matching(category: str, count: int) -> None:
-        current = 0
-        for article in clustered:
-            if current >= count:
-                break
-            if article.get("_category") != category:
-                continue
-            before = len(selected)
-            add_article(article)
-            if len(selected) == before:
-                continue
-            current += 1
-
+    refs = {ref for issue in sections.get("issues", []) for ref in issue.get("refs", [])}
+    ranked = []
     for article in clustered:
-        text = article.get("title", "") + " " + article.get("description", "")
-        if any(term in text for term in ("브랜드평판", "1위", "수성")):
-            add_article(article)
-
-    add_matching("own", 2)
-    add_matching("regulation", 2)
-    add_matching("competitor", 2)
-    add_matching("industry", 2)
-
-    for article in clustered:
-        if len(selected) >= limit:
-            break
-        add_article(article)
-    return selected[:limit]
-
-
-def build_article_tabs(clustered: list[dict], sections: dict) -> list[dict]:
-    return [
-        {
-            "id": "evidence",
-            "label": "분석 근거",
-            "description": "동향 분석과 핵심 이슈에 직접 연결되는 기사입니다.",
-            "articles": enrich_articles(select_evidence_articles(clustered, sections, limit=12)),
-        },
-        {
-            "id": "own",
-            "label": "당사 언급",
-            "description": "인카금융서비스가 직접 언급된 기사입니다.",
-            "articles": enrich_articles(select_articles_by_category(clustered, {"own"}, limit=10)),
-        },
-        {
-            "id": "risk",
-            "label": "규제/리스크",
-            "description": "규제, 제도, 감독 이슈와 리스크 관찰 기사입니다.",
-            "articles": enrich_articles(select_articles_by_category(clustered, {"regulation"}, limit=10)),
-        },
-        {
-            "id": "market",
-            "label": "업계/경쟁",
-            "description": "경쟁사와 보험·GA 업계 흐름을 보여주는 기사입니다.",
-            "articles": enrich_articles(select_articles_by_category(clustered, {"competitor", "industry"}, limit=12)),
-        },
-    ]
-
-
-def select_articles_by_category(clustered: list[dict], categories: set[str], limit: int) -> list[dict]:
-    selected = []
-    seen_links: set[str] = set()
-
-    for article in clustered:
-        link = article.get("link", "")
-        key = link or article.get("title", "")
-        if article.get("_category") not in categories or key in seen_links:
+        title = publisher_identity.display_headline(article)
+        link = article.get("link") or ""
+        if (not title or not re.match(r"^https?://[^/\s]+", link, re.I)
+                or not is_report_evidence_candidate(article)):
             continue
-        selected.append(article)
-        seen_links.add(key)
-        if len(selected) >= limit:
-            break
+        own = edition_own(article)
+        category = classification_normalizer.article_category(article)
+        tone = classification_normalizer.article_tone(article)
+        if not own:
+            if category not in {"regulation", "competitor", "industry"}:
+                continue
+            if (analyzer.is_celeb_insurance_agent_noise_article(article)
+                    or analyzer.is_external_insurance_noise_article(article)
+                    or not (analyzer.insurance_subject_category(article) or _EDITION_INSURANCE.search(title))):
+                continue
+        tier = 0 if edition_own_negative(article) else 1 if own else 2
+        rank = (tier, tone not in {"negative", "caution"}, own and not _COMPANY_LEAD.match(title),
+                not own and category != "regulation",
+                article.get("_report_id") not in refs, -int(article.get("_score") or 0))
+        ranked.append((rank, article, title, own))
 
-    return selected
+    picked, further = [], []
+    seen_links, seen_titles, seen_series = set(), set(), set()
+    for _, article, title, own in sorted(ranked, key=lambda item: item[0]):
+        key = re.sub(r"[^\w]", "", title).casefold()
+        link = article["link"]
+        if link in seen_links or key in seen_titles:
+            continue
+        seen_links.add(link)
+        seen_titles.add(key)
+        series = _EDITION_SERIES.match(title)
+        series_key = (article.get("source"), series[1].casefold()) if series else None
+        if len(picked) < limit and (own or not series_key or series_key not in seen_series):
+            picked.append(article)
+            if series_key:
+                seen_series.add(series_key)
+        else:
+            further.append(article)
+    return picked, further
+
+
+def select_evidence_articles(clustered: list[dict], sections: dict, limit: int = 4) -> list[dict]:
+    return edition_stories(clustered, sections, limit)[0]
 
 
 def parse_bullets(text: str) -> list[dict]:
