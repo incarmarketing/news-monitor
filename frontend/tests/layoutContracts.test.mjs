@@ -361,7 +361,9 @@ test("charts measure their actual container before painting instead of guessing 
 test("report printing is separate from screen layouts and excludes other workspaces", () => {
   const main=fs.readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
   const css=fs.readFileSync(new URL('../src/report.css',import.meta.url),'utf8');
-  assert.match(main,/matchMedia\("screen and \(max-width: 1240px\)"\)/);
+  const route=fs.readFileSync(new URL('../src/routeUtils.js',import.meta.url),'utf8');
+  assert.match(main,/matchMedia\(TABLET_REPORT_GUARD\)/);
+  assert.match(route,/TABLET_REPORT_GUARD = "screen and \(width > 760px\) and \(max-width: 1240px\)"/);
   assert.match(css,/@page \{ size: A4 landscape; margin: 10mm;/);
   assert.match(css,/\.app-shell > \.workspace:not\(\.report-workspace\)/);
   assert.match(css,/html, body, #root, \.app-shell \{ min-height: 0; height: auto;/);

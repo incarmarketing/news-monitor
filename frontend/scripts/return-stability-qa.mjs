@@ -1,3 +1,4 @@
+import { navigateSection } from "./qa-sections.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -87,13 +88,13 @@ try {
       for (const chart of frame.charts) assert.equal(chart.viewBox, `0 0 ${chart.width} ${chart.height}`, "return painted a chart with its old hidden size");
     }
     await page.setViewportSize({ width, height });
-    await page.locator('[data-section="reports"]').click(); await page.locator('.report-workspace').waitFor();
+    await navigateSection(page, "reports"); await page.locator('.report-workspace').waitFor();
     await page.getByRole("button", { name: "월간", exact: true }).click();
     await page.getByRole("tab", { name: "언론사 보도량", exact: true }).click();
     const reportScroll = page.locator('.newspaper-article-index');
     await reportScroll.evaluate(node => { node.scrollTop = 150; }); const savedScroll = await reportScroll.evaluate(node => node.scrollTop);
     assert.ok(savedScroll > 0, "report fixture did not exercise a scroll position");
-    await page.locator('[data-section="monitoring"]').click(); await page.locator('[data-section="reports"]').click();
+    await page.locator('[data-section="monitoring"]').click(); await navigateSection(page, "reports");
     await page.locator('.report-workspace').waitFor();
     assert.equal(await page.getByRole("tab", { name: "언론사 보도량", exact: true }).getAttribute("aria-selected"), "true");
     assert.equal(await reportScroll.evaluate(node => node.scrollTop), savedScroll, "report return lost the reading position");
@@ -112,9 +113,9 @@ try {
     await page.locator('[data-section="overview"]').click(); await page.locator('[data-section="clipping"]').click();
     assert.equal(await clippingScroll.evaluate(node => node.scrollTop), clippingPosition, 'clipping return lost the reading position after a category change');
     await page.setViewportSize({ width, height });
-    await page.locator('[data-section="regulators"]').click();
+    await navigateSection(page, "regulators");
     const theme = page.locator('.regulator-theme-grid > button[data-category="판매채널/GA"]'); await theme.click();
-    await page.locator('[data-section="overview"]').click(); await page.locator('[data-section="regulators"]').click();
+    await page.locator('[data-section="overview"]').click(); await navigateSection(page, "regulators");
     assert.equal(await theme.getAttribute('aria-pressed'), 'true', 'regulator return lost the selected category');
     await page.locator('[data-section="media"]').click(); await page.locator('.media-intel-board[aria-busy="false"]').waitFor();
     const sort = page.getByRole('combobox', { name: '주요 보도 이슈 정렬' });

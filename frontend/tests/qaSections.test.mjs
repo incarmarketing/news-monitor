@@ -9,7 +9,10 @@ test("QA follows all current navigation entries, not retired screens", () => {
   assert.ok(!sections.some(row => row.id === "risk"));
 });
 test("QA acknowledges the intentional mobile report redirect", () => {
-  assert.equal(expectedSection("reports", 390), "overview");
+  assert.equal(expectedSection("reports", 390), "reports");
+  assert.equal(expectedSection("reports", 760), "reports");
+  assert.equal(expectedSection("reports", 761), "overview");
+  assert.equal(expectedSection("reports", 1240), "overview");
   assert.equal(expectedSection("reports", 1241), "reports");
 });
 test("QA cannot pass a fallback dashboard or a crashed empty workspace", () => {

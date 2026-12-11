@@ -1,5 +1,8 @@
 import { navItems } from "./data.js";
 
+// The compact phone report and the wide desktop sheet have separate layouts.
+export const TABLET_REPORT_GUARD = "screen and (width > 760px) and (max-width: 1240px)";
+
 export function readInitialRoute() {
   const fallback = { section: "overview", monitoringPreset: null };
   if (typeof window === "undefined") return fallback;
@@ -11,7 +14,7 @@ export function readInitialRoute() {
     : monitoringPreset
       ? "monitoring"
       : "overview";
-  if (section === "reports" && isMobileReportViewport()) {
+  if (section === "reports" && window.matchMedia(TABLET_REPORT_GUARD).matches) {
     section = "overview";
   }
   return { section, monitoringPreset };
@@ -38,10 +41,6 @@ export function articleMatchesDeepLink(article = {}, articleHash = "", articleLi
     if (candidate && title.length >= 18 && (candidate.includes(title) || title.includes(candidate))) return true;
   }
   return false;
-}
-
-function isMobileReportViewport() {
-  return typeof window !== "undefined" && window.matchMedia("screen and (max-width: 1240px)").matches;
 }
 
 function buildMonitoringPresetFromParams(params) {

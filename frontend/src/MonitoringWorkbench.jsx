@@ -82,7 +82,7 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
 
   return <main className="workspace monitoring-workspace monitoring-workbench">
     <header className="monitor-header"><h1>모니터링</h1><span className="monitor-updated">{updatedLabel}</span></header>
-    <section className="monitor-filters" aria-label="기사 검색 조건" ref={filtersBox}>
+    <section className="monitor-filters" data-mobile-folder="기사 검색" aria-label="기사 검색 조건" ref={filtersBox}>
       <form className="monitor-search" onSubmit={apply}>
       <div className="monitor-search-input"><Search aria-hidden="true"/><input aria-label="검색어" placeholder="제목, 언론사, 키워드 검색" value={filters.queryInput} onChange={event => onChange("queryInput", event.target.value)} /><button className="monitor-search-submit" type="submit" aria-label="조회/검색" title="검색"><Search /></button></div>
       <button type="button" className="monitor-command" onClick={reset} title="검색 초기화" aria-label="검색 초기화"><RotateCcw/><span>초기화</span></button>

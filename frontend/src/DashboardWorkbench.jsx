@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, X } from "lucide-react";
 import { displayHeadline, resolvePublisher } from "./publisherIdentity.js";
 import { buildDashboardCompositionRows, formatDashboardCompositionShare } from "./dashboardRisk.js";
-import { dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
+import { articleClock, dashboardSeries, latestDeliveryLabel, reportSlotPresentation } from "./dashboardPresentation.js";
 import slackMarkUrl from "./assets/slack-mark.png";
 import AppSelect from "./AppSelect.jsx";
 import OverflowHeadline from "./OverflowHeadline.jsx";
@@ -70,7 +70,7 @@ export function DashboardPriorityTable({ rows, sort, onSort, Action, onOpenMonit
     <div className="desk-story-grid">{loading ? [0, 1, 2, 3, 4].map(index => <article className="desk-story-skeleton" key={index} aria-hidden="true"><b className="desk-story-rank"><i className="desk-skeleton-fill" /></b><span className="desk-story-category"><i className="desk-skeleton-fill" /></span><span className="desk-tone"><i className="desk-skeleton-fill" /></span><h3><span className="desk-skeleton-fill" /></h3><span className="desk-story-publisher"><i className="desk-skeleton-fill" /></span><span className="editorial-issue-link"><i className="desk-skeleton-fill" /></span></article>) : rows.map((issue, index) => {
       const headline = displayHeadline(issue);
       return <article key={issue.id || `${issue.source}-${issue.title}`} data-tone={issue.tone || "중립"}>
-      <b className="desk-story-rank">{String(index + 1).padStart(2, "0")}</b>
+      <b className="desk-story-rank"><span>{String(index + 1).padStart(2, "0")}</span><time className="mobile-story-time">{articleClock(issue, Date.parse(issue.pubDate || issue.pub_date))}</time></b>
       <span className="desk-story-category">{categoryLabel(issue.category)}</span>
       <span className="desk-tone" title={`리스크 ${riskScore(issue)}점`}>{issue.tone || "중립"}</span>
       <OverflowHeadline active={active} headline={headline}><Action issue={issue} onOpenMonitoring={onOpenMonitoring}>{headline}</Action></OverflowHeadline>

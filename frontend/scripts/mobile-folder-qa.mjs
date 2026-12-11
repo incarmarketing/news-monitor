@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { navigateSection, sections } from "./qa-sections.mjs";
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const base = new URL(process.env.DESIGN_QA_URL || "http://127.0.0.1:4196/");
+const out = path.resolve(process.env.DESIGN_QA_OUT || ".qa/mobile-folders");
+const indigo = "rgb(39, 57, 140)";
+await fs.mkdir(out, { recursive: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH });
+try {
+  for (const width of [360, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 800 }, reducedMotion: "reduce" });
+    // This check uses the bundled read-only snapshot, never collection, database writes or delivery.
+    await context.route("**/*", route => {
+      const req = route.request();
+      return new URL(req.url()).origin === base.origin && ["GET","HEAD"].includes(req.method()) ? route.continue() : route.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(base.href);
+    await page.locator(".newsroom-masthead").waitFor();
+    const menu = page.getByRole("button", { name: "더보기", exact: true });
+    await menu.click();
+    assert.equal(await page.getByRole("dialog", { name: "더보기" }).getByRole("button").count(), 6);
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    for (const { id } of sections) {
+      await navigateSection(page, id);
+      const main = page.locator(`.app-shell[data-active-section="${id}"] main.workspace:visible:not(.workspace-loading)`).first();
+      const folder = main.locator("[data-mobile-folder]:visible").first();
+      await folder.waitFor();
+      if (id === "overview") await main.locator('.desk-priority[aria-busy="false"]').waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const metrics = await folder.evaluate(node => ({
+        color: getComputedStyle(node).backgroundColor,
+        tab: getComputedStyle(node,"::before").backgroundColor,
+        marker: getComputedStyle(node,"::after").backgroundColor,
+        width: node.getBoundingClientRect().width,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        dock: [...document.querySelectorAll(".newsroom-navigation > button")].filter(b => b.getBoundingClientRect().width).length,
+      }));
+      assert.equal(metrics.color, indigo, id);
+      assert.equal(metrics.tab, indigo, id + " tab");
+      assert.equal(metrics.marker, "rgb(255, 222, 0)", id + " marker");
+      assert.equal(metrics.dock, 5, id + " nav");
+      assert.ok(metrics.width >= width * 0.75 && metrics.overflow <= 1, id + " layout: " + JSON.stringify(metrics));
+      if (id === "monitoring") {
+        const dates = main.getByRole("button", { name: "조회 날짜 변경" });
+        await dates.click();
+        assert.ok(await main.getByLabel("시작일").isVisible());
+        await dates.click();
+      }
+      if (id === "regulators") {
+        const chips = folder.getByRole("button");
+        await chips.nth(1).click();
+        assert.equal(await chips.nth(1).getAttribute("aria-pressed"), "true");
+        await chips.first().click();
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: path.join(out, width + "-" + id + ".png"), animations: "disabled" });
+      console.log(width, id, metrics.color, "overflow=" + metrics.overflow);
+    }
+    await navigateSection(page, "overview");
+    await page.locator("main.workspace:visible .mobile-action-strip").first().click();
+    await page.locator('.app-shell[data-active-section="reports"] .newspaper-masthead:visible').first().waitFor();
+    if (width === 390) {
+      await page.emulateMedia({ media: "print" });
+      const printed = await page.locator('.report-workspace .newspaper-masthead').first().evaluate(el => getComputedStyle(el).backgroundColor);
+      assert.notEqual(printed, indigo, "mobile theme leaked into print");
+      await page.emulateMedia({ media: "screen" });
+      await navigateSection(page, "overview");
+      for (const w of [760, 761, 1440]) {
+        await page.setViewportSize({ width: w, height: 900 });
+        assert.equal(await menu.isVisible(), w <= 760, "dock at width " + w);
+        const color = await page.locator(".editorial-kpi-strip:visible").evaluate(el => getComputedStyle(el).backgroundColor);
+        assert.equal(color === indigo, w <= 760, "folder at width " + w);
+      }
+      await page.screenshot({ path: path.join(out, "desktop.png"), animations: "disabled" });
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+} finally { await browser.close(); }

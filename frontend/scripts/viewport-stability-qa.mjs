@@ -1,3 +1,4 @@
+import { navigateSection } from "./qa-sections.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -166,8 +167,8 @@ try {
     await page.goto(base, {waitUntil:"domcontentloaded"});
     await page.locator(".desk-story-grid h3").first().waitFor();
     for (const section of sections) {
-      if (width < 1241 && section === "reports") continue;
-      await page.locator(`.newsroom-navigation [data-section="${section}"]`).click();
+      if (width > 760 && width <= 1240 && section === "reports") continue;
+      await navigateSection(page, section);
       await page.locator(`.app-shell[data-active-section="${section}"] main.workspace:visible h1`).waitFor();
       if (section === "media") await page.locator('.media-intel-board[aria-busy="false"]').waitFor({timeout:90000});
       try {

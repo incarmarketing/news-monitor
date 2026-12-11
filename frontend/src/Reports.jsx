@@ -233,7 +233,7 @@ function A4ReportSheet({
       : "월간 미디어 브리핑";
   return (
     <article className={`a4-report-sheet newspaper-report-sheet ${period}`} data-pdf-press-title={purpose.pressTitle}>
-      <header className="newspaper-masthead">
+      <header className="newspaper-masthead" data-mobile-folder="브리핑">
         <div className="newspaper-nameplate">
           <h2>{briefingTitle}</h2>
         </div>

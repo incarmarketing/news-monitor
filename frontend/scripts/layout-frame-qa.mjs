@@ -1,3 +1,4 @@
+import { navigateSection } from "./qa-sections.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -110,10 +111,10 @@ try {
     await page.goto(new URL("?section=overview", base).toString(), { waitUntil: "domcontentloaded" });
     await page.locator('.desk-priority[aria-busy="false"]').waitFor(); await page.evaluate(() => document.fonts.ready);
     await check("overview", "initial data and delayed fonts");
-    const sections = ["monitoring", "media", "regulators", "clipping", "scraps", ...(width >= 1241 ? ["reports"] : []), "stocks", "management", "overview"];
+    const sections = ["monitoring", "media", "regulators", "clipping", "scraps", ...((width <= 760 || width >= 1241) ? ["reports"] : []), "stocks", "management", "overview"];
     for (let round = 0; round < 3; round++) for (const section of sections) {
       await page.evaluate(target => window.__captureLayout(target), section);
-      await page.locator(`[data-section="${section}"]`).click();
+      await navigateSection(page, section);
       if (section === "media") await page.locator('.media-intel-board[aria-busy="false"]').waitFor();
       if (section === "management") await page.locator('.media-registry[aria-busy="false"]').waitFor();
       await page.locator('main.workspace:visible:not(.workspace-loading)').waitFor(); await page.evaluate(() => document.fonts.ready);
@@ -126,12 +127,12 @@ try {
       }
       if (round === 0) await page.screenshot({ path: path.join(out, `${width}-${section}.png`), animations: "disabled" });
     }
-    await page.locator('[data-section="management"]').click();
+    await navigateSection(page, "management");
     await page.getByRole("button", { name: "키워드 문맥", exact: true }).click();
     const panel = page.locator(".management-workspace .admin-panel-body");
     result.selectAssertions += await assertTextOnlySelects(panel, "keyword context form");
     await panel.evaluate(node => { node.scrollTop = 180; }); const position = await panel.evaluate(node => node.scrollTop);
-    await page.locator('[data-section="overview"]').click(); await page.locator('[data-section="management"]').click();
+    await page.locator('[data-section="overview"]').click(); await navigateSection(page, "management");
     assert.ok(await page.getByRole("button", { name: "키워드 문맥", exact: true }).evaluate(node => node.classList.contains("active")), "management return lost its tab");
     if (width >= 1201) assert.equal(await panel.evaluate(node => node.scrollTop), position, "management return lost its scroll position");
     await page.locator('[data-section="overview"]').click();

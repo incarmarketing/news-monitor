@@ -3,7 +3,14 @@ import { navItems } from "../src/data.js";
 export const sections = navItems.map(({ id, label }) => ({ id, name: id, label }));
 
 export function expectedSection(id, width) {
-  return id === "reports" && width <= 1240 ? "overview" : id;
+  return id === "reports" && width > 760 && width <= 1240 ? "overview" : id;
+}
+
+export async function navigateSection(page, id) {
+  const entry = page.locator(`.newsroom-navigation > button[data-section="${id}"]`);
+  if (await entry.isVisible()) return entry.click();
+  await page.getByRole("button", { name: "더보기", exact: true }).click();
+  await page.getByRole("dialog", { name: "더보기" }).locator(`button[data-mobile-section="${id}"]`).click();
 }
 
 export function validateSectionState({ requested, width, actual, visibleText, errors = [] }) {

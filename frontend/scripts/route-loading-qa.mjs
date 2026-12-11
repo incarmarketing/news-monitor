@@ -1,3 +1,4 @@
+import { navigateSection } from "./qa-sections.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -18,7 +19,7 @@ let currentPage;
 try {
   for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
     for (const section of Object.keys(modules)) {
-      if (width <= 1240 && section === "reports") continue;
+      if (width > 760 && width <= 1240 && section === "reports") continue;
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
       let release;
       const gate = new Promise(resolve => { release = resolve; });
@@ -48,7 +49,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
       const masthead = await page.locator('.newsroom-masthead').boundingBox();
       const headerControls = await page.locator('.newsroom-global-actions').locator('time').boundingBox();
-      await page.locator(`[data-section="${section}"]`).click();
+      await navigateSection(page, section);
       const skeleton = page.locator(`.workspace-loading[data-loading-section="${section}"]`);
       await skeleton.waitFor();
       await page.evaluate(() => document.fonts.ready);
@@ -70,7 +71,7 @@ try {
       await page.locator('.app-shell[data-active-section="monitoring"]').waitFor();
       assert.equal(await page.locator('.workspace-loading').count(), 0, 'an abandoned loading shell remains over another route');
       assert.equal(await page.locator('main.workspace:visible').count(), 1);
-      await page.locator(`[data-section="${section}"]`).click();
+      await navigateSection(page, section);
       await skeleton.waitFor();
       assert.deepEqual(await skeleton.locator('h1').boundingBox(), before, 'interrupting and returning to a pending route moved its skeleton');
       release();
@@ -90,7 +91,7 @@ try {
         new MutationObserver(() => { if (document.querySelector('.workspace-loading')) window.__loadingFlashes++; }).observe(document, { subtree: true, childList: true });
       });
       await page.locator('[data-section="overview"]').click();
-      await page.locator(`[data-section="${section}"]`).click();
+      await navigateSection(page, section);
       await main.locator('h1').waitFor();
       assert.equal(await page.evaluate(() => window.__loadingFlashes), 0, 'returning to a loaded route unnecessarily replaced content with a skeleton');
       result.rounds.push({ width, height, section, before, after, beforeSummary, afterSummary });

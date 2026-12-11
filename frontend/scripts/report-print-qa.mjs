@@ -75,6 +75,8 @@ try{
  assert.equal(await page.locator('.app-shell').getAttribute('data-active-section'),'reports',"print cancellation changed the selected screen");
  assert.equal(await page.title(),title);
  await page.setViewportSize({width:390,height:844});
+ await page.locator('.app-shell[data-active-section="reports"] .newspaper-masthead').waitFor();
+ await page.setViewportSize({width:900,height:844});
  await page.locator('.app-shell[data-active-section="overview"]').waitFor();
  assert.deepEqual(result.errors,[]);assert.deepEqual(result.writes,[]);
  console.log(JSON.stringify({chartRounds:result.charts.length,reports:result.reports,cancelPreservedReport:true,mobileGuardPreserved:true,errors:result.errors,writes:result.writes}));

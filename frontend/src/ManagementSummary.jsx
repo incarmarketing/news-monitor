@@ -18,5 +18,5 @@ export default function ManagementSummary({ management = {}, operations = {}, re
     [Megaphone, "문맥 규칙", `${keywordGroups.length}개 그룹`],
     [FilePenLine, "분류 피드백", `${asArray(operations.feedback).length.toLocaleString("ko-KR")}건`],
   ];
-  return <section className="management-summary" aria-hidden={loading || undefined}>{values.map(([Icon, label, value]) => <StatCard key={label} icon={Icon} label={label} value={loading ? <span className="management-summary-placeholder">{value}</span> : value}/>)}</section>;
+  return <section className="management-summary" data-mobile-folder="운영 지표" aria-hidden={loading || undefined}>{values.map(([Icon, label, value]) => <StatCard key={label} icon={Icon} label={label} value={loading ? <span className="management-summary-placeholder">{value}</span> : value}/>)}</section>;
 }

@@ -1,3 +1,4 @@
+import { navigateSection } from "./qa-sections.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -60,9 +61,9 @@ try {
     const desktop = viewport.width > 1240;
     for (let round = 1; round <= (desktop ? 2 : 1); round++) {
       for (const section of sections) {
-        if (!desktop && section === "reports") continue;
+        if (!desktop && viewport.width > 760 && section === "reports") continue;
         const started = Date.now();
-        await page.locator(`.newsroom-navigation [data-section="${section}"]`).click();
+        await navigateSection(page, section);
         await page.locator(`.app-shell[data-active-section="${section}"]`).waitFor();
         const main = page.locator("main.workspace:visible");
         const status = page.locator(".newsroom-data-status");

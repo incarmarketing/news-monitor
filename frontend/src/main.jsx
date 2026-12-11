@@ -62,7 +62,7 @@ import {
   NEGATIVE_WATCH_CADENCE_LABEL,
   NEGATIVE_WATCH_SHORT_LABEL,
 } from "./operationsHealth";
-import { articleMatchesDeepLink, readInitialRoute } from "./routeUtils";
+import { articleMatchesDeepLink, readInitialRoute, TABLET_REPORT_GUARD } from "./routeUtils";
 import {
   buildDashboardCompositionRows,
   calculateDailyDashboardRiskIndex,
@@ -93,6 +93,8 @@ import { filterRegulatorArticles } from "./regulatorFilters.js";
 import { toneChartSeries, tonePanelStats } from "./toneTrendModel.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
 import { useWorkspaceState, useWorkspaceScroll } from "./workspaceState.js";
+import { MobileFacts, MobileMore, MobileNavIcon, MobileVolumeChart } from "./MobileNewsroom.jsx";
+import "./mobile-newsroom.css";
 
 const loadManagement = () => import("./Management");
 const loadMediaAnalysis = () => import("./MediaAnalysis");
@@ -532,15 +534,15 @@ function App() {
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const query = window.matchMedia("screen and (max-width: 1240px)");
-    const guardReportsOnMobile = () => {
+    const query = window.matchMedia(TABLET_REPORT_GUARD);
+    const guardTabletReport = () => {
       if (query.matches && activeSection === "reports") {
         setActiveSection("overview");
       }
     };
-    guardReportsOnMobile();
-    query.addEventListener?.("change", guardReportsOnMobile);
-    return () => query.removeEventListener?.("change", guardReportsOnMobile);
+    guardTabletReport();
+    query.addEventListener?.("change", guardTabletReport);
+    return () => query.removeEventListener?.("change", guardTabletReport);
   }, [activeSection]);
 
   const baseData = periodData[period];
@@ -854,9 +856,10 @@ function App() {
                   onFocus={() => preloadFeatureSection(item.id).catch(() => null)}
                   onClick={() => navigateSection(item.id)}
                 >
-                  <span>{item.id === "stocks" ? "주가·시장" : item.id === "management" ? "운영관리" : item.label}</span>
+                  <MobileNavIcon section={item.id}/><span>{item.id === "stocks" ? "주가·시장" : item.id === "management" ? "운영관리" : item.label}</span>
                 </button>
             ))}
+            <MobileMore items={newsroomNavItems} active={pendingSection || activeSection} navigate={navigateSection}/>
         </nav>
         <div className="newsroom-global-actions">
           <NewsroomDataStatus operations={operations} />
@@ -1094,7 +1097,7 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
     <main className="workspace dashboard-workspace dashboard-workbench">
       <DashboardEditorialHeader />
 
-      <DashboardKpiStrip summary={summary} loading={loading} onOpenMonitoring={onOpenMonitoring} onOpenRisk={focusRiskIssues} />
+      <DashboardKpiStrip summary={summary} loading={loading} rows={momentumRows} onOpenMonitoring={onOpenMonitoring} onOpenRisk={focusRiskIssues} />
 
       <nav className="dashboard-mobile-home" aria-label="모바일 대시보드 바로가기">
         <button type="button" onClick={() => setActiveSection("monitoring")}>모니터링</button>
@@ -1103,6 +1106,7 @@ function Overview({ data, articles, allArticles = [], scopeDate = "", notificati
       </nav>
 
       <DashboardPriorityTable active={active} rows={visibleIssueRows} loading={loading} sort={issueSort} onSort={setIssueSort} Action={DashboardIssueAction} onOpenMonitoring={onOpenMonitoring} categoryLabel={displayDashboardCategory} riskScore={dashboardDisplayScore} />
+      <button type="button" className="mobile-action-strip" onClick={() => setActiveSection("reports")}><FileText/><b>일일 보고서</b><span>리포트 열기</span><ChevronRight/></button>
       <DashboardOperationsStrip watchHealth={watchHealth} notificationHealth={notificationHealth} reportHealth={reportHealth} cadence={NEGATIVE_WATCH_SHORT_LABEL} onOpenHistory={() => setSlackHistoryOpen(true)} />
       <DashboardAnalysis active={active} rows={momentumRows} compositionRows={compositionRows} Chart={NewsroomChart} />
       {riskHistoryOpen && <DashboardDialog title="최근 7일 전체 리스크" onClose={() => setRiskHistoryOpen(false)}><DashboardLeadSparkline rows={momentumRows} /></DashboardDialog>}
@@ -1137,8 +1141,8 @@ function DashboardEditorialHeader() {
   );
 }
 
-function DashboardKpiStrip({ summary = {}, onOpenMonitoring, onOpenRisk, loading = false }) {
-  const rows = [
+function DashboardKpiStrip({ summary = {}, rows = [], onOpenMonitoring, onOpenRisk, loading = false }) {
+  const metrics = [
     { label: "기사", value: Number(summary.analyzed || 0).toLocaleString("ko-KR"), meta: "건", Icon: Newspaper, preset: {} },
     { label: "당사", value: Number(summary.ownPrimary || 0).toLocaleString("ko-KR"), meta: "건", Icon: Users, className: "own", preset: { category: "own" } },
     { label: "부정", value: Number(summary.ownNegative || 0).toLocaleString("ko-KR"), meta: "즉시 확인", Icon: TrendingDown, className: "negative", preset: { tone: "부정" } },
@@ -1146,8 +1150,9 @@ function DashboardKpiStrip({ summary = {}, onOpenMonitoring, onOpenRisk, loading
     { label: "리스크", value: summary.risk || "LOW", meta: "당사 기준", Icon: ShieldCheck, className: `risk-${String(summary.risk || "low").toLowerCase()}`, onClick: onOpenRisk },
   ];
   return (
-    <section className="editorial-kpi-strip" aria-label="오늘의 주요 지표" aria-busy={loading}>
-      {rows.map(({ Icon, onClick, ...item }) => (
+    <section className="editorial-kpi-strip" data-mobile-folder="최근 7일 기사 흐름" aria-label="오늘의 주요 지표" aria-busy={loading}>
+      <MobileVolumeChart rows={rows} loading={loading}/>
+      {metrics.map(({ Icon, onClick, ...item }) => (
         <button type="button" key={item.label} disabled={loading} className={item.className || ""} onClick={onClick || (() => onOpenMonitoring?.(item.preset))}>
           <Icon aria-hidden="true" />
           <span><small>{item.label}</small><b>{loading ? <span className="desk-skeleton-fill desk-kpi-placeholder" aria-hidden="true" /> : item.value}</b><em>{item.meta}</em></span>
@@ -1863,7 +1868,7 @@ function Regulators({ articles = [], operations, isWorking, onRefreshOperations 
 function RegulatorDirectionPanel({ rows = [], activeKeyword = "all", onKeywordChange }) {
   const analysis = buildRegulatorDirectionAnalysis(rows);
   return (
-    <section className="panel regulator-analysis-panel" aria-label="분류별 현황">
+      <section className="panel regulator-analysis-panel" data-mobile-folder="분류별 현황" aria-label="분류별 현황">
       <div className="regulator-theme-grid" role="group" aria-label="보도자료 분류">
         <button type="button" data-category="all" aria-pressed={activeKeyword === "all"} onClick={() => onKeywordChange("all")}><span>전체</span><b>{rows.length.toLocaleString("ko-KR")}건</b></button>
         {analysis.themes.map((theme) => (
@@ -1911,7 +1916,7 @@ function RegulatorReleaseFeed({ rows = [], selected, onToggle }) {
   );
 }
 
-function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitoring, onScrapSaved }) {
+function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitoring, onScrapSaved, setActiveSection }) {
   const root = useRef(null);
   useWorkspaceScroll("clipping", root);
   const [category, setCategory] = useWorkspaceState("clipping.category", "all");
@@ -1964,7 +1969,8 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
             <em>검토 후 저장</em>
           </article>
         </div>
-        <div className="clipping-category-toolbar">
+        <div className="clipping-category-toolbar" data-mobile-folder="오늘의 클리핑">
+          <MobileFacts values={[["추천 후보", candidates.length], ["미스크랩", unsavedCount], ["스크랩", candidates.length - unsavedCount]]}/>
           <div className="newsroom-content-tabs" role="tablist" aria-label="클리핑 기사 분류">
             {[["all", "전체"], ["own", "당사"], ["policy", "정책·규제"], ["insurance", "보험업계"], ["ga", "GA"]].map(([key, label]) => <button type="button" role="tab" key={key} aria-selected={category === key} onClick={() => setCategory(key)}>{label}</button>)}
           </div>
@@ -1977,6 +1983,7 @@ function Clipping({ articles = [], allArticles = [], scraps = [], onOpenMonitori
           scraps={scraps}
           onScrapSaved={onScrapSaved}
         />
+        <button type="button" className="mobile-action-strip" onClick={() => setActiveSection("scraps")}><Bookmark/><b>스크랩 보기</b><span>보관 {scraps.length}건</span><ChevronRight/></button>
       </section>
     </main>
   );
@@ -2082,6 +2089,7 @@ function Scraps({ scraps, allArticles = [], operations = {}, onOpenMonitoring, o
           </button>
         )}
       />
+      <div className="mobile-scrap-summary" data-mobile-folder="보관함"><MobileFacts values={[["보관 기사", scraps.length], ["선택", selectedArticles.length]]}/></div>
       <div className="scrap-category-summary" role="tablist" aria-label="스크랩 기사 분류"><button role="tab" aria-selected={scrapCategory === "all"} onClick={() => setScrapCategory("all")}>전체 <b>{scraps.length}</b></button>{grouped.map(({ name, value }) => <button role="tab" aria-selected={scrapCategory === name} onClick={() => setScrapCategory(name)} key={name}>{name} <b>{value}</b></button>)}</div>
       <section className="scrap-workspace-v2">
         <section className="scrap-collection"><header className="scrap-collection-heading"><h2>보관 기사</h2><label className="scrap-search"><Search /><input aria-label="보관 기사 검색" placeholder="보관 기사 검색" value={scrapQuery} onChange={event => setScrapQuery(event.target.value)} /></label><AppSelect aria-label="스크랩 정렬" value={scrapSort} onChange={event => setScrapSort(event.target.value)}><option value="latest">최신순</option><option value="oldest">오래된순</option></AppSelect></header>

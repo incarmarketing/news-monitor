@@ -126,13 +126,13 @@ export default function StockMarketDashboard({ stockMarket }) {
       />
 
       {!hasData ? (
-        <section className="panel empty-state-panel">
+        <section className="panel empty-state-panel" data-mobile-folder="주가 현황">
           <h2><WalletCards />주가 데이터 수집 대기</h2>
           <p>다음 대시보드 배포 시 네이버 금융 차트 데이터를 수집해 표시합니다.</p>
         </section>
       ) : (
         <>
-          <section className="stock-ticker-band">
+          <section className="stock-ticker-band" data-mobile-folder="주가 현황">
           <div className="stock-company-name"><h2>{company.name || "인카금융서비스"}</h2><span>KOSDAQ {company.code || ""}</span></div>
           <div className="stock-source-grid">
             <StockSourceTile
