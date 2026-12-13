@@ -65,6 +65,10 @@ try {
     });
     const page = await context.newPage();
     currentPage = page;
+    // The poller shares an in-flight read; don't simulate another return until this one has finished.
+    const waitForRead = action => page.waitForEvent("requestfinished", request =>
+      request.url().startsWith("https://qa-resume.invalid/") && request.method() === "POST" &&
+      request.postDataJSON()?.action === action);
     page.on("pageerror", error => result.errors.push(error.message));
     const url = new URL(base); url.searchParams.set("section", "media");
     await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
@@ -91,7 +95,10 @@ try {
     await page.evaluate(() => { window.__watchResume = true; window.__leaveFor(20 * 60000); });
     await page.waitForTimeout(100);
     assert.deepEqual(result.counts, initialCalls, "hidden tab started a data read");
-    await page.evaluate(() => window.__returnToView());
+    await Promise.all([
+      waitForRead("changes"),
+      page.evaluate(() => window.__returnToView()),
+    ]);
     await page.waitForFunction(() => document.visibilityState === "visible");
     await page.waitForTimeout(250);
     const unchanged = await state();
@@ -118,7 +125,10 @@ try {
     await page.locator('.app-shell[data-active-section="overview"]').waitFor();
     const rangeBeforeLeaving = result.counts.range;
     revision = 3;
-    await page.evaluate(() => { window.__leaveFor(20 * 60000); window.__returnToView(); });
+    await Promise.all([
+      waitForRead("snapshot"),
+      page.evaluate(() => { window.__leaveFor(20 * 60000); window.__returnToView(); }),
+    ]);
     await page.waitForTimeout(350);
     assert.equal(result.counts.range, rangeBeforeLeaving, "inactive media view loaded article history");
     await page.locator('[data-section="media"]').click();
