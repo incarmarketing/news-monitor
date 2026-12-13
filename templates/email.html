@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ edition_date }} {{ edition_time }} 일일 언론 브리핑 | INCAR RADAR</title>
+<title>{{ edition_date }} {{ edition_time }} 일일 언론 브리핑 | INCAR NEWS</title>
 <style>
 :root{color-scheme:light;--brand:#27398c;--ink:#151a28;--muted:#505b70;--line:#d1d7e1;--risk:#a52237;
   --sans:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--serif:"Nanum Myeongjo",Batang,serif;
@@ -76,7 +76,7 @@ a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offs
 <nav class="toolbar" aria-label="보고서 도구"><a href="{{ dashboard_url }}">통합 대시보드 ↗</a><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></nav>
 <main class="sheet edition-cover" data-edition="{{ edition_date|replace('.', '-') }}-{{ window.slot }}" data-cover-count="{{ cover_count }}">
   <header>
-    <div class="mast"><strong class="signature"><i class="mark" aria-hidden="true"></i><span aria-label="INCAR RADAR">RADAR</span></strong><time>{{ edition_date }}</time></div>
+    <div class="mast"><strong class="signature"><i class="mark" aria-hidden="true"></i><span aria-label="INCAR NEWS">NEWS</span></strong><time>{{ edition_date }}</time></div>
     <div class="edition-line"><h1><span class="report-only">일일 언론 브리핑</span><span class="telegram-only">일일 언론 동향</span></h1><span class="edition-name">{{ edition_name }}</span>{% if edition_time %}<strong class="edition-time">{{ edition_time }}</strong>{% endif %}</div>
     <p class="window">수집 구간 · {{ window.label }}<span class="report-only"> · {{ date_str }} 생성</span></p>
   </header>

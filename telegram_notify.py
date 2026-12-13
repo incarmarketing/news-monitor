@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import requests
 
 MONITOR_URL = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
+REPORT_PHOTO_NAME = "incar-news.png"
 
 
 def article_link(article: dict) -> str:
@@ -108,7 +109,7 @@ def _configured_group() -> tuple[str, str]:
 
 
 def _send_card(token: str, chat_id: str, photo: bytes | None, caption: str, label: str,
-               url: str, monitor: str) -> tuple[str, str]:
+               url: str, monitor: str, *, filename: str) -> tuple[str, str]:
     keyboard = {"inline_keyboard": [[
         {"text": label, "url": url, "style": "primary"},
         {"text": "모니터링 열기", "url": monitor},
@@ -121,12 +122,13 @@ def _send_card(token: str, chat_id: str, photo: bytes | None, caption: str, labe
     data = {"chat_id": chat_id, "caption": caption,
             "reply_markup": json.dumps(keyboard, ensure_ascii=False)}
     return _deliver(token, chat_id, "sendPhoto", data=data,
-                    files={"photo": ("incar-radar.png", photo, "image/png")})
+                    files={"photo": (filename, photo, "image/png")})
 
 
-def _send_test_card(card: Path, caption: str, label: str, url: str, monitor: str) -> None:
+def _send_test_card(card: Path, caption: str, label: str, url: str, monitor: str, *, filename: str) -> None:
     token, chat_id = _configured_group()
-    status, error = _send_card(token, chat_id, card.read_bytes(), "[테스트] " + caption, label, url, monitor)
+    status, error = _send_card(token, chat_id, card.read_bytes(), "[테스트] " + caption, label, url, monitor,
+                               filename=filename)
     if status != "success":
         raise SystemExit(f"Telegram test: {error}. Check the group before any new test.")
     print("Telegram accepted one test card for the configured group.")
@@ -139,7 +141,8 @@ def send_daily_test(card: Path, report_id: str) -> None:
     issue = datetime.strptime(report_id, "%Y-%m-%d-%H")
     base = "https://incarmarketing.github.io/news-monitor/"
     _send_test_card(card, f"일일 언론 동향 · {issue:%Y.%m.%d %H:00}", "보고서 열기",
-                    f"{base}reports/daily/{report_id}.html", f"{base}dashboard.html?section=monitoring")
+                    f"{base}reports/daily/{report_id}.html", f"{base}dashboard.html?section=monitoring",
+                    filename=REPORT_PHOTO_NAME)
 
 
 def send_daily(report_id: str, card: Path | None = None) -> None:
@@ -188,7 +191,7 @@ def _send_report_once(message_type: str, token: str, chat_id: str, title: str, c
                 continue
             raise RuntimeError("Telegram reservation has no confirmed receipt; not resending")
         status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
-                                   MONITOR_URL.split("&tone=")[0])
+                                   MONITOR_URL.split("&tone=")[0], filename=REPORT_PHOTO_NAME)
         # A lost response is not proof of rejection. Never send a second card in that case.
         retryable = (not retry and status == "failed"
                      and (error in {"api_429", "connect_timeout"} or error.startswith("api_5")))
@@ -229,7 +232,7 @@ def send_group_test(*, card: Path | None = None) -> None:
     if card is not None:
         article_url = "https://www.fntimes.com/html/view.php?ud=2026112923185127708a55064dd1_18"
         return _send_test_card(card, "신규 경보가 아닙니다. 11월 30일 수집 당시 제목입니다. 원문 제목은 12월 1일 수정됐습니다.",
-                               "기사 원문 보기", article_url, monitor)
+                               "기사 원문 보기", article_url, monitor, filename="incar-radar.png")
     token, chat_id = _configured_group()
     now = datetime.now(timezone(timedelta(hours=9)))
     article = {"title": "수신 확인용 테스트입니다. 실제 부정기사가 아닙니다.", "source": "INCAR Radar"}

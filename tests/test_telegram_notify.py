@@ -116,7 +116,7 @@ class TelegramTests(unittest.TestCase):
         self.post.assert_called_once()
         self.assertTrue(self.post.call_args.args[0].endswith("/sendPhoto"))
         params = self.post.call_args.kwargs
-        self.assertEqual(params["files"]["photo"][1], b"test image")
+        self.assertEqual(params["files"]["photo"][:2], ("incar-radar.png", b"test image"))
         self.assertTrue(params["data"]["caption"].startswith("[테스트]"))
         buttons, = json.loads(params["data"]["reply_markup"])["inline_keyboard"]
         self.assertEqual([b["text"] for b in buttons], ["기사 원문 보기", "모니터링 열기"])
@@ -133,7 +133,7 @@ class TelegramTests(unittest.TestCase):
         self.post.assert_called_once()
         params = self.post.call_args.kwargs
         self.assertTrue(self.post.call_args.args[0].endswith("/sendPhoto"))
-        self.assertEqual(params["files"]["photo"][1], b"daily")
+        self.assertEqual(params["files"]["photo"][:2], ("incar-news.png", b"daily"))
         self.assertEqual(params["data"]["caption"], "[테스트] 일일 언론 동향 · 2026.12.10 13:00")
         report, monitor = json.loads(params["data"]["reply_markup"])["inline_keyboard"][0]
         self.assertEqual(report["text"], "보고서 열기")
@@ -174,6 +174,7 @@ class TelegramTests(unittest.TestCase):
         telegram.send_daily("2026-12-10-08", card)
         telegram.send_daily("2026-12-10-08", card)
         self.post.assert_called_once()
+        self.assertEqual(self.post.call_args.kwargs["files"]["photo"][0], "incar-news.png")
         data = self.post.call_args.kwargs["data"]
         self.assertNotIn("[테스트]", data["caption"])
         buttons = json.loads(data["reply_markup"])["inline_keyboard"][0]

@@ -98,6 +98,9 @@ class DailyEditionTests(unittest.TestCase):
         self.assertEqual(CoverLinks(html).stories, [(1, external["link"]), (2, own["link"])])
         self.assertIn(report_window.edition_marker(payload), html)
         self.assertIn('data-edition="2026-12-11-13"', html)
+        self.assertIn("일일 언론 브리핑 | INCAR NEWS</title>", html)
+        self.assertIn('aria-label="INCAR NEWS">NEWS</span>', html)
+        self.assertNotIn("RADAR", html)
         self.assertIn("당사 부정", html)
         self.assertEqual(payload, original)
 
