@@ -67,22 +67,27 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchText(url, label) {
+export async function fetchText(url, label, retryDelays = fetchRetryDelays) {
   let lastError = null;
-  for (let attempt = 0; attempt <= fetchRetryDelays.length; attempt += 1) {
+  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+    const check = { label, url, attempt: attempt + 1, status: "network_error" };
+    checks.push(check);
     try {
       const response = await fetch(cacheBust(url), { redirect: "follow" });
-      checks.push({ label, url, status: response.status, attempt: attempt + 1 });
-      if (response.ok) {
-        return response.text();
+      check.status = response.status;
+      if (!response.ok) throw new Error(`${label} returned ${response.status}`);
+      // Pages can briefly serve an empty or zero-filled file with status 200.
+      const body = await response.text();
+      if (!body.trim() || body.includes("\0")) {
+        throw new Error(`${label} returned empty or NUL-filled content (HTTP ${response.status})`);
       }
-      lastError = new Error(`${label} returned ${response.status}`);
+      return body;
     } catch (error) {
       lastError = error;
-      checks.push({ label, url, status: "network_error", attempt: attempt + 1, error: error?.message || String(error) });
+      check.error = error?.message || String(error);
     }
-    if (attempt < fetchRetryDelays.length) {
-      await sleep(fetchRetryDelays[attempt]);
+    if (attempt < retryDelays.length) {
+      await sleep(retryDelays[attempt]);
     }
   }
   throw lastError || new Error(`${label} fetch failed`);
@@ -266,7 +271,7 @@ async function main() {
   await fs.writeFile(summaryPath, JSON.stringify(summary, null, 2));
 
   for (const check of checks) {
-    console.log(`OK ${check.label} ${check.status} ${check.url}`);
+    console.log(`${check.error ? "RETRY" : "OK"} ${check.label} ${check.status} ${check.url}`);
   }
   for (const failure of failures) {
     console.error(`FAIL ${failure.kind} ${JSON.stringify(failure)}`);

@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectReportUrls, validateNotification } from "../scripts/link-qa.mjs";
+import { collectReportUrls, fetchText, validateNotification } from "../scripts/link-qa.mjs";
 
 const base = "https://incarmarketing.github.io/news-monitor/";
 const monitor = base + "dashboard.html?section=monitoring&tone=negative";
 const article = "http://www.ttlnews.com/news/articleView.html?idxno=123";
 const telegram = { status: "success", channel: "telegram", message_type: "negative_alert" };
+
+test("Pages HTTP 200 must contain a readable body, including on retries", async t => {
+  const bodies = ["", "\0".repeat(913), "<html>NEWS</html>"];
+  const request = t.mock.method(globalThis, "fetch", async () => new Response(bodies.shift()));
+  assert.equal(await fetchText(monitor, "dashboard", [0, 0]), "<html>NEWS</html>");
+  assert.equal(request.mock.callCount(), 3);
+  await assert.rejects(fetchText(monitor, "dashboard", [0]), /empty or NUL-filled/);
+  assert.equal(request.mock.callCount(), 5);
+});
 
 function errors(link_url, overrides = {}) {
   const kinds = [];
