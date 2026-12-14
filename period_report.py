@@ -180,19 +180,14 @@ def rules_period_report(aggregate: dict, top_articles: list[dict], period_label:
 
 def fallback_period_summary(aggregate: dict, top_articles: list[dict], period_label: str) -> str:
     market = aggregate["by_category"]["competitor"] + aggregate["by_category"]["industry"]
-    risk_days = aggregate["risk_distribution"]["HIGH"] + aggregate["risk_distribution"]["MEDIUM"]
     own_negative_total = sum(d.get("value", 0) for d in aggregate.get("daily_own_negative", []))
     total_collected = aggregate.get("total_collected", 0)
     total_after_cluster = aggregate.get("total_after_cluster", 0)
     regulation = aggregate["by_category"]["regulation"]
     own = aggregate["by_category"]["own"]
-    negative = aggregate["by_tone"].get("negative", 0)
-    neutral = aggregate["by_tone"].get("neutral", 0)
     conversion = round(total_after_cluster / max(total_collected, 1) * 100)
     top_keyword = aggregate.get("top_keywords", [{}])[0].get("keyword", "-") if aggregate.get("top_keywords") else "-"
     top_keyword_count = aggregate.get("top_keywords", [{}])[0].get("count", 0) if aggregate.get("top_keywords") else 0
-    top_source = aggregate.get("top_sources", [{}])[0].get("source", "-") if aggregate.get("top_sources") else "-"
-    top_source_count = aggregate.get("top_sources", [{}])[0].get("count", 0) if aggregate.get("top_sources") else 0
     daily_volume = aggregate.get("daily_volume", [])
     peak_day = max(daily_volume, key=lambda row: row.get("total", 0), default={})
     latest_day = daily_volume[-1] if daily_volume else {}

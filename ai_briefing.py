@@ -15,7 +15,6 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlparse
 
 import google.generativeai as genai
 import issue_events
@@ -330,31 +329,6 @@ def format_articles_for_prompt(articles: list[dict]) -> str:
             f"요약: {summary}"
         )
     return "\n".join(rows)
-
-
-def format_diff(today: dict, yesterday: dict | None) -> str:
-    if not yesterday:
-        return "전일 데이터 없음"
-
-    def delta(key_path):
-        current = today
-        previous = yesterday
-        for key in key_path:
-            current = current[key]
-            previous = previous[key]
-        return f"{current - previous:+d}"
-
-    return (
-        f"당사 {delta(['by_category', 'own'])}, "
-        f"당사부정 {delta(['own_negative'])}, "
-        f"경쟁/업계 {delta_market(today, yesterday)}"
-    )
-
-
-def delta_market(today: dict, yesterday: dict) -> str:
-    current = today["by_category"]["competitor"] + today["by_category"]["industry"]
-    previous = yesterday["by_category"]["competitor"] + yesterday["by_category"]["industry"]
-    return f"{current - previous:+d}"
 
 
 def clean_markdown(text: str) -> str:
@@ -953,22 +927,6 @@ def compact_text(text: str, limit: int) -> str:
     return cleaned if len(cleaned) <= limit else cleaned[: limit - 1].rstrip() + "…"
 
 
-PORTAL_SOURCE_LABELS = {
-    "google",
-    "google news",
-    "news.google.com",
-    "naver",
-    "naver news",
-    "news.naver.com",
-    "n.news.naver.com",
-    "m.sports.naver.com",
-    "구글",
-    "구글뉴스",
-    "네이버",
-    "네이버뉴스",
-}
-
-
 def build_daily_source_rows(clustered: list[dict], limit: int = 6) -> list[dict]:
     counts: Counter[str] = Counter()
     for article in clustered:
@@ -999,152 +957,6 @@ def report_source_label(article: dict) -> str:
         or ""
     ).strip()
     return publisher_identity.resolve_publisher({**article, "source": raw_source})["name"]
-
-
-def normalize_source_name(value: str) -> str:
-    source = (value or "").strip()
-    source = re.sub(r"^https?://", "", source, flags=re.I)
-    source = source.replace("www.", "").strip().strip("/")
-    return source
-
-
-def is_portal_source(value: str) -> bool:
-    source = normalize_source_name(value).lower()
-    return source in PORTAL_SOURCE_LABELS or source.endswith(".google.com") or source.endswith(".naver.com")
-
-
-def infer_source_from_title(title: str) -> str:
-    cleaned = " ".join((title or "").split())
-    parts = [part.strip(" -–|") for part in re.split(r"\s[-–]\s", cleaned) if part.strip()]
-    for candidate in reversed(parts[1:]):
-        candidate = normalize_source_name(candidate)
-        if not candidate or len(candidate) > 18:
-            continue
-        if re.search(r"https?://|rss|기사|속보|뉴스$", candidate, re.I) and "." in candidate:
-            continue
-        return candidate
-    return ""
-
-
-def source_from_link(link: str) -> str:
-    try:
-        host = urlparse(str(link or "")).hostname or ""
-    except ValueError:
-        host = ""
-    return normalize_source_name(host)
-
-
-def enrich_articles(articles: list[dict]) -> list[dict]:
-    return [
-        {
-            **article,
-            "_category_label": CATEGORY_LABELS.get(article.get("_category", "other"), "기타"),
-            "_tone_label": TONE_LABELS.get(article.get("_tone", "neutral"), "중립"),
-            "_impact": article_impact(article),
-            "_evidence_id": article.get("_report_id", "-"),
-            "_summary": article_summary(article, limit=120),
-        }
-        for article in articles
-    ]
-
-
-def article_impact(article: dict) -> str:
-    score = article.get("_score", 0)
-    if article.get("_category") == "own" and article.get("_tone") == "negative":
-        return "높음"
-    if score >= 18:
-        return "높음"
-    if score >= 10:
-        return "중간"
-    return "낮음"
-
-
-def build_methodology(metrics: dict) -> dict:
-    window = report_window.current_window()
-    return {
-        "sources": "네이버 뉴스, 구글 뉴스",
-        "window": window["label"],
-        "keywords": len(config.KEYWORDS),
-        "collected": metrics["total_collected"],
-        "candidates": metrics["total_after_cluster"],
-    }
-
-
-def risk_message(metrics: dict) -> str:
-    if metrics["risk_level"] == "HIGH":
-        return "당사 부정 이슈 확인 필요"
-    if metrics["risk_level"] == "MEDIUM":
-        return "주의 이슈 모니터링 필요"
-    return "직접 리스크 낮음"
-
-
-def build_daily_brief(sections: dict, metrics: dict, market_count: int, window: dict) -> list[str]:
-    own_count = metrics["by_category"].get("own", 0)
-    own_negative = metrics.get("own_negative", 0)
-    own_caution = metrics.get("own_by_tone", {}).get("caution", 0)
-    regulation_count = metrics["by_category"].get("regulation", 0)
-    conclusion = compact_text(clean_summary_phrase(sections.get("conclusion", "")), 86)
-    lead_issue = next((issue for issue in sections.get("issues", []) if issue.get("title")), None)
-
-    if own_negative:
-        risk_line = f"당사 부정 {own_negative}건은 원문과 사실관계 확인이 필요한 우선 검토 대상입니다."
-    elif own_count:
-        risk_line = f"당사 언급 {own_count}건은 직접 부정보다 주의 {own_caution}건과 중립·긍정 흐름을 나눠 확인합니다."
-    else:
-        risk_line = "당사 직접 언급은 제한적이며, 업계·정책성 이슈 중심으로 관찰합니다."
-
-    if lead_issue:
-        issue_line = f"대표 이슈는 {lead_issue['title']}이며, {lead_issue.get('detail') or '본문 근거를 기준으로 확인합니다.'}"
-    elif conclusion:
-        issue_line = conclusion
-    else:
-        issue_line = f"{window.get('short_label') or window.get('label') or '해당 구간'} 기준 주요 관찰 이슈를 요약했습니다."
-
-    if regulation_count or market_count:
-        market_line = f"정책·감독 {regulation_count}건, GA/보험사 동향 {market_count}건은 별도 흐름으로 분리해 추적합니다."
-    else:
-        market_line = "정책·감독 및 GA/보험사 동향은 특이 신호 없이 낮은 수준으로 관찰됩니다."
-
-    lines = [risk_line, compact_text(issue_line, 96), market_line]
-    return [line for line in lines if line]
-
-
-def clean_summary_phrase(value: object) -> str:
-    text = clean_markdown(str(value or ""))
-    text = strip_ref_marks(text)
-    text = re.sub(r"^[-*]\s*", "", text).strip()
-    return " ".join(text.split())
-
-
-def build_daily_metrics(metrics: dict, market_count: int) -> list[dict]:
-    own_by_tone = metrics.get("own_by_tone", {})
-    return [
-        {
-            "label": "분석기사",
-            "value": metrics.get("total_after_cluster", 0),
-            "note": f"수집 {metrics.get('total_collected', 0)}건 중 중복 정리",
-        },
-        {
-            "label": "당사언급",
-            "value": metrics["by_category"].get("own", 0),
-            "note": f"부정 {metrics.get('own_negative', 0)} · 주의 {own_by_tone.get('caution', 0)} · 긍정 {own_by_tone.get('positive', 0)}",
-        },
-        {
-            "label": "주의/부정",
-            "value": metrics.get("own_negative", 0) + own_by_tone.get("caution", 0),
-            "note": "당사 기준 우선 확인",
-        },
-        {
-            "label": "정책/감독",
-            "value": metrics["by_category"].get("regulation", 0),
-            "note": "감독·제도·수수료",
-        },
-        {
-            "label": "GA/보험사",
-            "value": market_count,
-            "note": "경쟁사와 업계 동향",
-        },
-    ]
 
 
 def markdown_to_html(markdown: str) -> str:
@@ -1206,30 +1018,6 @@ def convert_tables(text: str) -> str:
         return "\n".join(html_rows)
 
     return pattern.sub(repl, text)
-
-
-def build_diff_for_template(today: dict, yesterday: dict | None) -> dict:
-    if not yesterday:
-        return {"available": False}
-
-    def item(today_value: int, yesterday_value: int) -> dict:
-        diff = today_value - yesterday_value
-        direction = "same"
-        if diff > 0:
-            direction = "up"
-        elif diff < 0:
-            direction = "down"
-        return {"diff": f"{diff:+d}", "direction": direction}
-
-    return {
-        "available": True,
-        "own": item(today["by_category"]["own"], yesterday["by_category"]["own"]),
-        "own_neg": item(today["own_negative"], yesterday["own_negative"]),
-        "market": item(
-            today["by_category"]["competitor"] + today["by_category"]["industry"],
-            yesterday["by_category"]["competitor"] + yesterday["by_category"]["industry"],
-        ),
-    }
 
 
 def send_email(html_body: str, metrics: dict) -> bool:

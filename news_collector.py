@@ -106,7 +106,6 @@ CONTEXTUAL_COMPETITOR_QUERIES = {
     "메가": ["메가금융서비스"],
     "글로벌금융": ["글로벌금융판매"],
 }
-STALE_GOOGLE_REEXPOSURE_DAYS = int(os.getenv("STALE_GOOGLE_REEXPOSURE_DAYS", "14"))
 ENABLE_TRADE_PRESS_SOURCES = os.getenv("ENABLE_TRADE_PRESS_SOURCES", "true").lower() not in {"0", "false", "no", "n"}
 TRADE_PRESS_ARTICLES_PER_SOURCE = int(os.getenv("TRADE_PRESS_ARTICLES_PER_SOURCE", "30"))
 OWN_SEARCH_ARTICLES_PER_KEYWORD = int(os.getenv("OWN_SEARCH_ARTICLES_PER_KEYWORD", "100"))
