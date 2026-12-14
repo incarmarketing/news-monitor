@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { openDashboard } from "./qa-pages.mjs";
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
 const url = new URL(process.env.DESIGN_QA_URL || "http://127.0.0.1:4196/");
@@ -15,11 +16,15 @@ const articles = [
   [-4, "보험 판매수수료 감독 검사 강화", "caution"], [-19, "보험계약 고지 의무 위반", "negative"],
   [-89, "보험산업 월간 동향 발표", "neutral"],
 ].map(([offset,title,tone],i) => ({ article_hash: "trend-" + i, title, tone, category:"industry", source:"보험저널", link:"https://example.com/trend/" + i, report_date:date(offset), pub_date:date(offset) + "T01:00:00Z" }));
+Object.assign(articles[0], { title: "인카금융서비스, 보험설계사 교육센터 신규 개소", category: "own", own_mentioned: true });
 const browser = await chromium.launch({ executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH });
 try {
   for (const width of [320,360,390,1440]) {
     const page = await browser.newPage({ viewport:{ width,height:844 }, reducedMotion:"reduce" });
     const reads = [], errors = [];
+    const checkRecovery = width === 390 || width === 1440;
+    if (width === 1440) await page.clock.install({ time: new Date(today + "T09:00:00+09:00") });
+    let disconnected = false;
     page.on("pageerror", e => errors.push(e.message));
     await page.route("**/*", route => new URL(route.request().url()).origin === url.origin && ["GET","HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
     await page.route(/\/supabase\.json(?:\?.*)?$/, route => route.fulfill({json:{url:"https://trend.invalid",anon_key:"fixture"}}));
@@ -29,19 +34,43 @@ try {
       const {action,payload={}} = req.postDataJSON() || {};
       if (action === "article_range") {
         reads.push([payload.start_date,payload.end_date]);
+        if (disconnected) return route.abort("connectionreset");
+        if (checkRecovery && reads.length === 1) return route.fulfill({ headers, status: 503, body: "Unavailable" });
         return route.fulfill({headers,json:{ok:true, articles:articles.filter(r=>r.report_date>=payload.start_date && r.report_date<=payload.end_date),next_offset:null}});
       }
       if (action === "snapshot") return route.fulfill({headers,json:{ok:true,data:{articles}}});
-      if (action === "changes" || action === "workflow_health" || (action === "rest" && payload.method === "GET") || req.method() === "GET") return route.fulfill({headers,json:{ok:true,data:[],revisions:{}}});
+      if (action === "changes") return route.fulfill({headers,json:{ok:true,data:{},revisions:{news_articles:"unchanged"}}});
+      if (action === "workflow_health" || (action === "rest" && payload.method === "GET") || req.method() === "GET") return route.fulfill({headers,json:{ok:true,data:[]}});
       return route.abort();
     });
-    await page.goto(url.href);
+    await openDashboard(page, url.href);
     const main=page.locator(".media-page:visible:not(.workspace-loading)");
     const ready=main.locator('.media-intel-board[aria-busy="false"]');
     await ready.waitFor();
     const days=width>760?30:7;
     assert.equal(await main.getByRole("button",{name:days+"일",exact:true}).getAttribute("aria-pressed"),"true");
     assert.ok(reads.length && reads.every(([start,end])=>start===date(1-days) && end===today),"incorrect initial request: "+JSON.stringify(reads));
+    if (checkRecovery) {
+      const headline = main.locator(".media-issue-entry h3").filter({ hasText: articles[0].title });
+      const count = main.locator(width === 390 ? ".mobile-tone-choices button:first-child b" : ".media-trend-heading > span");
+      await headline.waitFor();
+      assert.equal(parseInt(await count.innerText(), 10), days === 7 ? 3 : 4);
+      const otherDays = days === 7 ? 30 : 7;
+      await page.evaluate(() => { window.__mediaDocument = true; });
+      disconnected = true;
+      await main.getByRole("button", { name: otherDays + "일", exact: true }).click();
+      await main.getByRole("button", { name: "다시 조회", exact: true }).waitFor();
+      disconnected = false;
+      if (width === 1440) await page.clock.fastForward(61000);
+      else await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await headline.waitFor();
+      await ready.waitFor();
+      assert.equal(parseInt(await count.innerText(), 10), otherDays === 7 ? 3 : 4);
+      assert.equal(await page.evaluate(() => window.__mediaDocument), true, "recovery reloaded the document");
+      await main.getByRole("button", { name: days + "일", exact: true }).click();
+      await ready.waitFor();
+      console.log(width+"px: initial 503 and lost connection recovered without refresh");
+    }
     if (width>760) {
       assert.equal(await main.locator(".tone-panel").count(),4);
       assert.ok(await main.getByRole("button",{name:"다운로드"}).isVisible());

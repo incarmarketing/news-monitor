@@ -36,6 +36,67 @@ test('historical query failure is not a successful empty result', async (t) => {
   await assert.rejects(loadArticleRange({ startDate: '2026-09-14', endDate: '2026-09-14' }), /article_range_unavailable/);
 });
 
+async function mediaReader(t, reply) {
+  browserTimers(t);
+  const offsets = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url).endsWith('supabase.json')) return Response.json({ url: 'https://db.example', anon_key: 'public-test' });
+    const { action, payload } = JSON.parse(options.body);
+    assert.equal(action, 'article_range');
+    offsets.push(payload.offset);
+    return reply(offsets.length, options.signal);
+  });
+  const { loadArticleRange } = await import('../src/liveData.js?media-recovery');
+  const read = () => loadArticleRange({ startDate: '2026-12-01', endDate: '2026-12-14', requireComplete: true });
+  return { offsets, read };
+}
+
+test('a temporary gateway error and a truncated response only retry the interrupted page', async t => {
+  const { offsets, read } = await mediaReader(t, attempt => {
+    if (attempt === 2) return new Response('Bad gateway', { status: 502 });
+    if (attempt === 3) return new Response('{"ok":true,');
+    return Response.json({ ok: true, articles: [{ title: '기사 ' + attempt, link: 'https://press.test/' + attempt }], next_offset: attempt === 1 ? 1000 : null });
+  });
+  assert.equal((await read()).length, 2);
+  assert.deepEqual(offsets, [0, 1000, 1000, 1000]);
+});
+
+test('article timeouts include the response body after headers arrive', async t => {
+  let aborted = false;
+  const { offsets, read } = await mediaReader(t, (attempt, signal) => {
+    if (attempt > 1) return Response.json({ ok: true, articles: [], next_offset: null });
+    return { ok: true, text: () => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve('{"ok":true,"articles":[],"next_offset":null}'), 150);
+      signal.addEventListener('abort', () => { clearTimeout(timer); aborted = true; reject(signal.reason); });
+    }) };
+  });
+  t.mock.method(window, 'setTimeout', (fn, ms) => setTimeout(fn, ms >= 3000 ? 15 : ms));
+  await read();
+  assert.ok(aborted);
+  assert.deepEqual(offsets, [0, 0]);
+});
+
+test('temporary failures stop after two retries; permissions and a real empty period do not retry', async t => {
+  const { offsets, read } = await mediaReader(t, attempt => {
+    if (attempt === 1) return new Response('Forbidden', { status: 403 });
+    if (attempt === 2) return Response.json({ ok: true, articles: [], next_offset: null });
+    throw new TypeError('Failed to fetch');
+  });
+  await assert.rejects(read(), /403/);
+  assert.deepEqual(await read(), []);
+  assert.equal(offsets.length, 2);
+  await assert.rejects(read(), /Failed to fetch/);
+  assert.equal(offsets.length, 5);
+});
+
+test('a long server Retry-After prevents eager retries', async t => {
+  const { offsets, read } = await mediaReader(t, () =>
+    new Response('Rate limited', { status: 429, headers: { 'Retry-After': '90' } }));
+  const started = Date.now();
+  await assert.rejects(read(), error => error.status === 429 && error.retryAt >= started + 90000);
+  assert.deepEqual(offsets, [0]);
+});
+
 test('complete historical reads continue beyond the old 8000-row default', async (t) => {
   browserTimers(t);
   const requests = [];

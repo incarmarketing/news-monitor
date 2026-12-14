@@ -226,7 +226,7 @@ export function saveCachedCoreSnapshot(snapshot) {
   }
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS, consume = response => response) {
   const controller = new AbortController();
   const upstreamSignal = options.signal;
   const abortFromUpstream = () => controller.abort(upstreamSignal?.reason);
@@ -234,7 +234,9 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_M
   else upstreamSignal?.addEventListener?.("abort", abortFromUpstream, { once: true });
   const timeout = window.setTimeout(() => controller.abort("request_timeout"), timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    // fetch resolves on headers. Keep the deadline active while reading JSON bodies.
+    return await consume(response);
   } catch (error) {
     if (controller.signal.aborted && !upstreamSignal?.aborted) {
       throw new Error("request_timeout");
@@ -246,10 +248,13 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_M
   }
 }
 
+async function readResponseText(response) {
+  return { response, text: await response.text() };
+}
+
 async function fetchJson(path, options) {
-  const response = await fetchWithTimeout(path, { cache: "no-store", ...options });
+  const { response, text } = await fetchWithTimeout(path, { cache: "no-store", ...options }, REQUEST_TIMEOUT_MS, readResponseText);
   if (!response.ok) throw new Error(`request_${response.status}`);
-  const text = await response.text();
   return text ? JSON.parse(text) : null;
 }
 
@@ -290,14 +295,19 @@ async function dashboardApi(config, session, action, payload = {}, options = {})
   if (session?.session_token) {
     headers["X-Dashboard-Session"] = session.session_token;
   }
-  const response = await fetchWithTimeout(`${config.url.replace(/\/$/, "")}/functions/v1/dashboard-api`, {
+  const { response, text } = await fetchWithTimeout(`${config.url.replace(/\/$/, "")}/functions/v1/dashboard-api`, {
     method: "POST",
     cache: "no-store",
     headers,
     body: JSON.stringify({ action, payload }),
-  });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
+  }, REQUEST_TIMEOUT_MS, readResponseText);
+  let data = {};
+  try {
+    if (text) data = JSON.parse(text);
+  } catch (error) {
+    if (response.ok) throw error;
+    // Proxies may return plain text or HTML instead of the API error envelope.
+  }
   if (!response.ok) {
     if (response.status === 401) {
       try { sessionStorage.removeItem(DASHBOARD_SESSION_KEY); } catch { /* Keep the API error. */ }
@@ -307,7 +317,11 @@ async function dashboardApi(config, session, action, payload = {}, options = {})
       data?.status ? `status_${data.status}` : "",
       data?.detail ? String(data.detail).slice(0, 220) : "",
     ].filter(Boolean);
-    throw new Error(pieces.join(" · "));
+    const error = new Error(pieces.join(" · "));
+    error.status = response.status;
+    const retryAfter = response.headers?.get?.("Retry-After");
+    if (retryAfter) error.retryAt = /^\d+$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter);
+    throw error;
   }
   return data;
 }
@@ -834,6 +848,31 @@ export async function loadOperationalData(options = {}) {
   }
 }
 
+export function isRetryableArticleRead(error) {
+  if (error?.status) return error.status === 408 || error.status === 429 || error.status >= 500;
+  return error instanceof TypeError || error instanceof SyntaxError || error?.name === "AbortError"
+    || ["request_timeout", "article_range_unavailable", "missing_supabase_config"].includes(error?.message);
+}
+
+// Retry only the idempotent page read, never an action such as collect or send.
+async function readArticlePage(config, session, payload) {
+  const delays = [350, 1100];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const page = await dashboardApi(config, session, "article_range", payload, { allowAnonymous: true });
+      if (!page?.ok || !Array.isArray(page.articles) || !Object.hasOwn(page, "next_offset")) {
+        throw new Error("article_range_unavailable");
+      }
+      return page;
+    } catch (error) {
+      if (attempt >= delays.length || !isRetryableArticleRead(error) || globalThis.navigator?.onLine === false) throw error;
+      const wait = Math.max(delays[attempt], (error.retryAt || 0) - Date.now());
+      if (wait > REQUEST_TIMEOUT_MS) throw error;
+      await new Promise(resolve => window.setTimeout(resolve, wait));
+    }
+  }
+}
+
 export async function loadArticleRange({ startDate = "", endDate = "", maxRows = HISTORY_ARTICLE_MAX_ROWS, requireComplete = false } = {}) {
   const config = await loadSupabaseConfig();
   if (!config?.url || !config?.anon_key) {
@@ -849,11 +888,10 @@ export async function loadArticleRange({ startDate = "", endDate = "", maxRows =
   let offset = 0;
   let hasMore = false;
   while (rows.length < safeMaxRows) {
-    const page = await dashboardApi(config, session, "article_range", {
+    const page = await readArticlePage(config, session, {
       start_date: start, end_date: end,
       limit: Math.min(1000, safeMaxRows - rows.length), offset,
-    }, { allowAnonymous: true });
-    if (!page?.ok || !Array.isArray(page.articles)) throw new Error("article_range_unavailable");
+    });
     rows.push(...page.articles);
     hasMore = page.next_offset !== null && page.next_offset !== undefined;
     if (!hasMore) break;

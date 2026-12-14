@@ -1,7 +1,8 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Newspaper } from "lucide-react";
 import { monitoringCsv } from "./monitoringPresentation.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
+import { isRetryableArticleRead } from "./liveData.js";
 import MediaSkeleton from "./MediaSkeleton.jsx";
 import MediaIssueDigest from "./MediaIssueDigest.jsx";
 import AppSelect from "./AppSelect.jsx";
@@ -91,6 +92,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
   const [issueSort, setIssueSort] = useState("latest");
   const [rangeRead, setRangeRead] = useState({ status: "loading", articles: [], loadedAt: 0 });
   const [retry, setRetry] = useState(0);
+  const recoveredOnCheck = useRef("");
   const [analysisRead, setAnalysisRead] = useState({ status: "loading", key: "" });
   const [presented, setPresented] = useState(null);
   const effectiveRange = useMemo(() => rollingDays
@@ -98,19 +100,46 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
     : selection.range, [rollingDays, selection, today]);
   const rangeDraft = draft ?? effectiveRange;
   const setRangeDraft = update => setDraft(current => update(current ?? effectiveRange));
-  const revision = operations?.articleRevision || operations?.articlesGeneratedAt || "";
+  const revision = operations?.coreCheckPending ? "" : operations?.articleRevision || operations?.articlesGeneratedAt || "";
+  const verifyEmpty = useMemo(() => {
+    if (operations?.articleConnection !== "ok") return false;
+    return Boolean(operations.articles?.some(article => article.date >= effectiveRange.start && article.date <= effectiveRange.end
+      && article.tone !== "제외" && !isOfficialRegulatorSource(article.source)));
+  }, [operations?.articleConnection, operations?.articles, effectiveRange.start, effectiveRange.end]);
   useEffect(() => {
     if (!active || !effectiveRange.start || !effectiveRange.end) return undefined;
     let requestActive = true;
     const requestedRange = { startDate: effectiveRange.start, endDate: effectiveRange.end };
     setRangeRead(current => ({ ...requestedRange, status: "loading",
       articles: current.startDate === requestedRange.startDate && current.endDate === requestedRange.endDate ? current.articles : [], loadedAt: current.loadedAt }));
-    loadMediaArticleRange({ startDate: effectiveRange.start, endDate: effectiveRange.end, revision })
+    loadMediaArticleRange({ ...requestedRange, revision, verifyEmpty })
       .then(result => { if (requestActive) setRangeRead({ ...result, status: "ready" }); })
       .catch(error => { if (requestActive) setRangeRead(current => ({ ...current, ...requestedRange, status: "error",
+        retryable: isRetryableArticleRead(error), retryAfter: Math.max(Date.now(), error.retryAt || 0),
         error: error.message === "article_range_limit_reached" ? "기사량이 조회 한도를 초과했습니다. 기간을 나누어 조회해 주세요." : "선택 기간의 기사를 불러오지 못했습니다." })); });
     return () => { requestActive = false; };
-  }, [active, effectiveRange.start, effectiveRange.end, revision, retry]);
+  }, [active, effectiveRange.start, effectiveRange.end, revision, retry, verifyEmpty]);
+  useEffect(() => {
+    if (!active || rangeRead.status === "ready") recoveredOnCheck.current = "";
+    if (!active || rangeRead.status !== "error" || !rangeRead.retryable) return undefined;
+    // Reconnecting does not necessarily change the article revision.
+    const resume = () => {
+      if (document.visibilityState === "hidden" || navigator.onLine === false || Date.now() < rangeRead.retryAfter) return;
+      setRetry(value => value + 1);
+    };
+    // A server-side outage has no browser online event. Reuse one healthy poll, not a second timer.
+    const key = [rangeRead.startDate, rangeRead.endDate, revision].join(":");
+    if (!operations?.statusReadFailed && Date.parse(operations?.statusCheckedAt) > rangeRead.retryAfter && recoveredOnCheck.current !== key) {
+      recoveredOnCheck.current = key;
+      resume();
+    }
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [active, rangeRead, revision, operations?.statusCheckedAt, operations?.statusReadFailed]);
   const mediaSourceArticles = useMemo(() => rangeRead.articles.filter(article => !isOfficialRegulatorSource(article.source)), [rangeRead.articles]);
   const analysisArticles = useMemo(
     () => {
