@@ -7238,7 +7238,7 @@ function isGeneralSportsNoiseArticle(article = {}) {
 
 function isGeneralFinanceNoiseArticle(article = {}) {
   const text = sourceEvidenceHaystack(article);
-  const hasFinanceNoise = /빚투|반대매매|주식\s*빚투|한양증권|중앙일보|하나은행|은행권|은행업|카드사?|롯데카드|신용카드|한국투자증권|투자증권|증권사|금융투자|저축은행|새마을금고|어음|최종부도|부도\s*처리|워크아웃|환율|외환시장|코스피|코스닥|사이드카|채권시장|가계대출|주택담보대출|부동산|대부업|캐피탈|가상자산|코인|핀테크|전자금융|해킹|정보유출|개인정보\s*유출/.test(text);
+  const hasFinanceNoise = /빚투|반대매매|주식\s*빚투|한양증권|중앙일보|하나은행|은행권|은행업|카드(?!\s*(?:를\s*)?꺼[내낸낼냈])|롯데카드|신용카드|한국투자증권|투자증권|증권사|금융투자|저축은행|새마을금고|어음|최종부도|부도\s*처리|워크아웃|환율|외환시장|코스피|코스닥|사이드카|채권시장|가계대출|주택담보대출|부동산|대부업|캐피탈|가상자산|코인|핀테크|전자금융|해킹|정보유출|개인정보\s*유출/.test(text);
   return hasFinanceNoise && !hasStrongInsuranceGaContext(article);
 }
 
@@ -7301,7 +7301,7 @@ function isNonInsuranceFinancialLegalNoiseArticle(article = {}) {
 
 function isAdminAgencyNoiseArticle(article = {}) {
   const text = originalArticleHaystack(article);
-  const hasAdminNoise = /선관위|선거관리위원회|정부\s*위원회|위원회\s*수당|셀프증액|공공기관\s*경영평가|금융\s*공공기관\s*경영평가|예금보험공사|주택금융공사|주금공|신용보증기금|신보/.test(text);
+  const hasAdminNoise = /선관위|선거관리위원회|정부\s*위원회|위원회\s*수당|셀프증액|공공기관\s*경영평가|금융\s*공공기관\s*경영평가|예금보험공사|주택금융공사|주금공|신용보증기금|신보(?!험)/.test(text);
   const hasMaterialInsuranceGaContext = /인카금융|생명보험|손해보험|보험사|보험회사|보험업계|보험상품|보험계약|보험대리점|법인보험대리점|보험설계사|GA|보험GA|설계사|보험업법|불완전판매|보험사기|보험금|보험료|실손|손해율|판매채널|보장|민원|소비자보호|금융소비자|1200%|정착지원금|금감원|금융감독원/.test(text);
   return hasAdminNoise && !hasMaterialInsuranceGaContext;
 }

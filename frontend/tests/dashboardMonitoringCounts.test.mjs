@@ -147,3 +147,15 @@ test("home and monitoring apply the same feed eligibility without synchronous fu
   assert.match(source, /await mapCooperatively\(candidates/);
   assert.doesNotMatch(source, /lastNDays\(coreArticles, 8\)\.slice\(0, 500\)/);
 });
+
+test("publisher headlines survive filtering once their Google copies are hidden", () => {
+  const sourceEvidenceHaystack = row => row.title;
+  const hasStrongInsuranceGaContext = mainFunction("hasStrongInsuranceGaContext", { sourceEvidenceHaystack });
+  const financeNoise = mainFunction("isGeneralFinanceNoiseArticle", { sourceEvidenceHaystack, hasStrongInsuranceGaContext });
+  const agencyNoise = mainFunction("isAdminAgencyNoiseArticle", { originalArticleHaystack: sourceEvidenceHaystack });
+  assert.equal(agencyNoise({ title: "변액·연금·종신보험, 돈의 쓰임새로 진화 (영상+)" }), false);
+  assert.equal(agencyNoise({ title: "신보, 지역기업 특별보증 확대" }), true);
+  assert.equal(financeNoise({ title: "한화손보, 12월 가격 파괴 카드 꺼냈다 (영상+)" }), false);
+  assert.equal(financeNoise({ title: "카드사, 연말 소비 혜택 확대" }), true);
+  assert.equal(financeNoise({ title: "신용카드를 꺼내 결제하면 추가 혜택" }), true);
+});
