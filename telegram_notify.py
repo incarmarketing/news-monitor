@@ -305,8 +305,9 @@ def notify(candidates: dict[str, dict], scanned_at: str, *, required: bool = Fal
             failures += int(required and row["status"] != "success")
             continue
         link = article_link(article)
-        if link and link in used_links:
-            failures += int(required and link not in confirmed_links)
+        links = {url for url in (link, *article.get("alias_links", [])) if url}
+        if links & used_links:
+            failures += int(required and not links & confirmed_links)
             continue
         text = alert_text(article, scanned_at)
         if last_send is not None:
@@ -326,11 +327,9 @@ def notify(candidates: dict[str, dict], scanned_at: str, *, required: bool = Fal
                 error = f"retry:{error}"
         else:
             print("Telegram negative alert sent.")
-            if link:
-                confirmed_links.add(link)
+            confirmed_links.update(links)
         store.complete_telegram_alert(key, status, error)
-        if link:
-            used_links.add(link)
+        used_links.update(links)
     if required and failures:
         raise RuntimeError(f"{failures} Telegram delivery result(s) not confirmed")
 

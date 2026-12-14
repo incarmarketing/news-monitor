@@ -8,6 +8,14 @@ import dashboard_builder
 
 
 class DashboardOperationsSnapshotTests(unittest.TestCase):
+    def test_export_verified_google_link_but_not_arbitrary_alias_data(self):
+        import hashlib
+        url = "https://news.google.com/rss/articles/example?oc=5"
+        alias = {"articleHash": hashlib.sha256(url.encode()).hexdigest(), "link": url}
+        row = {"link": "https://publisher.example/news/9", "articleAliases": [
+            {**alias, "note":"private"}, {**alias, "articleHash":"wrong"}, {**alias,"link":"https://example.com/"}]}
+        self.assertEqual(dashboard_builder._publisher_alias_fields(row), {"articleAliases":[alias]})
+
     def test_merged_publisher_keeps_legacy_link_when_only_canonical_row_is_loaded(self) -> None:
         link = "https://www.fins.co.kr/news/articleView.html?idxno=110948"
         alias = {"articleHash": "watch-copy", "link": link.replace("https:", "http:")}

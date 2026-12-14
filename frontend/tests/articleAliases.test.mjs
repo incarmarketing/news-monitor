@@ -50,6 +50,23 @@ test('indexed publisher URLs do not merge other publishers or article IDs, or dr
 });
 
 const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 개정안 논란';
+test('a registered feed copy follows its publisher even after a correction, but not if disputed', () => {
+  const feed = { ...portal, title:'수정 전 제목', date:'2026-11-24' };
+  const saved = { ...original, articleAliases:[{articleHash:feed.articleHash, link:feed.link}] };
+  assert.deepEqual(collapsePortalArticleAliases([feed, saved]), [saved]);
+  assert.equal(collapsePortalArticleAliases([feed, saved, {...saved, link:saved.link+'1'}]).length, 3);
+});
+
+test('match short personnel notices and edited quote cutoffs only with corroborating timestamps', () => {
+  const title = '[인사] 인카금융서비스';
+  const rss = { ...portal, title, pubDate:'2026-11-25T07:40:01Z' };
+  assert.equal(collapsePortalArticleAliases([{...original,title}, rss]).length, 1);
+  assert.equal(collapsePortalArticleAliases([{...original,title}, {...portal,title}]).length, 2);
+  const cut = '사망보험금 최대 4배·진단금 100% 선지급… ABL생명, 종신보험 4종';
+  const full = { ...portal, title:cut+" '보장 차별화'", pubDate:original.pubDate };
+  assert.equal(collapsePortalArticleAliases([{...original,title:cut},full]).length, 1);
+  assert.equal(collapsePortalArticleAliases([{...original,title:cut},{...full,title:cut+' 후속'}]).length, 2);
+});
 const original = { articleHash:'original', title:'"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 ...', source:'녹색경제신문', date:'2026-11-25', pubDate:'2026-11-25T07:40:00Z', link:'https://www.greened.kr/news/articleView.html?idxno=355569' };
 const portal = { ...original, articleHash:'portal', title:`${headline} - 녹색경제신문`, pubDate:'2026-11-25T07:40:22Z', link:'https://news.google.com/rss/articles/copy?oc=5' };
 

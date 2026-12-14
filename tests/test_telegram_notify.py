@@ -39,6 +39,19 @@ class TelegramTests(unittest.TestCase):
         self.post.return_value.json.return_value = {
             "ok": True, "result": {"message_id": 45, "chat": {"id": -123}}}
 
+    def test_publisher_copy_does_not_resend_a_pending_or_sent_portal_alert(self):
+        portal = "https://news.google.com/rss/articles/previous"
+        candidate = {TITLE: {**ARTICLE, "alias_links": [portal]}}
+        for status in ("success", "pending", "unknown"):
+            self.history.return_value = [{"dedupe_key": "old", "link_url": portal, "status": status}]
+            if status == "success":
+                telegram.notify(candidate, STAMP, required=True)
+            else:
+                with self.assertRaises(RuntimeError):
+                    telegram.notify(candidate, STAMP, required=True)
+        self.claim.assert_not_called()
+        self.post.assert_not_called()
+
     def test_missing_or_incomplete_settings_do_not_touch_history_or_send(self):
         for env in ({}, {"TELEGRAM_BOT_TOKEN": "123:example"}, {**ENV, "TELEGRAM_CHAT_ID": "@public"}):
             with patch.dict(os.environ, env, clear=True):

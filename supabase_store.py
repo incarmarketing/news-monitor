@@ -295,7 +295,7 @@ def article_hash(article: dict) -> str:
 
 def article_alert_identity(article: dict) -> str:
     """Return a stable title identity across regenerated portal URLs."""
-    title = str(article.get("title") or "")
+    title = publisher_identity.display_headline(article)
     title = re.sub(r"<[^>]+>", " ", title)
     title = re.sub(r"^\s*\[[^\]]{1,40}\]\s*", "", title)
     title = re.sub(r"\s+-\s+(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}\s*$", "", title, flags=re.I)
@@ -387,6 +387,8 @@ def load_classification_feedback_index(limit: int = 5000) -> dict[str, dict]:
         "&order=created_at.desc"
         f"&limit={limit}"
     )
+    if _watch_db_required():
+        return build_classification_feedback_index(_watch_rows(query))
     try:
         rows = request("GET", query).json()
         return build_classification_feedback_index(rows if isinstance(rows, list) else [])
@@ -449,6 +451,11 @@ def classification_feedback_keys_for_article(article: dict) -> list[str]:
     link = normalize_feedback_link(article.get("link"))
     if link:
         keys.append(feedback_index_key("link", link))
+    for alias in article_link_aliases(article):
+        if alias["articleHash"]:
+            keys.append(feedback_index_key("hash", alias["articleHash"]))
+        if alias_link := normalize_feedback_link(alias["link"]):
+            keys.append(feedback_index_key("link", alias_link))
     title = normalize_feedback_title(article.get("title"))
     if title:
         keys.append(feedback_index_key("title", title))
@@ -474,6 +481,12 @@ def apply_classification_feedback(article: dict, feedback_index: dict[str, dict]
     if tone:
         article["_tone"] = tone
         article["tone"] = tone
+    if (tone and tone != "negative") or (category and category != "own"):
+        article["alert_eligible"] = False
+        article["negative_target"] = "none"
+        if isinstance(article.get("_ai_context"), dict):
+            article["_ai_context"].update(alert_eligible=False, negative_target="none",
+                                           **{k: v for k, v in (("category", category), ("tone", tone)) if v})
     if tone == "exclude":
         article["_score"] = min(int(article.get("_score") or article.get("score") or 0), 0)
         article["status"] = "excluded_by_feedback"
@@ -694,7 +707,7 @@ def apply_cached_analysis_to_articles(
     articles: list[dict],
     cache_index: dict[str, dict] | None = None,
 ) -> int:
-    cache_index = cache_index if cache_index is not None else load_article_analysis_cache(articles)
+    cache_index = cache_index if cache_index is not None else load_article_analysis_cache(articles, strict=_watch_db_required())
     if not cache_index:
         return 0
     applied = 0
@@ -1213,6 +1226,8 @@ def save_negative_watch_run(
     message: str = "",
 ) -> None:
     if not is_enabled():
+        if _watch_db_required():
+            raise SupabaseConfigError("Watch database unavailable")
         return
     row = {
         "run_key": run_key,
@@ -1231,15 +1246,33 @@ def save_negative_watch_run(
     )
 
 
-def load_latest_negative_watch_run() -> dict | None:
+def _watch_db_required() -> bool:
+    return os.getenv("NEGATIVE_WATCH_REQUIRE_DB_LOG", "").lower() in {"1", "true", "yes", "y"}
+
+
+def _watch_rows(query: str) -> list[dict]:
+    """Retry a transient read once. An unavailable database is not an empty feed."""
     if not is_enabled():
-        return None
-    response = request(
-        "GET",
+        if _watch_db_required():
+            raise SupabaseConfigError("Watch database unavailable")
+        return []
+    for attempt in range(2):
+        try:
+            rows = request("GET", query, timeout=(4, 12)).json()
+            if not isinstance(rows, list):
+                raise ValueError("Invalid watch query response")
+            return rows
+        except requests.RequestException as exc:
+            if attempt or (exc.response is not None and exc.response.status_code not in {408, 429, 500, 502, 503, 504}):
+                raise
+            time.sleep(1)
+
+
+def load_latest_negative_watch_run() -> dict | None:
+    rows = _watch_rows(
         "negative_watch_runs?select=scanned_at,status&status=in.(success,alert_sent)"
         "&order=scanned_at.desc,created_at.desc&limit=1",
     )
-    rows = response.json()
     return rows[0] if rows else None
 
 
@@ -1266,8 +1299,6 @@ def load_recent_negative_articles(minutes_back: int, limit: int = 20) -> list[di
     alert eligibility flag is the authoritative boundary: category/tone alone
     may contain legacy or intermediate classifications that must never alert.
     """
-    if not is_enabled():
-        return []
     since = (datetime.now(timezone.utc) - timedelta(minutes=max(1, minutes_back))).isoformat()
     query = (
         "news_articles?"
@@ -1277,22 +1308,25 @@ def load_recent_negative_articles(minutes_back: int, limit: int = 20) -> list[di
         "classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
         "classification_decision_path,cluster_size,status,created_at,raw"
         "&alert_eligible=eq.true"
+        "&raw->>_duplicate_of=is.null"
         "&category=eq.own"
         "&tone=eq.negative"
         f"&created_at=gte.{quote(since, safe='')}"
-        "&order=created_at.desc"
+        "&order=created_at.desc,id.desc"
         f"&limit={limit}"
     )
-    try:
-        return request("GET", query).json()
-    except Exception as error:
-        print(f"Supabase recent negative article lookup skipped: {error}")
-        return []
+    rows = []
+    for offset in range(0, 2000, limit):
+        page = _watch_rows(f"{query}&offset={offset}")
+        rows.extend(page)
+        if len(page) < limit:
+            return rows
+    raise RuntimeError("Watch candidate page limit reached")
 
 
 def load_article_observation_index(articles: list[dict], chunk_size: int = 40) -> dict[str, dict]:
     """Load the earliest stored observation for each stable title identity."""
-    if not is_enabled() or not articles:
+    if not articles:
         return {}
     identities = sorted(
         {
@@ -1309,21 +1343,20 @@ def load_article_observation_index(articles: list[dict], chunk_size: int = 40) -
         for offset in range(0, len(identities), max(1, chunk_size)):
             batch = identities[offset : offset + max(1, chunk_size)]
             encoded = quote(",".join(batch), safe=",")
-            response = request(
-                "GET",
-                (
-                    "news_articles?"
-                    "select=alert_identity,discovered_at,created_at,pub_date,source_published_at,title,link"
-                    f"&alert_identity=in.({encoded})"
-                    "&order=discovered_at.asc"
-                    f"&limit={max(100, len(batch) * 10)}"
-                ),
+            rows = _watch_rows(
+                "news_articles?"
+                "select=alert_identity,discovered_at,created_at,pub_date,source_published_at,title,link"
+                f"&alert_identity=in.({encoded})"
+                "&order=discovered_at.asc"
+                f"&limit={max(100, len(batch) * 10)}"
             )
-            for row in response.json() or []:
+            for row in rows:
                 identity = str(row.get("alert_identity") or "")
                 if identity and identity not in index:
                     index[identity] = row
     except Exception as error:
+        if _watch_db_required():
+            raise
         print(f"Supabase article observation lookup skipped: {error}")
         return {}
     return index
@@ -1454,7 +1487,7 @@ def normalized_article_context(article: dict) -> dict:
         negative_target = context.get("negative_target") or "none"
     return {
         "own_mentioned": bool(own_mentioned),
-        "negative_target": negative_target,
+        "negative_target": "none" if contract["classification_decision_path"].get("feedback_suppressed") else negative_target,
         "evidence": str(context.get("evidence") or "").strip(),
         "reason": str(context.get("reason") or "").strip(),
         "confidence": safe_float(context.get("confidence"), 0),
@@ -1478,59 +1511,92 @@ def safe_float(value: object, default: float = 0) -> float:
         return default
 
 
+_ALIAS_FIELDS = (
+    "article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases,"
+    "category,tone,own_mentioned,negative_target,classification_evidence,classification_reason,classification_provider,"
+    "classification_confidence,classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
+    "classification_decision_path,clipping_recommended,clipping_reason,risk_level,"
+    "stored_context:raw->_ai_context,stored_feedback:raw->_feedback_applied,stored_source_scope:raw->_source_evidence_scope"
+)
+
+
+def _registered_portal_parents(rows: list[dict]) -> list[dict]:
+    """A reindexed RSS item may now be days outside its original time slot."""
+    hashes = sorted({article_hash(row) for row in rows if publisher_identity.is_portal(row.get("link"))})
+    parents = set()
+    for offset in range(0, len(hashes), 40):
+        batch = ",".join(hashes[offset:offset + 40])
+        marked = _watch_rows("news_articles?select=parent:raw->>_duplicate_of"
+                             f"&article_hash=in.({batch})&raw->>_duplicate_of=not.is.null")
+        parents.update(item["parent"] for item in marked if re.fullmatch("[a-f0-9]{64}", str(item.get("parent"))))
+    result = []
+    keys = sorted(parents)
+    for offset in range(0, len(keys), 40):
+        batch = ",".join(keys[offset:offset + 40])
+        result.extend(_watch_rows(f"news_articles?select={_ALIAS_FIELDS}&article_hash=in.({batch})"
+                                  "&raw->>_duplicate_of=is.null"))
+    return result
+
+
 def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
-    """Reuse a verified publisher URL when its portal copy arrives in a later run."""
+    """Resolve both arrival orders without returning unrelated historical rows."""
     rows = [canonicalize_collected_article(row) for row in collapse_portal_article_aliases(rows)]
     if not is_enabled():
         return rows
-    slots = set()
+    slots = {}
     for row in rows:
         stamp = publication_minute(row)
         source = publisher_identity.resolve_publisher(row)["name"]
-        if stamp and publisher_identity.is_portal(row.get("link")) and source != publisher_identity.UNKNOWN:
-            slots.add((source, stamp))
-    if not slots:
+        if stamp and row.get("link") and source != publisher_identity.UNKNOWN:
+            key = source, stamp.astimezone(KST).date()
+            start, end = slots.get(key, (stamp, stamp))
+            slots[key] = min(start, stamp), max(end, stamp)
+    if not slots and not any(publisher_identity.is_portal(row.get("link")) for row in rows):
         return rows
     try:
         existing = []
-        slots = sorted(slots)
-        exact_slots = {}
-        for row in rows:
-            title = publisher_identity.display_headline(row)
-            stamp = publication_minute(row)
-            if stamp and publisher_identity.is_portal(row.get("link")) and len(title) >= 32 and not TRUNCATED.search(title):
-                exact_slots.setdefault((publisher_identity.resolve_publisher(row)["name"], stamp), set()).add(title)
-        earliest = min(stamp for _, stamp in slots).astimezone(KST).date() - timedelta(days=1)
-        for offset in range(0, len(slots), 20):
+        earliest = min((day for _, day in slots), default=datetime.now(KST).date()) - timedelta(days=1)
+        ranges = sorted(slots.items())
+        for offset in range(0, len(ranges), 12):
             filters = [
                 (f"and(source.eq.{json.dumps(source, ensure_ascii=False)}"
-                 f",pub_date.gte.{(stamp - timedelta(minutes=1)).isoformat()}"
-                 f",pub_date.lt.{(stamp + timedelta(minutes=2)).isoformat()})")
-                for source, stamp in slots[offset:offset + 20]
+                 f",pub_date.gte.{(start - timedelta(hours=3)).isoformat()}"
+                 f",pub_date.lt.{(end + timedelta(hours=3, minutes=1)).isoformat()})")
+                for (source, _), (start, end) in ranges[offset:offset + 12]
             ]
-            filters.extend(
-                (f"and(source.eq.{json.dumps(source, ensure_ascii=False)},title.eq.{json.dumps(title, ensure_ascii=False)}"
-                 f",pub_date.gte.{(stamp - timedelta(minutes=30)).isoformat()}"
-                 f",pub_date.lt.{(stamp + timedelta(minutes=31)).isoformat()})")
-                for source, stamp in slots[offset:offset + 20]
-                for title in exact_slots.get((source, stamp), ())
-            )
-            payload = request("GET", "news_articles?select=article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases,"
-                              "category,tone,own_mentioned,negative_target,classification_evidence,classification_reason,classification_provider,"
-                              "classification_confidence,classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
-                              "classification_decision_path,clipping_recommended,clipping_reason,risk_level,"
-                              "stored_context:raw->_ai_context,stored_feedback:raw->_feedback_applied,stored_source_scope:raw->_source_evidence_scope"
-                              + f"&report_date=gte.{earliest.isoformat()}&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400").json()
-            if not isinstance(payload, list):
-                raise ValueError("invalid_article_alias_lookup")
+            payload = _watch_rows(f"news_articles?select={_ALIAS_FIELDS}&report_date=gte.{earliest.isoformat()}"
+                                  "&raw->>_duplicate_of=is.null&or=(" + quote(",".join(filters), safe="(),.:") + ")&limit=400")
             if len(payload) >= 400:
                 raise ValueError("article_alias_lookup_limit_reached")
             existing.extend(payload)
+        initial = portal_alias_targets([*existing, *rows])
+        unresolved = [row for i, row in enumerate(rows, len(existing)) if i not in initial]
+        existing.extend(_registered_portal_parents(unresolved))
         existing = collapse_publisher_copies(existing)
-        combined = [*existing, *rows]
+        by_link = {entry["link"]: entry for entry in existing}
+        # A fresh original may have no aliases in its feed, even though its
+        # previous stored version already owns receipts or manual feedback.
+        combined = list(existing)
+        for row in rows:
+            stored = by_link.get(row.get("link"), {})
+            aliases = article_link_aliases(stored)
+            if aliases:
+                aliases.extend(a for a in article_link_aliases(row) if a not in aliases)
+                row = {**row, "articleAliases": aliases}
+            combined.append(row)
         targets = portal_alias_targets(combined)
+        for copy, target in targets.items():
+            if copy >= len(existing) or target < len(existing):
+                continue
+            old, original = combined[copy], combined[target]
+            aliases = article_link_aliases(original)
+            for alias in [*article_link_aliases(old), {"articleHash": old["article_hash"], "link": old["link"]}]:
+                if alias not in aliases and alias["link"] != original["link"]:
+                    aliases.append(alias)
+            combined[target] = {**original, "articleAliases": aliases}
         resolved = []
-        for index, row in enumerate(rows, len(existing)):
+        for index in range(len(existing), len(combined)):
+            row = combined[index]
             if index not in targets:
                 resolved.append(row)
                 continue
@@ -1542,7 +1608,10 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             alias = {"articleHash": row.get("article_hash") or article_hash(row), "link": row["link"]}
             if alias not in aliases:
                 aliases.append(alias)
-            title = publisher_identity.display_headline(row if TRUNCATED.search(publisher_identity.display_headline(original)) else original)
+            title = publisher_identity.display_headline(original)
+            full = publisher_identity.display_headline(row)
+            if TRUNCATED.search(title) and full.startswith(TRUNCATED.sub("", title).rstrip()) and not TRUNCATED.search(full):
+                title = full
             raw = dict(row.get("raw") or {})
             raw.update({"articleAliases": aliases, "_canonical_article_hash": original.get("article_hash") or article_hash(original)})
             updated = {**row, "link": original["link"], "title": title, "articleAliases": aliases, "_portal_link": row["link"]}
@@ -1560,6 +1629,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
                     raw["_ai_context"] = original["stored_context"]
                 if original.get("stored_feedback") is True:
                     raw["_feedback_applied"] = True
+                    updated.update(_feedback_applied=True, _category=original.get("category"), _tone=original.get("tone"))
                 proof = original.get("stored_source_scope")
                 if proof and article_body.verified_source_evidence({**updated, "_source_evidence_scope": proof}):
                     raw["_source_evidence_scope"] = proof
@@ -1575,8 +1645,14 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             previous = unique.get(key)
             if previous is None or previous.get("_portal_link") and not row.get("_portal_link"):
                 unique[key] = row
+            if previous is not None:
+                aliases = article_link_aliases(previous)
+                aliases.extend(a for a in article_link_aliases(row) if a not in aliases)
+                unique[key] = {**unique[key], "articleAliases": aliases}
         return list(unique.values())
     except Exception as error:
+        if _watch_db_required() and isinstance(error, requests.RequestException):
+            raise
         print(f"Article alias lookup deferred; preserving collected articles: {error}")
         return rows
 
@@ -1817,12 +1893,14 @@ def load_article_consistency_overrides() -> list[dict]:
         "article_hash,title,link,source,category,tone,own_mentioned,negative_target,"
         "classification_evidence,classification_reason,classification_provider,"
         "classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
-        "articleAliases:raw->articleAliases,_source_evidence_scope:raw->_source_evidence_scope"
+        "articleAliases:raw->articleAliases,_source_evidence_scope:raw->_source_evidence_scope,"
+        "_feedback_applied:raw->_feedback_applied"
     )
     rows = []
     for offset in range(0, 5000, 500):
         page = request("GET", f"news_articles?select={fields}&raw->>_duplicate_of=is.null"
-                       "&or=(raw->articleAliases.not.is.null,classification_ruleset_version.like.classification-contract-v9*)"
+                       "&or=(raw->articleAliases.not.is.null,classification_ruleset_version.like.classification-contract-v9*,"
+                       "raw->>_feedback_applied.eq.true,and(category.eq.own,tone.eq.negative))"
                        f"&order=id.asc&limit=500&offset={offset}").json()
         if not isinstance(page, list):
             raise ValueError("invalid_article_consistency_overrides")

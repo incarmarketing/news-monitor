@@ -15,8 +15,7 @@ import publisher_identity
 from article_quality import is_non_article_result
 
 MIN_PREFIX_LENGTH = 24
-LONG_EXACT_TITLE_LENGTH = 32
-MONTHLY_SHARE = re.compile(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\].{1,90}\d+(?:\.\d+)?%")
+TITLE_QUOTES = str.maketrans("‘’“”", "''\"\"")
 TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
 HTTPS_ARTICLE_HOSTS = {"www.fins.co.kr"}
@@ -189,9 +188,19 @@ def publication_minute(row: dict) -> datetime | None:
     return stamp.replace(second=0, microsecond=0) if stamp else None
 
 
-def _nearby_time(a: dict, b: dict, *, exact: bool = False) -> bool:
-    limit = 1800 if exact else 60
-    return a["stamp"] is None or b["stamp"] is None or abs((a["stamp"] - b["stamp"]).total_seconds()) < limit
+def _same_edition(a: dict, b: dict) -> bool:
+    if a["stamp"] is None or b["stamp"] is None:
+        return len(a["normalized"]) >= 20
+    seconds = abs((a["stamp"] - b["stamp"]).total_seconds())
+    if len(a["normalized"]) < 20:
+        return seconds <= 5 and len(a["prefix"]) >= 8
+    # Series and updates with the same headline can be separate editions.
+    if re.search(r"[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]", a["title"] + b["title"]):
+        return seconds < 1800
+    # Some publishers timestamp an edit after the first portal appearance.
+    # A later portal publication is weaker evidence except for a dated M/S table.
+    monthly = re.match(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\]", a["normalized"])
+    return seconds < (10800 if a["stamp"] < b["stamp"] or monthly else 1800)
 
 
 def _entry(row: dict, index: int) -> dict | None:
@@ -204,8 +213,8 @@ def _entry(row: dict, index: int) -> dict | None:
     if source == publisher_identity.UNKNOWN or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day or "")) or not re.match(r"https?://", link):
         return None
     title = publisher_identity.display_headline(row)
-    normalized = " ".join(unicodedata.normalize("NFKC", title).lower().split())
-    if len(normalized) < 20:
+    normalized = " ".join(unicodedata.normalize("NFKC", title).lower().split()).translate(TITLE_QUOTES)
+    if len(normalized) < 8:
         return None
     prefix = "".join(character for character in unicodedata.normalize("NFKC", TRUNCATED.sub("", title)).lower() if character.isalnum())
     return {"index": index, "source": source, "day": day, "title": title, "normalized": normalized, "prefix": prefix,
@@ -214,52 +223,71 @@ def _entry(row: dict, index: int) -> dict | None:
 
 def portal_duplicate_key(row: dict) -> tuple | None:
     entry = _entry(row, 0)
-    if not entry or entry["truncated"] or entry["minute"] is None or not publisher_identity.is_portal(entry["link"]):
+    if not entry or len(entry["normalized"]) < 20 or entry["truncated"] or entry["minute"] is None or not publisher_identity.is_portal(entry["link"]):
         return None
     return entry["source"], entry["minute"], entry["normalized"]
 
 
 def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
+    # Explicit URL associations survive headline edits, publication-date corrections
+    # and archived rows with no usable timestamp. Never choose between two originals.
+    registered = defaultdict(dict)
+    for index, row in enumerate(rows):
+        link = row.get("link")
+        if not link or publisher_identity.is_portal(link):
+            continue
+        for alias in article_link_aliases(row):
+            if alias["link"] and publisher_identity.is_portal(alias["link"]):
+                registered[alias["link"]][link] = index
+    targets = {}
     groups = defaultdict(list)
     for index, row in enumerate(rows):
+        known = registered.get(row.get("link"))
+        if known:
+            if len(known) == 1:
+                targets[index] = next(iter(known.values()))
+            continue
         entry = _entry(row, index)
         if entry:
             groups[(entry["day"], entry["source"])].append(entry)
-    targets = {}
     for entries in groups.values():
         # A DB row and a newly collected copy of the same original URL are one candidate.
         originals = {entry["link"]: entry for entry in entries if not publisher_identity.is_portal(entry["link"])}
         if not originals:
             portal_groups = defaultdict(list)
             for entry in entries:
-                if not entry["truncated"] and entry["minute"] is not None:
+                if not entry["truncated"] and entry["minute"] is not None and len(entry["normalized"]) >= 20:
                     portal_groups[(entry["minute"], entry["normalized"])].append(entry)
             for variants in portal_groups.values():
                 canonical = min(variants, key=lambda item: item["link"])
                 targets.update({item["index"]: canonical["index"] for item in variants if item["link"] != canonical["link"]})
             continue
-        exact, timed = defaultdict(set), defaultdict(set)
+        exact, timed, quoted = defaultdict(set), defaultdict(set), defaultdict(set)
         for link, entry in originals.items():
             if not entry["truncated"]:
                 exact[entry["normalized"]].add(link)
+            if entry["stamp"] and len(entry["prefix"]) >= 16:
+                quoted[entry["stamp"], entry["normalized"]].add(link)
             if entry["minute"] is not None and len(entry["prefix"]) >= MIN_PREFIX_LENGTH:
                 timed[(entry["minute"], entry["truncated"], entry["prefix"][:MIN_PREFIX_LENGTH])].add(link)
         matches = defaultdict(list)
         for portal in (entry for entry in entries if publisher_identity.is_portal(entry["link"])):
             complete = set() if portal["truncated"] else exact[portal["normalized"]]
-            candidates = {link for link in complete
-                if _nearby_time(portal, originals[link], exact=len(portal["normalized"]) >= LONG_EXACT_TITLE_LENGTH)}
-            # Same publisher/day, one full monthly table headline with a specific percentage.
-            if not candidates and len(complete) == 1 and MONTHLY_SHARE.search(portal["normalized"]):
-                link = next(iter(complete))
-                if timedelta(0) < portal["stamp"] - originals[link]["stamp"] < timedelta(hours=3):
-                    candidates.add(link)
+            if len(complete) > 1:
+                continue
+            candidates = {link for link in complete if _same_edition(portal, originals[link])}
+            # Some publisher feeds end exactly at an apostrophe in an HTML attribute.
+            # Only accept a literal prefix up to that quote, with identical timestamps.
+            if not portal["truncated"] and portal["stamp"]:
+                for quote in re.finditer(r"""['"]""", portal["normalized"]):
+                    short = portal["normalized"][:quote.start()].rstrip()
+                    candidates.update(quoted.get((portal["stamp"], short), ()))
             if portal["minute"] is not None and len(portal["prefix"]) >= MIN_PREFIX_LENGTH:
                 for delta in (-1, 0, 1):
                     for link in timed[(portal["minute"] + timedelta(minutes=delta), not portal["truncated"], portal["prefix"][:MIN_PREFIX_LENGTH])]:
                         original = originals[link]
                         shorter, longer = (portal, original) if portal["truncated"] else (original, portal)
-                        if _nearby_time(portal, original) and longer["prefix"].startswith(shorter["prefix"]):
+                        if abs((portal["stamp"] - original["stamp"]).total_seconds()) < 60 and longer["prefix"].startswith(shorter["prefix"]):
                             candidates.add(link)
                         if len(candidates) > 1:
                             break
@@ -269,7 +297,8 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
                 matches[next(iter(candidates))].append(portal)
         for link, portals in matches.items():
             original = originals[link]
-            if original["truncated"] and len({portal["normalized"] for portal in portals if not portal["truncated"]}) != 1:
+            full_titles = {portal["normalized"] for portal in portals if not portal["truncated"]}
+            if len(full_titles) > 1 or (original["truncated"] and not full_titles):
                 continue
             targets.update({portal["index"]: original["index"] for portal in portals})
     return targets
@@ -288,6 +317,7 @@ def collapse_portal_article_aliases(rows: list[dict]) -> list[dict]:
                 aliases.append(alias)
         _add_alias(aliases, portal["link"], portal.get("article_hash") or portal.get("articleHash"))
         row["articleAliases"] = aliases
-        if TRUNCATED.search(publisher_identity.display_headline(row)):
-            row["title"] = publisher_identity.display_headline(portal)
+        current, full = publisher_identity.display_headline(row), publisher_identity.display_headline(portal)
+        if TRUNCATED.search(current) and full.startswith(TRUNCATED.sub("", current).rstrip()) and not TRUNCATED.search(full):
+            row["title"] = full
     return [replacements.get(index, row) for index, row in enumerate(rows) if index not in targets]

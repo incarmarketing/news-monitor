@@ -7,6 +7,14 @@ import {
   watchRunDisplayState,
 } from "../src/watchHealth.js";
 
+test("a successful runner does not hide partial source coverage", () => {
+  assert.equal(watchRunDisplayState("partial", "수집 오류: Google"), "일부 실패");
+  const stamp = new Date().toISOString();
+  const state = deriveWatchHealthState({runStatus: "partial", runScannedAt: stamp,
+    workflowConclusion: "success", workflowStatus: "completed", workflowUpdatedAt: stamp});
+  assert.equal(state.status, "warn");
+});
+
 const NOW = Date.parse("2026-08-14T03:50:00Z");
 
 test("a missing finish record cannot stay running forever", () => {

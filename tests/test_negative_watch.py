@@ -3,9 +3,76 @@ from __future__ import annotations
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import negative_watch
+import requests
+import supabase_store
+
+
+class WatchRecoveryTests(unittest.TestCase):
+    def test_total_failure_is_not_a_completed_checkpoint_and_partial_keeps_articles(self):
+        failed = Mock(side_effect=requests.ReadTimeout())
+        with patch.object(negative_watch.time, "sleep"):
+            scan = negative_watch.WatchCoverage()
+            for source in ("Naver", "Google"):
+                self.assertEqual(scan.search(source, failed, "인카금융서비스"), [])
+            self.assertEqual(scan.result("no new negative article")[0], "failed")
+            self.assertEqual(scan.search("Google", Mock(return_value=[{"id":1}]), "인카금융"), [{"id":1}])
+            status, msg = scan.result("no new negative article")
+            self.assertEqual(status, "partial")
+            self.assertNotIn("no new negative", msg)
+            recovered = negative_watch.WatchCoverage()
+            transient = Mock(side_effect=[requests.ReadTimeout(), []])
+            self.assertEqual(recovered.search("Google", transient, "인카금융"), [])
+            self.assertEqual(transient.call_count, 2)
+            self.assertEqual(recovered.result("empty")[0], "success")
+
+    def test_watch_run_fails_closed_on_critical_database_timeout(self):
+        with patch.dict(os.environ, {"NEGATIVE_WATCH_REQUIRE_DB_LOG": "true"}), \
+                patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store.time, "sleep"), \
+                patch.object(supabase_store, "request", side_effect=requests.ReadTimeout()) as request:
+            with self.assertRaises(requests.ReadTimeout):
+                supabase_store.load_recent_negative_articles(10)
+            self.assertEqual(request.call_count, 2)
+            self.assertIn("_duplicate_of=is.null", request.call_args.args[1])
+            with self.assertRaises(requests.ReadTimeout):
+                supabase_store.load_article_observation_index([{"title":"보험사 제재"}])
+            with self.assertRaises(requests.ReadTimeout):
+                supabase_store.load_classification_feedback_index()
+
+    def test_all_failed_requests_log_a_failure_not_a_success(self):
+        watch = negative_watch
+        with patch.dict(os.environ, {"NEGATIVE_WATCH_ALWAYS_ON":"true"}, clear=True), \
+                patch.object(watch, "load_dotenv"), patch.object(watch.time, "sleep"), \
+                patch.object(watch.news_collector, "configure_context_rules_from_supabase"), \
+                patch.object(watch.news_collector, "fetch_naver_news", side_effect=requests.ReadTimeout()), \
+                patch.object(watch.news_collector, "fetch_google_news", side_effect=requests.ReadTimeout()), \
+                patch.object(watch.news_collector, "fetch_own_press_search_news", return_value=[]), \
+                patch.object(watch, "finish_watch_run") as finish, patch.object(watch, "save_state"), \
+                patch.object(watch, "stage_telegram_candidates") as stage:
+            with self.assertRaises(SystemExit):
+                watch.main()
+            self.assertEqual(finish.call_args.kwargs["status"], "failed")
+            stage.assert_not_called()
+
+    def test_google_suffix_and_verified_alias_receipts_block_duplicate_alert(self):
+        direct = {"title":"인카금융서비스 보험모집 위반 지적", "source":"녹색경제신문",
+                  "link":"https://www.greened.kr/news/articleView.html?idxno=12345"}
+        copy = {**direct, "title":direct["title"]+" - 녹색경제신문", "link":"https://news.google.com/rss/articles/copy"}
+        self.assertEqual(negative_watch.article_key(copy), negative_watch.article_key(direct))
+        direct["articleAliases"] = [{"link":copy["link"]}]
+        with patch.object(negative_watch, "notification_already_sent", return_value=False), \
+                patch.object(negative_watch, "negative_alert_link_already_sent", side_effect=lambda link, channel: link == copy["link"]):
+            self.assertFalse(negative_watch.filter_unsent_negative_articles([direct], set()))
+
+    def test_future_feed_rejected_without_original_timestamp(self):
+        now = datetime.now(timezone.utc)
+        future = {"title":"test", "pub_date": (now + timedelta(days=2)).isoformat()}
+        with patch.object(negative_watch, "original_publish_date", return_value=None):
+            self.assertEqual(negative_watch.filter_stale_negative_reexposures([future], now=now), [])
+        self.assertEqual(future["_excluded_reason"], "feed_timestamp_is_in_the_future")
 
 
 class NegativeWatchRefreshTests(unittest.TestCase):
@@ -234,6 +301,7 @@ class NegativeWatchPersistenceTests(unittest.TestCase):
             keyword="인카금융서비스",
             keyword_category="own",
             display_count=100,
+            raise_on_error=True,
         )
 
     def test_risk_watch_enriches_sensitive_bodies_before_classification(self) -> None:

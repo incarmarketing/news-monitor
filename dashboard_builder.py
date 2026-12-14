@@ -99,7 +99,12 @@ def _publisher_alias_fields(row: dict) -> dict:
     if not aliases:
         return {}
     key = indexed_article_url(row.get("link"))
-    matches = [alias for alias in aliases if key and indexed_article_url(alias["link"]) == key]
+    matches = [
+        alias for alias in aliases
+        if (key and indexed_article_url(alias["link"]) == key)
+        or (re.fullmatch(r"https://news\.google\.com/(?:rss/)?articles/[a-zA-Z0-9_-]+(?:\?oc=\d+)?", alias["link"])
+            and hashlib.sha256(alias["link"].encode()).hexdigest() == alias["articleHash"])
+    ]
     return {"articleAliases": matches} if matches else {}
 
 

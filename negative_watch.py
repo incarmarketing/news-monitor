@@ -12,6 +12,8 @@ import json
 import math
 import os
 import re
+import time
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -20,6 +22,7 @@ import requests
 from dotenv import load_dotenv
 
 import analyzer
+from article_aliases import article_link_aliases, collapse_portal_article_aliases
 import classification_normalizer
 import config
 import news_collector
@@ -323,6 +326,7 @@ def filter_stale_negative_reexposures(
             article.get("pub_date"),
             observation.get("pub_date"),
         )
+        incoming_feed = news_collector.parse_pub_date(str(article.get("pub_date") or "")) or feed_published_at
         first_seen_at = _earliest_timestamp(
             article.get("discovered_at"),
             article.get("_discovered_at"),
@@ -340,6 +344,8 @@ def filter_stale_negative_reexposures(
             excluded_reason = "feed_article_older_than_negative_watch_window"
         elif source_published_at and source_published_at > current + timedelta(hours=2):
             excluded_reason = "source_timestamp_is_in_the_future"
+        elif incoming_feed and incoming_feed > current + timedelta(hours=2):
+            excluded_reason = "feed_timestamp_is_in_the_future"
         elif not source_published_at and not feed_published_at:
             excluded_reason = "missing_publish_timestamps"
 
@@ -393,27 +399,62 @@ def risk_query_minutes_back(default_minutes: int) -> int:
     return max(default_minutes, value)
 
 
-def collect_recent_company_news(minutes_back: int, *, started: datetime | None = None) -> list[dict]:
+@dataclass
+class WatchCoverage:
+    successful: int = 0
+    failures: dict[str, int] = field(default_factory=dict)
+    unavailable_press: list[str] = field(default_factory=list)
+
+    def search(self, provider, fetch, query, **kwargs):
+        # Stop repeatedly hitting an unavailable provider. Other sources must still run.
+        if self.failures.get(provider, 0) >= 2:
+            return []
+        for attempt in range(2):
+            try:
+                rows = fetch(query, **kwargs, raise_on_error=True)
+                self.successful += 1
+                return rows
+            except (requests.RequestException, ValueError, RuntimeError, TimeoutError) as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if attempt or status in {400, 401, 403, 429} or isinstance(exc, RuntimeError):
+                    self.failures[provider] = self.failures.get(provider, 0) + 1
+                    print(f"::warning::{provider} search unavailable: {type(exc).__name__} {status or ''}")
+                    return []
+                time.sleep(1)
+
+    def result(self, message):
+        if self.failures:
+            sources = ", ".join(sorted(self.failures))
+            return ("partial" if self.successful else "failed"), f"수집 오류: {sources}. 마지막 정상 시점부터 재조회 예정"
+        if self.unavailable_press:
+            message += "; 보조 검색 미응답: " + ", ".join(self.unavailable_press)
+        return "success", message
+
+
+def collect_recent_company_news(minutes_back: int, *, started: datetime | None = None,
+                                coverage: WatchCoverage | None = None) -> list[dict]:
     started = started or now_kst()
+    coverage = coverage or WatchCoverage()
     articles: list[dict] = []
     own_display_count = int(os.getenv("NEGATIVE_WATCH_OWN_QUERY_LIMIT", "100"))
     for keyword in analyzer.OWN_NAMES:
         articles.extend(
-            news_collector.fetch_naver_news(
+            coverage.search("Naver", news_collector.fetch_naver_news,
                 keyword,
                 keyword=keyword,
                 keyword_category="own",
                 display_count=own_display_count,
             )
         )
-        articles.extend(news_collector.fetch_google_news(keyword, keyword=keyword, keyword_category="own"))
+        articles.extend(coverage.search("Google", news_collector.fetch_google_news,
+                                        keyword, keyword=keyword, keyword_category="own"))
 
     risk_minutes_back = risk_query_minutes_back(minutes_back)
     risk_articles: list[dict] = []
     risk_display_count = int(os.getenv("NEGATIVE_WATCH_RISK_QUERY_LIMIT", "30"))
     for query in OWN_RISK_WATCH_QUERIES:
         risk_articles.extend(
-            news_collector.fetch_naver_news(
+            coverage.search("Naver", news_collector.fetch_naver_news,
                 query,
                 keyword="인카금융서비스",
                 keyword_category="own",
@@ -422,7 +463,7 @@ def collect_recent_company_news(minutes_back: int, *, started: datetime | None =
             )
         )
         risk_articles.extend(
-            news_collector.fetch_google_news(
+            coverage.search("Google", news_collector.fetch_google_news,
                 query,
                 keyword="인카금융서비스",
                 keyword_category="own",
@@ -432,7 +473,8 @@ def collect_recent_company_news(minutes_back: int, *, started: datetime | None =
         )
     risk_articles.extend(
         news_collector.fetch_own_press_search_news(
-            limit_per_source=int(os.getenv("NEGATIVE_WATCH_OWN_PRESS_SEARCH_LIMIT", "20"))
+            limit_per_source=int(os.getenv("NEGATIVE_WATCH_OWN_PRESS_SEARCH_LIMIT", "20")),
+            unavailable=coverage.unavailable_press,
         )
     )
 
@@ -539,7 +581,8 @@ def persist_watch_articles(articles: list[dict], metrics: dict, scanned_at: str,
 
 def collect_recent_db_negatives(minutes_back: int) -> list[dict]:
     lookback = max(minutes_back, int(os.getenv("NEGATIVE_WATCH_DB_LOOKBACK_MINUTES", "30")))
-    rows = load_recent_negative_articles(lookback)
+    rows = [row for row in load_recent_negative_articles(lookback)
+            if not (row.get("raw") or {}).get("_duplicate_of")]
     articles = []
     for row in rows:
         stored_context = (row.get("raw") or {}).get("_ai_context") or (row.get("raw") or {}).get("ai_context") or {}
@@ -562,6 +605,7 @@ def collect_recent_db_negatives(minutes_back: int) -> list[dict]:
         articles.append(
             {
                 "article_hash": row.get("article_hash", ""),
+                "articleAliases": article_link_aliases(row),
                 "title": row.get("title", ""),
                 "link": row.get("link", ""),
                 "description": (row.get("raw") or {}).get("description", ""),
@@ -616,7 +660,7 @@ def merge_negative_candidates(*groups: list[dict]) -> list[dict]:
                 continue
             seen.add(key)
             merged.append(article)
-    return merged
+    return collapse_portal_article_aliases(merged)
 
 
 def build_watch_window(scanned_at: str, minutes_back: int) -> dict:
@@ -970,6 +1014,12 @@ def alert_title_for_article(article: dict) -> str:
     return f"부정기사 감지 {article_key(article)}"
 
 
+def alert_links(article: dict) -> list[str]:
+    links = [article.get("link"), article.get("_original_url"), article.get("_portal_link")]
+    links.extend(alias["link"] for alias in article_link_aliases(article))
+    return list(dict.fromkeys(link for link in links if link))
+
+
 def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
     """Hand off only verified fresh detections; the delivery worker owns the receipt."""
     path = os.getenv("TELEGRAM_CANDIDATES_PATH")
@@ -980,7 +1030,8 @@ def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
     try:
         candidates = {
             alert_title_for_article(article): {
-                field: article.get(field) for field in ("title", "source", "link", "_original_url")
+                **{field: article.get(field) for field in ("title", "source", "link", "_original_url")},
+                "alias_links": alert_links(article),
             }
             for article in articles
             if (article.get("_alert_freshness") or {}).get("eligible") is True
@@ -1002,7 +1053,8 @@ def notification_already_sent_for_article(article: dict) -> bool:
         legacy_title = f"부정기사 감지 {legacy_article_key(article)}"
         if legacy_title != current_title and notification_already_sent("negative_alert", legacy_title, strict=strict, channel="telegram"):
             return True
-        return negative_alert_link_already_sent(str(article.get("link") or ""), channel="telegram")
+        return any(negative_alert_link_already_sent(link, channel="telegram")
+                   for link in alert_links(article))
     except Exception as error:
         if strict:
             raise
@@ -1124,7 +1176,20 @@ def main() -> None:
         print("Negative watcher skipped: outside active time.")
         return
 
-    articles = collect_recent_company_news(minutes_back, started=started)
+    try:
+        _scan(started, minutes_back)
+    except Exception as exc:
+        # A failed read must not advance the success checkpoint, even when the DB recovers.
+        record_watch_run(scanned_at=scanned_at, minutes_back=minutes_back,
+                         scanned_count=0, negative_count=0, new_negative_count=0,
+                         status="failed", message=f"감시 중단: {type(exc).__name__}. 다음 회차 재조회 예정")
+        raise
+
+
+def _scan(started: datetime, minutes_back: int) -> None:
+    scanned_at = started.isoformat()
+    coverage = WatchCoverage()
+    articles = collect_recent_company_news(minutes_back, started=started, coverage=coverage)
     analyzed_articles, metrics = analyze_watch_articles(articles)
     rss_negative_candidates = direct_negative_articles(analyzed_articles)
     negatives = filter_stale_negative_reexposures(
@@ -1164,42 +1229,25 @@ def main() -> None:
         f"persisted_watch={persisted_watch_count}, new={len(new_negatives)}"
     )
 
-    if not new_negatives:
-        finish_watch_run(
-            scanned_at=scanned_at,
-            minutes_back=minutes_back,
-            scanned_count=len(articles) + len(db_negatives),
-            negative_count=len(all_negatives),
-            new_negative_count=0,
-            status="success",
-            message="no new negative article",
-        )
-        save_state(state)
-        return
-
+    message = "no new negative article"
     if dry_run:
-        finish_watch_run(
-            scanned_at=scanned_at,
-            minutes_back=minutes_back,
-            scanned_count=len(articles) + len(db_negatives),
-            negative_count=len(all_negatives),
-            new_negative_count=len(new_negatives),
-            status="dry_run",
-            message="dry run",
-        )
         print("Dry run: no Telegram alert was sent.")
-        print(build_alert_message(new_negatives, metrics, minutes_back, len(db_negatives)))
-        return
-
-    persist_risk_response_drafts(new_negatives, scanned_at)
-
-    stage_telegram_candidates(new_negatives, scanned_at)
+        if new_negatives:
+            print(build_alert_message(new_negatives, metrics, minutes_back, len(db_negatives)))
+    elif new_negatives:
+        persist_risk_response_drafts(new_negatives, scanned_at)
+        stage_telegram_candidates(new_negatives, scanned_at)
+        message = f"{len(new_negatives)} new candidate(s); see Telegram delivery receipts"
+    else:
+        save_state(state)
+    status, message = ("dry_run", "dry run") if dry_run else coverage.result(message)
     finish_watch_run(
         scanned_at=scanned_at, minutes_back=minutes_back,
         scanned_count=len(articles) + len(db_negatives), negative_count=len(all_negatives),
-        new_negative_count=len(new_negatives), status="success",
-        message=f"{len(new_negatives)} new candidate(s); see Telegram delivery receipts",
+        new_negative_count=len(new_negatives), status=status, message=message,
     )
+    if status == "failed":
+        raise SystemExit(message)
 
 
 if __name__ == "__main__":

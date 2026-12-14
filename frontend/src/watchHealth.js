@@ -49,6 +49,7 @@ export function isEmptyWatchResult(status, message) {
 
 export function watchRunDisplayState(status, message) {
   const statusToken = normalizeWatchToken(status);
+  if (statusToken === "partial") return "일부 실패";
   if (isEmptyWatchResult(status, message) || SUCCESS_STATUSES.has(statusToken)) return "정상";
   if (FAILURE_STATUSES.has(statusToken)) return "실패";
   if (RUNNING_STATUSES.has(statusToken)) return "실행 중";
@@ -103,6 +104,8 @@ export function deriveWatchHealthState({
         : recentRunSuccess || recentWorkflowSuccess ? "ok" : "pending";
   } else if (authoritativeWorkflowFailure || authoritativeRunFailure) {
     status = "fail";
+  } else if (runStatusToken === "partial") {
+    status = runDelay !== null && runDelay > 45 ? "fail" : "warn";
   } else if (recentWorkflowSuccess || recentRunSuccess) {
     status = "ok";
   } else if (delay === null) {

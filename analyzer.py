@@ -741,7 +741,8 @@ def build_classification_contract(article: dict, context: dict | None = None) ->
     )
     feedback_suppressed = bool(
         article.get("_feedback_applied")
-        and context.get("tone") not in {"negative"}
+        and ((article.get("_tone") or article.get("tone") or context.get("tone")) != "negative"
+             or (article.get("_category") or article.get("category") or context.get("category")) != "own")
     )
     alert_eligible = bool(deterministic.get("alert_eligible") and not feedback_suppressed)
     return {

@@ -573,8 +573,12 @@ def fetch_naver_news(
     keyword_category: str = "other",
     strict_query: bool = False,
     display_count: int | None = None,
+    *,
+    raise_on_error: bool = False,
 ) -> list[dict]:
     if not NAVER_CLIENT_ID or not NAVER_CLIENT_SECRET:
+        if raise_on_error:
+            raise RuntimeError("Naver credentials unavailable")
         return []
 
     keyword = keyword or query
@@ -589,6 +593,9 @@ def fetch_naver_news(
     try:
         response = requests.get(url, headers=headers, params=params, timeout=10)
         response.raise_for_status()
+        items = response.json().get("items")
+        if not isinstance(items, list):
+            raise ValueError("Invalid Naver search response")
         return [
             {
                 "title": clean_html(item.get("title", "")),
@@ -607,9 +614,11 @@ def fetch_naver_news(
                 "keyword_strict_query": strict_query,
                 "portal": "naver",
             }
-            for item in response.json().get("items", [])
+            for item in items
         ]
     except Exception as exc:
+        if raise_on_error:
+            raise
         console.print(f"[red]Naver '{query}' 오류:[/] {exc}")
         return []
 
@@ -620,13 +629,23 @@ def fetch_google_news(
     keyword_category: str = "other",
     strict_query: bool = False,
     display_count: int | None = None,
+    *,
+    raise_on_error: bool = False,
 ) -> list[dict]:
     keyword = keyword or query
     encoded = requests.utils.quote(query)
     url = f"https://news.google.com/rss/search?q={encoded}&hl=ko&gl=KR&ceid=KR:ko"
 
     try:
-        feed = feedparser.parse(url, request_headers=RSS_REQUEST_HEADERS)
+        if raise_on_error:
+            # feedparser's URL reader has no per-request timeout.
+            response = requests.get(url, headers=RSS_REQUEST_HEADERS, timeout=10)
+            response.raise_for_status()
+            feed = feedparser.parse(response.content)
+            if not feed.entries and (feed.get("bozo") or not feed.get("version")):
+                raise ValueError("Invalid Google News RSS response")
+        else:
+            feed = feedparser.parse(url, request_headers=RSS_REQUEST_HEADERS)
         return [
             {
                 "title": entry.get("title", ""),
@@ -651,6 +670,8 @@ def fetch_google_news(
             for entry in feed.entries[: max(1, int(display_count or config.ARTICLES_PER_KEYWORD))]
         ]
     except Exception as exc:
+        if raise_on_error:
+            raise
         console.print(f"[red]Google '{query}' 오류:[/] {exc}")
         return []
 
@@ -756,7 +777,8 @@ def extract_rss_entry_content(entry: dict) -> str:
     return ""
 
 
-def fetch_own_press_search_news(limit_per_source: int | None = None, *, reader=None, sources=None) -> list[dict]:
+def fetch_own_press_search_news(limit_per_source: int | None = None, *, reader=None, sources=None,
+                                unavailable: list[str] | None = None) -> list[dict]:
     """Collect own-company articles from publisher search pages.
 
     Portal APIs can miss publisher articles when many broad insurance results
@@ -770,8 +792,9 @@ def fetch_own_press_search_news(limit_per_source: int | None = None, *, reader=N
     seen_links: set[str] = set()
     for source in (OWN_PRESS_SEARCH_SOURCES if sources is None else sources):
         source_count = 0
+        reachable = []
         for query in MANDATORY_OWN_COLLECTION_KEYWORDS:
-            for url in collect_source_search_article_urls(source, query, limit):
+            for url in collect_source_search_article_urls(source, query, limit, reachable=reachable):
                 normalized = normalize_url_for_tracking(url)
                 if normalized in seen_links:
                     continue
@@ -788,10 +811,12 @@ def fetch_own_press_search_news(limit_per_source: int | None = None, *, reader=N
                     break
             if source_count >= limit:
                 break
+        if unavailable is not None and not reachable:
+            unavailable.append(source["name"])
     return articles
 
 
-def collect_source_search_article_urls(source: dict, query: str, limit: int) -> list[str]:
+def collect_source_search_article_urls(source: dict, query: str, limit: int, *, reachable=None) -> list[str]:
     seen: set[str] = set()
     urls: list[str] = []
     for template in source.get("search_url_templates", []):
@@ -799,6 +824,8 @@ def collect_source_search_article_urls(source: dict, query: str, limit: int) -> 
         html, final_url = fetch_article_html(search_url, timeout=8)
         if not html:
             continue
+        if reachable is not None:
+            reachable.append(True)
         base_url = final_url or search_url or source.get("base_url", "")
         for pattern in source.get("article_url_patterns", []):
             for match in re.finditer(pattern, html, re.I):

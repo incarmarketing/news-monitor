@@ -19,6 +19,46 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_portal_first_and_late_publisher_attach_all_links_without_losing_manual_feedback(self):
+        second = {**PORTAL, "link": PORTAL["link"] + "2", "article_hash": "portal2"}
+        response = SimpleNamespace(json=lambda: [PORTAL, second])
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "request", return_value=response):
+            [direct] = supabase_store.resolve_stored_article_aliases([ORIGINAL])
+        self.assertEqual(direct["link"], ORIGINAL["link"])
+        self.assertEqual({a["link"] for a in direct["articleAliases"]}, {PORTAL["link"], second["link"]})
+        correction = supabase_store.feedback_index_key("hash", "portal2")
+        self.assertTrue(supabase_store.apply_classification_feedback(direct, {correction: {"tone": "neutral"}}))
+        self.assertFalse(direct["alert_eligible"])
+
+    def test_registry_outweighs_timestamp_and_edited_headline_but_not_conflicting_publishers(self):
+        old = {**PORTAL, "title": "수정 전 제목", "pub_date": "2026-11-26T01:00:00Z"}
+        canonical = {**ORIGINAL, "article_hash": "a" * 64, "stored_aliases": [{"link": old["link"]}]}
+        self.assertEqual(article_aliases.collapse_portal_article_aliases([old, canonical])[0]["title"], ORIGINAL["title"])
+        other = {**canonical, "link": canonical["link"] + "2"}
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([old, canonical, other])), 3)
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "request", side_effect=[
+                    SimpleNamespace(json=lambda: []), SimpleNamespace(json=lambda: [{"parent":"a" * 64}]),
+                    SimpleNamespace(json=lambda: [canonical])]):
+            [resolved] = supabase_store.resolve_stored_article_aliases([old])
+        self.assertEqual(resolved["link"], ORIGINAL["link"])
+        self.assertEqual(resolved["title"], ORIGINAL["title"])
+
+    def test_short_title_and_quote_cutoff_need_close_time_and_unique_original(self):
+        collapse = article_aliases.collapse_portal_article_aliases
+        title = "[인사] 인카금융서비스"
+        direct = {**ORIGINAL, "title": title}
+        rss = {**PORTAL, "title": title + " - 한국금융신문", "pub_date":"2026-11-29T15:00:01Z"}
+        self.assertEqual(len(collapse([rss, direct])), 1)
+        self.assertEqual(len(collapse([rss, {**direct, "pub_date": "2026-11-29T15:00:11Z"}])), 2)
+        cut = "삼성생명 급락 딛고 반등, 인카금융서비스 3.66%"
+        direct = {**ORIGINAL, "title": cut}
+        rss = {**PORTAL, "title": cut + " '하락'"}
+        self.assertEqual(len(collapse([rss, direct])), 1)
+        self.assertEqual(len(collapse([rss, direct, {**rss, "title":cut+" '반등'", "link":rss["link"]+"2"}])), 3)
+        self.assertEqual(len(collapse([rss, {**direct,"title":cut.replace("3.66", "3.67")}])), 2)
+
     def test_fins_watch_and_daily_use_one_identity_and_keep_old_link(self):
         daily = {"source": "보험매일", "title": "피델리티는 현대해상, 머스트는 인카금융…보험株 주목하는 기관들",
                  "link": "https://www.fins.co.kr/news/articleView.html?idxno=110948",
@@ -126,7 +166,8 @@ class ArticleAliasTests(unittest.TestCase):
         self.assertEqual(len(article_aliases.collapse_portal_article_aliases([original, {**portal, "source": "보험매일"}])), 2)
         with patch.object(supabase_store, "is_enabled", return_value=True), patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [original])) as request:
             self.assertEqual(supabase_store.resolve_stored_article_aliases([portal])[0]["link"], original["link"])
-        self.assertIn("title.eq.", request.call_args.args[1])
+        self.assertIn("pub_date.gte.2026-11-29T12:18:00", request.call_args.args[1])
+        self.assertIn("&raw->>_duplicate_of=is.null", request.call_args.args[1])
 
     def test_full_publisher_headline_needs_two_matching_metadata_signals(self):
         title = FULL_TITLE
@@ -157,8 +198,8 @@ class ArticleAliasTests(unittest.TestCase):
             saved = supabase_store.resolve_stored_article_aliases([portal])
         self.assertEqual(saved[0]["link"], original["link"])
         self.assertEqual(saved[0]["article_hash"], original["article_hash"])
-        self.assertIn("pub_date.gte.2026-11-24T21:40:00", request.call_args.args[1])
-        self.assertIn("pub_date.lt.2026-11-24T21:43:00", request.call_args.args[1])
+        self.assertIn("pub_date.gte.2026-11-24T18:41:00", request.call_args.args[1])
+        self.assertIn("pub_date.lt.2026-11-25T00:42:00", request.call_args.args[1])
 
     def test_actual_29_character_case_prefers_original_and_full_headline(self):
         before = copy.deepcopy([PORTAL, ORIGINAL])

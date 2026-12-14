@@ -2,9 +2,7 @@ import { displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publish
 
 const TRUNCATED = /(?:\.{3}|…)\s*$/;
 const MIN_PREFIX_LENGTH = 24;
-const LONG_EXACT_TITLE_LENGTH = 32;
-const MONTHLY_SHARE = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\].{1,90}\d+(?:\.\d+)?%/;
-const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
 
 function isArticleLink(value) {
@@ -24,7 +22,14 @@ function publicationTimestamp(row) {
   return Number.isFinite(stamp) ? stamp : null;
 }
 
-const nearbyTime = (a, b, exact = false) => a === null || b === null || Math.abs(a - b) < (exact ? 30 * 60000 : 60000);
+function sameEdition(a, b) {
+  if (a.stamp === null || b.stamp === null) return a.normalized.length >= 20;
+  const delta = Math.abs(a.stamp - b.stamp);
+  if (a.normalized.length < 20) return a.prefix.length >= 8 && delta <= 5000;
+  const series = /[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]/.test(a.title + b.title);
+  const monthly = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\]/.test(a.normalized);
+  return delta < (!series && (a.stamp < b.stamp || monthly) ? 180 : 30) * 60000;
+}
 
 // Match a publication number only on its publisher's exact article path.
 export function indexedPublisherKey(link) {
@@ -66,25 +71,38 @@ function collapsePublisherCopies(rows) {
 
 export function collapsePortalArticleAliases(rows) {
   rows = collapsePublisherCopies(rows);
+  const registered = new Map();
+  for (const row of rows) {
+    if (!row.articleAliases?.length || !isArticleLink(row.link) || isPublisherPortal(row.link)) continue;
+    for (const alias of row.articleAliases) {
+      if (!alias.link || !isPublisherPortal(alias.link)) continue;
+      const conflict = registered.has(alias.link) && registered.get(alias.link) !== row.link;
+      registered.set(alias.link, conflict ? null : row.link);
+    }
+  }
+  const removed = new Set();
   const groups = new Map();
   for (const row of rows) {
+    if (registered.has(row.link)) {
+      if (registered.get(row.link)) removed.add(row);
+      continue;
+    }
     if (!row.source || row.source === UNKNOWN_PUBLISHER || isPublisherPortal(row.source)
       || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || "") || !isArticleLink(row.link)) continue;
     const title = displayHeadline(row);
     const stamp = publicationTimestamp(row);
     const entry = { row, title, normalized: normalize(title), prefix: prefix(title), truncated: TRUNCATED.test(title), stamp, minute: stamp === null ? null : Math.floor(stamp / 60000) };
-    if (entry.normalized.length < 20) continue;
+    if (entry.normalized.length < 8) continue;
     const key = JSON.stringify([row.date, row.source]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(entry);
   }
   const replacements = new Map();
-  const removed = new Set();
   for (const entries of groups.values()) {
     if (entries.every(entry => isPublisherPortal(entry.row.link))) {
       const variants = new Map();
       for (const entry of entries) {
-        if (entry.truncated || entry.minute === null) continue;
+        if (entry.truncated || entry.minute === null || entry.normalized.length < 20) continue;
         const key = JSON.stringify([entry.minute, entry.normalized]);
         if (!variants.has(key)) variants.set(key, []);
         variants.get(key).push(entry);
@@ -104,10 +122,16 @@ export function collapsePortalArticleAliases(rows) {
     }
     const exact = new Map();
     const timed = new Map();
+    const quoted = new Map();
     for (const entry of entries.filter(item => !isPublisherPortal(item.row.link))) {
       if (!entry.truncated) {
         if (!exact.has(entry.normalized)) exact.set(entry.normalized, []);
         exact.get(entry.normalized).push(entry);
+      }
+      if (entry.stamp !== null && entry.prefix.length >= 16) {
+        const key = entry.stamp + ":" + entry.normalized;
+        if (!quoted.has(key)) quoted.set(key, []);
+        quoted.get(key).push(entry);
       }
       if (entry.minute !== null && entry.prefix.length >= MIN_PREFIX_LENGTH) {
         const key = `${entry.minute}:${Number(entry.truncated)}:${entry.prefix.slice(0, MIN_PREFIX_LENGTH)}`;
@@ -119,10 +143,13 @@ export function collapsePortalArticleAliases(rows) {
     for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
       // Complete, long headlines plus one unique publisher original can survive delayed RSS indexing.
       const complete = portal.truncated ? [] : (exact.get(portal.normalized) || []);
-      const candidates = new Set(complete.filter(original => nearbyTime(portal.stamp, original.stamp, portal.normalized.length >= LONG_EXACT_TITLE_LENGTH)));
-      if (!candidates.size && complete.length === 1 && MONTHLY_SHARE.test(portal.normalized)) {
-        const delay = portal.stamp - complete[0].stamp;
-        if (delay > 0 && delay < 3 * 3600000) candidates.add(complete[0]);
+      if (complete.length > 1) continue;
+      const candidates = new Set(complete.filter(original => sameEdition(portal, original)));
+      if (!portal.truncated && portal.stamp !== null) {
+        for (const quote of portal.normalized.matchAll(/['"]/g)) {
+          const key = portal.stamp + ":" + portal.normalized.slice(0, quote.index).trimEnd();
+          for (const original of quoted.get(key) || []) candidates.add(original);
+        }
       }
       if (portal.minute !== null && portal.prefix.length >= MIN_PREFIX_LENGTH) {
         // Minute-rounded publisher times can straddle an RSS timestamp's minute boundary.
@@ -130,7 +157,7 @@ export function collapsePortalArticleAliases(rows) {
           for (const original of timed.get(`${minute}:${Number(!portal.truncated)}:${portal.prefix.slice(0, MIN_PREFIX_LENGTH)}`) || []) {
             const shorter = portal.truncated ? portal : original;
             const longer = portal.truncated ? original : portal;
-            if (nearbyTime(portal.stamp, original.stamp) && longer.prefix.startsWith(shorter.prefix)) candidates.add(original);
+            if (Math.abs(portal.stamp - original.stamp) < 60000 && longer.prefix.startsWith(shorter.prefix)) candidates.add(original);
             if (candidates.size > 1) break;
           }
           if (candidates.size > 1) break;
@@ -144,7 +171,7 @@ export function collapsePortalArticleAliases(rows) {
     for (const [original, portals] of matches) {
       // A truncated original must not join two distinct follow-up headlines.
       const fullTitles = new Set(portals.filter(item => !item.truncated).map(item => item.normalized));
-      if (original.truncated && fullTitles.size !== 1) continue;
+      if (fullTitles.size > 1 || (original.truncated && !fullTitles.size)) continue;
       const aliases = new Map();
       for (const { row } of [original, ...portals]) {
         for (const alias of [...(row.articleAliases || []), ...(row === original.row ? [] : [{ articleHash: row.articleHash || row.id || "", link: row.link }])]) {
