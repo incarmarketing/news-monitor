@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import google.generativeai as genai
+import issue_events
 import publisher_identity
 from article_aliases import cached_full_headline, collapse_portal_article_aliases
 from article_quality import is_non_article_result
@@ -833,7 +834,11 @@ def edition_story_view(row: dict) -> dict:
     title = full or publisher_identity.display_headline(row)
     if row.get("_late_publication"):
         title = f"[추가 확인 {row['_late_publication']}] {title}"
-    return {"link": row["link"], "title": title, "related": row.get("_cluster_size") or 1,
+    same = row.get("_same_story") or []
+    related = sum(int(item.get("_cluster_size") or 1) for item in [row, *same])
+    return {"link": row["link"], "title": title, "related": related,
+            "same_story": [{"link": item.get("link") or "", "title": publisher_identity.display_headline(item),
+                            "source": report_source_label(item)} for item in same],
             "source": report_source_label(row), "own": edition_own(row),
             "own_negative": edition_own_negative(row),
             "category": CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),
@@ -879,7 +884,7 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
                 article.get("_report_id") not in refs, -int(article.get("_score") or 0))
         ranked.append((rank, article, title, own))
 
-    picked, further = [], []
+    ordered = []
     seen_links, seen_titles, seen_series = set(), set(), set()
     for _, article, title, own in sorted(ranked, key=lambda item: item[0]):
         key = re.sub(r"[^\w]", "", title).casefold()
@@ -888,6 +893,17 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
             continue
         seen_links.add(link)
         seen_titles.add(key)
+        ordered.append((article, title, own))
+
+    # One report rewritten by several outlets is one story: the best-ranked copy represents it and
+    # the other outlets are listed under it instead of taking further priority slots.
+    leads = {id(group[0]): group[1:] for group in issue_events.group_same_events([row[0] for row in ordered])}
+    picked, further = [], []
+    for article, title, own in ordered:
+        if id(article) not in leads:
+            continue
+        if leads[id(article)]:
+            article = {**article, "_same_story": leads[id(article)]}
         series = _EDITION_SERIES.match(title)
         series_key = (article.get("source"), series[1].casefold()) if series else None
         if len(picked) < limit and (own or not series_key or series_key not in seen_series):

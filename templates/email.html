@@ -42,6 +42,7 @@ a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offs
 .category{color:var(--muted)}.category.own{color:var(--brand)}
 .copy{min-width:0;overflow-wrap:anywhere;word-break:keep-all}.headline{font-size:16px;line-height:1.45}
 .byline,.related{font-size:13px;font-weight:550}.byline::before{content:"["}.byline::after{content:"]"}.related{color:var(--muted);white-space:nowrap}
+.same-story{list-style:none;margin:-3px 0 7px 98px;padding:0 0 0 10px;border-left:2px solid var(--line,#d8d8d8);display:grid;gap:3px}.same-story li{min-width:0}.same-story a{display:block;color:var(--muted);font-size:13px;line-height:1.35;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.same-story a:hover{color:inherit;text-decoration:underline}
 .desk{border-left:1px solid var(--line);padding-left:20px;min-width:0}.desk section+section{margin-top:22px}
 .desk h2{border-top:1px solid var(--ink);padding:6px 0}.bar-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(24px,.8fr) 3.2em;gap:7px;min-height:30px;border-bottom:1px solid var(--line);font-size:14px}
 .bar-row span{overflow-wrap:anywhere}.bar-row b{text-align:right}.bar{height:5px;background:#e6eaf0;overflow:hidden;border-radius:2px}.bar i{display:block;height:100%;background:var(--brand)}
@@ -56,7 +57,7 @@ a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offs
   .counts{margin:12px 0 14px;padding:7px 0}.counts dt{font-size:11px}.counts dd{font-size:16px}.counts dd small{font-size:10px}
   .report-grid{display:block}.section-head h2,.desk h2{font-size:16px}.section-head small{font-size:11px}
   .news-row{grid-template-columns:23px 34px minmax(0,1fr);gap:6px;padding:7px 0}.labels{font-size:11px}.headline{font-size:15px}
-  .byline,.related{font-size:12px}.desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:0;padding:0;margin-top:18px}
+  .byline,.related{font-size:12px}.same-story{margin-left:63px}.same-story a{font-size:12px}.desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:0;padding:0;margin-top:18px}
   .desk section+section{margin:0}.bar-row{grid-template-columns:minmax(0,1fr) minmax(12px,.35fr) auto;gap:4px;font-size:12px}
 }
 @page{size:A4 landscape;margin:10mm 12mm}
@@ -68,7 +69,7 @@ a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offs
   .report-grid{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr);gap:5mm}.desk{padding-left:4mm}.desk section+section{margin-top:4mm}
   .section-head,.desk h2{padding:1mm 0}.section-head h2,.desk h2{font-size:11pt}.section-head small{font-size:8pt}
   .news-row{grid-template-columns:5mm 16mm minmax(0,1fr);gap:2mm;padding:1mm 0;min-height:7mm}.serial{font-size:9pt}
-  .labels{flex-direction:row;gap:1mm;font-size:8pt}.tone{padding:0 .8mm}.copy,.headline{font-size:10.5pt;line-height:1.28}.byline,.related{font-size:8.5pt}
+  .labels{flex-direction:row;gap:1mm;font-size:8pt}.tone{padding:0 .8mm}.copy,.headline{font-size:10.5pt;line-height:1.28}.byline,.related{font-size:8.5pt}.same-story{margin:0 0 1mm 21mm;gap:.5mm}.same-story a{font-size:8.5pt}
   .bar-row{min-height:6mm;font-size:9pt}.folio{margin-top:2mm;padding-top:1mm;font-size:8pt}.stories li,.desk section{break-inside:avoid}
 }
 </style>{% include "mobile-report-actions.html" %}</head>
@@ -91,8 +92,11 @@ a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offs
         <a class="news-row" data-story="{{ loop.index }}"{% if loop.index<=cover_count %} data-cover="true"{% endif %} href="{{ a.link }}" target="_blank" rel="noopener noreferrer">
           <span class="serial">{{ "%02d"|format(loop.index) }}</span>{% if loop.first %}<span class="telegram-only lead-kicker">대표 기사</span>{% endif %}
           <span class="labels"><span class="tone {{ 'direct-risk' if a.own_negative else 'caution' if a.tone=='주의' else 'positive' if a.tone=='긍정' else '' }}">{{ a.tone }}</span><span class="category {{ 'own' if a.own else '' }}">{{ '당사' if a.own else a.category }}</span></span>
-          <span class="copy"><span class="byline">{{ a.source }}</span> <b class="headline">{{ a.title }}</b>{% if a.related|int>1 %} <small class="related">· 관련 {{ a.related }}건</small>{% endif %}</span>
-        </a></li>{% endfor %}</ol>{% else %}<p class="empty">분석 구간 내 우선 확인 기사가 없습니다.</p>{% endif %}
+          <span class="copy"><span class="byline">{{ a.source }}</span> <b class="headline">{{ a.title }}</b>{% if a.related|int>1 %} <small class="related">· {{ '같은 보도' if a.same_story else '관련' }} {{ a.related }}건</small>{% endif %}</span>
+        </a>{% if a.same_story %}
+        <ul class="same-story report-only" aria-label="같은 보도 다른 매체">{% for s in a.same_story %}
+          <li><a href="{{ s.link }}" target="_blank" rel="noopener noreferrer"><span class="byline">{{ s.source }}</span> {{ s.title }}</a></li>{% endfor %}
+        </ul>{% endif %}</li>{% endfor %}</ol>{% else %}<p class="empty">분석 구간 내 우선 확인 기사가 없습니다.</p>{% endif %}
     </section>
     <aside class="desk report-only">
       {% set groups=[('당사',metrics.by_category.own,'own'),('정책',metrics.by_category.regulation,'reg'),('GA/보험',market_count,'market'),('스폰서십',metrics.by_category.sponsorship,'spon')] %}

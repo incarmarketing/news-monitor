@@ -48,3 +48,19 @@ test("recurring market summaries and old re-exposures do not become one new even
   const release = "DB손해보험, 교통·환경챌린지 8기 데모데이 개최";
   assert.equal(same(article(release), article(release, { date: "2026-11-01" })), false);
 });
+
+// Shared with tests/test_issue_events.py so the report (Python) and dashboard (JS) group the same way.
+import fs from "node:fs";
+const fixture = JSON.parse(fs.readFileSync(new URL("../../tests/fixtures/issue_event_pairs.json", import.meta.url), "utf8"));
+const dated = (title, date = fixture.default_date) => article(title, { date });
+for (const [a, b] of fixture.together) test(`shared fixture keeps one report together: ${a}`, () => {
+  assert.equal(same(dated(a), dated(b)), true);
+  assert.equal(same(dated(b), dated(a)), true);
+});
+for (const [a, b] of fixture.distinct) test(`shared fixture keeps different reports apart: ${a}`, () => {
+  assert.equal(same(dated(a), dated(b)), false);
+  assert.equal(same(dated(b), dated(a)), false);
+});
+for (const [[a, da], [b, db]] of fixture.distinct_dated) test(`an announcement days later is a new report: ${b}`, () => {
+  assert.equal(same(dated(a, da), dated(b, db)), false);
+});

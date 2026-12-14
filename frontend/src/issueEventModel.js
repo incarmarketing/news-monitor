@@ -22,10 +22,15 @@ const actionRules = [
   ["commission-cap", /수수료.{0,7}(?:한도|상한)|지급한도|사업비.{0,6}공시/],
   ["1200", /1200\s*%|1200\s*룰/], ["installment", /분급|이연.?수당/],
   ["recruiting", /정착지원금|스카우트|리쿠르팅/], ["partnership", /협약|MOU|제휴/],
-  ["donation", /후원|기부|사회공헌/], ["performance", /실적|매출|순이익|순익|손익|CSM/i],
+  ["donation", /후원|기부|사회공헌|성금|기탁|나눔|이웃돕기|봉사/], ["performance", /실적|매출|순이익|순익|손익|CSM/i],
   ["award", /수상|어워즈|인증|지속가능성|등급.{0,4}획득/],
   ["product", /출시|신상품|특약|배타적사용권/], ["seminar", /토론회|설명회|세미나|포럼/],
 ];
+const riskActions = new Set(["fraud", "arrest", "admission", "sanction"]);
+// A negative story must never be folded into a routine announcement of the same company.
+const riskWords = /논란|의혹|피해|소송|분쟁|횡령|유출|적자|손실|부실|불완전판매|민원|반발|우려|그늘|리스크|하락|급락|휴지조각|행방묘연|날려|날리|무담보|차입|고발|기소|징계|해고|갑질|폭로/;
+// Personnel and notice briefs name different people under one template; never merge them by anchor.
+const notice = /^\s*\[(?:프로필|인사|부고|동정|포토|게시판|오늘의[^\]]*)\]/;
 const generic = new Set(("보험 금융 서비스 보험업계 보험사 보험설계사 설계사 대리점 보험대리점 법인보험대리점 GA 업계 시장 소비자 보호 강화 확대 지원 관련 기준 관리 판매 상품 실적 규제 정책 회사 기업 대표 최근 오늘 이번 지난 국내 전체 분석 공시 기사 보도 뉴스 생명보험 손해보험 금융위 금융위원회 금감원 금융감독원 금융당국 발표 추진 시행 개편 제도 논란 우려 성장 최대 역대 신규 올해 내년 내일부터 다음달 부터 대한 위한 통해 한다 했다 된다 나선다 늘린다 1위 2위 3위 기자 종합 단독 속보 영상 뉴스픽 팩트체크").toLowerCase().split(" "));
 const day = 86400000;
 const evidenceCache = new WeakMap();
@@ -73,6 +78,8 @@ export function issueEventEvidence(article = {}) {
     series: series ? [normalizeTitle(series[1]), series[2]].join(":") : "",
     timestamp: Number.isFinite(timestamp) ? timestamp : null,
     truncated: /(?:\.{3}|…)\s*$/.test(headline),
+    risk: [...actions].some(key => riskActions.has(key)) || riskWords.test(headline),
+    notice: notice.test(headline),
   };
   evidenceCache.set(article, evidence);
   return evidence;
@@ -106,6 +113,12 @@ export function sameIssueEvent(a, b) {
       [...a.facts].some(value => /[억조]$/.test(value) && b.facts.has(value))) {
     const target = /[가-힣a-z]{2,}(?:채널|사업단|사업부|프로젝트|펀드|플랫폼|리조트|개발사업)$/;
     if ([...a.tokens, ...b.tokens].some(token => target.test(token) && a.compact.includes(token) && b.compact.includes(token))) return true;
+  }
+  // Several outlets rewrite one company announcement under different headlines. Only a single
+  // named company, no risk wording, and a shared headline anchor (amount, place, count) qualify.
+  if (age !== null && age <= 2 && a.named.size === 1 && b.named.size === 1 && sharedNamed === 1
+      && !a.risk && !b.risk && !a.brand && !a.notice && !b.notice) {
+    if ((commonCount(a.actions, b.actions) && (sharedFacts || shared)) || shared >= 2) return true;
   }
   // A topic or company alone is only a search bucket, never proof of the same event.
   if (age === null || age > 3 || !commonCount(a.actions, b.actions)) return false;
