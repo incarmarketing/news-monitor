@@ -22,7 +22,7 @@ import ai_fallback
 import analyzer
 import classification_normalizer
 import gemini_helper
-from article_aliases import collapse_portal_article_aliases
+from article_aliases import article_link_aliases, collapse_portal_article_aliases, indexed_article_url
 
 BASE_DIR = Path(__file__).parent
 PUBLIC_DIR = BASE_DIR / "public"
@@ -93,6 +93,16 @@ def load_daily_archives() -> list[dict]:
     return archiver.load_all_archives()
 
 
+def _publisher_alias_fields(row: dict) -> dict:
+    # A merged DB row is the only copy available on the next static rebuild.
+    aliases = article_link_aliases(row)
+    if not aliases:
+        return {}
+    key = indexed_article_url(row.get("link"))
+    matches = [alias for alias in aliases if key and indexed_article_url(alias["link"]) == key]
+    return {"articleAliases": matches} if matches else {}
+
+
 def build_articles(archives: list[dict]) -> list[dict]:
     supabase_articles = load_supabase_articles()
     if supabase_articles:
@@ -141,6 +151,7 @@ def build_archive_articles(archives: list[dict]) -> list[dict]:
                     "risk": supabase_store.article_risk_level(article, metrics),
                     "title": title,
                     "link": link,
+                    **_publisher_alias_fields(article),
                     "source": publisher_identity.resolve_publisher(article)["name"],
                     "keyword": article.get("keyword", ""),
                     "summary": article_summary(article, category, tone),
@@ -536,6 +547,7 @@ def _dashboard_rows(rows: list[dict]) -> list[dict]:
                 "risk": supabase_store.article_risk_level(row),
                 "title": row.get("title", ""),
                 "link": row.get("link", ""),
+                **_publisher_alias_fields(row),
                 "source": publisher_identity.resolve_publisher(row)["name"],
                 "keyword": row.get("keyword", ""),
                 "summary": article_summary(row, category, tone),
@@ -1103,7 +1115,8 @@ def build_public_core_article_snapshot(
 ) -> dict:
     payload = dict(existing) if isinstance(existing, dict) else {}
     public_articles = [
-        {field: row.get(field) for field in PUBLIC_ARTICLE_FIELDS if row.get(field) is not None}
+        {field: row[field] for field in PUBLIC_ARTICLE_FIELDS if row.get(field) is not None}
+        | _publisher_alias_fields(row)
         for row in articles[:PUBLIC_CORE_ARTICLE_LIMIT]
         if isinstance(row, dict) and row.get("title")
     ]

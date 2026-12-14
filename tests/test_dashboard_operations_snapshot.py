@@ -8,6 +8,28 @@ import dashboard_builder
 
 
 class DashboardOperationsSnapshotTests(unittest.TestCase):
+    def test_merged_publisher_keeps_legacy_link_when_only_canonical_row_is_loaded(self) -> None:
+        link = "https://www.fins.co.kr/news/articleView.html?idxno=110948"
+        alias = {"articleHash": "watch-copy", "link": link.replace("https:", "http:")}
+        article = {
+            "article_hash": "scheduled-copy", "report_date": "2026-12-14", "report_slot": "13",
+            "title": "피델리티는 현대해상, 머스트는 인카금융…보험株 주목하는 기관들",
+            "source": "보험매일", "link": link, "category": "own", "tone": "caution",
+            "own_mentioned": True, "articleAliases": [
+                {**alias, "memo": "private"}, alias,
+                {"articleHash": "other", "link": link.replace("110948", "110949")},
+            ],
+        }
+        with patch("dashboard_builder.supabase_store.load_classification_feedback_index", return_value={}):
+            archived = dashboard_builder.build_archive_articles([{"date": "2026-12-14", "articles": [dict(article)]}])
+        stored = dashboard_builder._dashboard_rows([article])
+        for rows in (stored, archived, [article]):
+            [item] = dashboard_builder.build_public_core_article_snapshot({}, rows)["articles"]
+            self.assertEqual(item["link"], link)
+            self.assertEqual(item["articleAliases"], [alias])
+        self.assertEqual(stored[0]["articleAliases"], [alias])
+        self.assertEqual(archived[0]["articleAliases"], [alias])
+
     def test_public_snapshot_replaces_old_charity_labels_with_current_db_classification(self) -> None:
         identity = {
             "article_hash": "charity-article", "report_date": "2026-12-07",
