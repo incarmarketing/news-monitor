@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,6 +11,196 @@ import setup_cronjob_org
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class SchedulerHandoverTests(unittest.TestCase):
+    now = datetime(2026, 12, 14, 7, 23, tzinfo=timezone.utc)
+
+    def setUp(self):
+        self.env = patch.dict(os.environ, {"CRONJOB_API_KEY": "test", "SCHEDULER_TARGET": "keep",
+                                           "SUPABASE_URL": "https://db.invalid", "SUPABASE_PUBLISHABLE_KEY": "pk"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        healthy = patch.object(setup_cronjob_org, "check_health", return_value={"ok": True})
+        healthy.start()  # tests never reach the network; one test overrides this below
+        self.addCleanup(healthy.stop)
+        self.schedules = [
+            {"title": spec.title, "url": setup_cronjob_org.github_dispatch_url(spec.workflow),
+             "jobId": i, "enabled": True} for i, spec in enumerate(setup_cronjob_org.specs())
+        ]
+        self.schedules.append({"title": "other", "url": "https://other.invalid", "jobId": 6, "enabled": True})
+        self.schedules.append({"title": setup_cronjob_org.HEALTH_TITLE, "url": setup_cronjob_org.health_url(),
+                               "jobId": 7, "enabled": True})
+        self.receipt = []
+        self.ticks = [{"expected_at": (self.now - timedelta(minutes=m)).isoformat(), "status": "success",
+                       "details": {"mode": "observe"}} for m in (3, 13)]
+
+    def ledger(self, params, row=None):
+        if row:
+            self.receipt = [row]
+        if "order" in params:
+            return self.ticks
+        if "last_seen_at" in params:
+            return [{"run_key": "previous-dispatch"}]
+        return self.receipt
+
+    def toggle(self, api_key, job_id, enabled):
+        self.schedules[job_id]["enabled"] = enabled
+
+    def test_switch_requires_two_fresh_ticks_before_touching_external_jobs(self):
+        self.ticks[0]["status"] = "failed"
+        with patch.object(setup_cronjob_org, "ledger", side_effect=self.ledger), \
+                patch.object(setup_cronjob_org, "list_jobs") as read:
+            with self.assertRaisesRegex(RuntimeError, "observation"):
+                setup_cronjob_org.change_owner(True, self.now)
+            with self.assertRaisesRegex(RuntimeError, "minutes"):
+                setup_cronjob_org.change_owner(True, self.now.replace(minute=30))
+            read.assert_not_called()
+
+    def test_verified_pause_survives_daily_sync_and_can_be_reversed(self):
+        with patch.object(setup_cronjob_org, "ledger", side_effect=self.ledger), \
+                patch.object(setup_cronjob_org, "list_jobs", return_value=self.schedules), \
+                patch.object(setup_cronjob_org, "load_dotenv"), \
+                patch.object(setup_cronjob_org, "sync_external") as sync, \
+                patch.object(setup_cronjob_org, "check_health") as health, \
+                patch.object(setup_cronjob_org, "ensure_health_job") as monitor, \
+                patch.object(setup_cronjob_org, "set_enabled", side_effect=self.toggle):
+            setup_cronjob_org.change_owner(True, self.now)
+            health.assert_called_once()
+            self.assertTrue(setup_cronjob_org.supabase_primary())
+            self.assertEqual([job["enabled"] for job in self.schedules], [False] * 6 + [True, True])
+            setup_cronjob_org.main()
+            sync.assert_not_called()
+            monitor.assert_called_once()
+            setup_cronjob_org.change_owner(False, self.now)
+            self.assertFalse(setup_cronjob_org.supabase_primary())
+            self.assertTrue(all(job["enabled"] for job in self.schedules))
+            setup_cronjob_org.main()
+            sync.assert_called_once()
+
+    def test_partial_pause_is_rolled_back_without_recording_a_handover(self):
+        def interrupt(api_key, job_id, enabled):
+            self.toggle(api_key, job_id, enabled)
+            if job_id == 2 and not enabled:
+                raise setup_cronjob_org.requests.Timeout()
+        with patch.object(setup_cronjob_org, "ledger", side_effect=self.ledger), \
+                patch.object(setup_cronjob_org, "list_jobs", return_value=self.schedules), \
+                patch.object(setup_cronjob_org, "set_enabled", side_effect=interrupt):
+            with self.assertRaises(setup_cronjob_org.requests.Timeout):
+                setup_cronjob_org.change_owner(True, self.now)
+        self.assertTrue(all(job["enabled"] for job in self.schedules))
+        self.assertFalse(self.receipt)
+
+    def test_handover_needs_a_passing_independent_health_monitor(self):
+        url = self.schedules[0]["url"]
+        for monitor_enabled, healthy in ((False, True), (True, False)):
+            self.schedules[7]["enabled"] = monitor_enabled
+            check = patch.object(setup_cronjob_org, "check_health",
+                                 side_effect=None if healthy else RuntimeError("Scheduler health is not passing"))
+            with patch.object(setup_cronjob_org, "ledger", side_effect=self.ledger), \
+                    patch.object(setup_cronjob_org, "list_jobs", return_value=self.schedules), \
+                    patch.object(setup_cronjob_org, "set_enabled", side_effect=self.toggle) as toggle, check:
+                with self.assertRaisesRegex(RuntimeError, "health"):
+                    setup_cronjob_org.change_owner(True, self.now)
+                toggle.assert_not_called()
+        self.assertTrue(all(job["enabled"] for job in self.schedules[:6]))
+        self.assertEqual(self.schedules[0]["url"], url)
+        self.assertFalse(self.receipt)
+
+    def test_unreadable_receipt_never_leaves_both_schedulers_off(self):
+        def unreadable(params, row=None):
+            if row is None and params.get("run_key") == f"eq.{setup_cronjob_org.HANDOVER}":
+                raise setup_cronjob_org.requests.ConnectionError()
+            return self.ledger(params, row)
+        with patch.object(setup_cronjob_org, "ledger", side_effect=unreadable), \
+                patch.object(setup_cronjob_org, "list_jobs", return_value=self.schedules), \
+                patch.object(setup_cronjob_org, "check_health"), \
+                patch.object(setup_cronjob_org.time, "sleep"), \
+                patch.object(setup_cronjob_org, "set_enabled", side_effect=self.toggle):
+            with self.assertRaisesRegex(RuntimeError, "restored"):
+                setup_cronjob_org.change_owner(True, self.now)
+            self.assertTrue(all(job["enabled"] for job in self.schedules[:6]))
+            for job in self.schedules[:6]:
+                job["enabled"] = False
+            with self.assertRaisesRegex(RuntimeError, "left enabled"):
+                setup_cronjob_org.change_owner(False, self.now)
+            self.assertTrue(all(job["enabled"] for job in self.schedules[:6]))
+
+    def test_daily_check_fails_loudly_when_both_schedulers_dispatch(self):
+        self.receipt = [{"status": "success", "provider": "cron_job_org", "job_type": "watchdog"}]
+        with patch.object(setup_cronjob_org, "ledger", side_effect=self.ledger), \
+                patch.object(setup_cronjob_org, "list_jobs", return_value=self.schedules), \
+                patch.object(setup_cronjob_org, "load_dotenv"), \
+                patch.object(setup_cronjob_org, "ensure_health_job") as monitor, \
+                patch.object(setup_cronjob_org, "set_enabled") as toggle:
+            with self.assertRaisesRegex(RuntimeError, "both|enabled"):
+                setup_cronjob_org.main()
+            monitor.assert_called_once()
+            toggle.assert_not_called()
+
+    def test_retired_disabled_jobs_do_not_block_a_handover(self):
+        retired = {"title": "Old Negative Watch", "url": self.schedules[0]["url"], "jobId": 99, "enabled": False}
+        with patch.object(setup_cronjob_org, "list_jobs", return_value=[*self.schedules, retired]):
+            self.assertEqual(setup_cronjob_org.owned_jobs("test"), {i: True for i in range(6)})
+        with patch.object(setup_cronjob_org, "list_jobs", return_value=[*self.schedules, {**retired, "enabled": True}]):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected"):
+                setup_cronjob_org.owned_jobs("test")
+
+    def test_unknown_jobs_using_the_same_dispatch_url_prevent_automatic_pause(self):
+        with patch.object(setup_cronjob_org, "list_jobs", return_value=[*self.schedules, self.schedules[0]]):
+            with self.assertRaisesRegex(RuntimeError, "duplicate"):
+                setup_cronjob_org.owned_jobs("test")
+
+
+class HealthMonitorTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {"SUPABASE_URL": "https://db.invalid/", "SUPABASE_PUBLISHABLE_KEY": "pk",
+                                           "CRONJOB_API_KEY": "cron", "CRON_DISPATCH_TOKEN": "gh"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_monitor_calls_read_only_health_with_the_watchdog_header_shape(self):
+        job = setup_cronjob_org.health_payload()["job"]
+        self.assertTrue(job["enabled"])
+        self.assertEqual(job["url"], "https://db.invalid/functions/v1/trigger-news-collection")
+        self.assertEqual(json.loads(job["extendedData"]["body"]), {"action": "health"})
+        self.assertEqual(set(job["extendedData"]["headers"]), {"apikey", "Content-Type"})
+        self.assertEqual(job["notification"]["onFailure"], True)
+        self.assertEqual(job["notification"]["onFailureCount"], 2)
+        self.assertFalse(job["notification"]["onSuccess"])
+        # Never on a dispatch minute or inside the :05-:06 recovery dispatch.
+        self.assertTrue(all(m % 10 == 7 for m in job["schedule"]["minutes"]))
+
+    def test_sync_keeps_the_monitor_and_reports_a_missing_key_after_syncing_dispatchers(self):
+        jobs = [{"title": setup_cronjob_org.HEALTH_TITLE, "jobId": 70, "url": "x", "enabled": True}]
+        with patch.object(setup_cronjob_org, "list_jobs", return_value=jobs), \
+                patch.object(setup_cronjob_org, "upsert_job", side_effect=range(10, 16)) as upsert, \
+                patch.object(setup_cronjob_org, "upsert_payload", return_value=70), \
+                patch.object(setup_cronjob_org, "disable_stale_jobs", return_value=[]) as stale:
+            setup_cronjob_org.sync_external()
+            self.assertEqual(upsert.call_count, 6)
+            self.assertIn(setup_cronjob_org.HEALTH_TITLE, stale.call_args.args[3])
+            self.assertEqual(stale.call_args.args[2][setup_cronjob_org.HEALTH_TITLE], 70)
+        del os.environ["SUPABASE_PUBLISHABLE_KEY"]
+        with patch.object(setup_cronjob_org, "list_jobs", return_value=jobs), \
+                patch.object(setup_cronjob_org, "upsert_job", side_effect=range(10, 16)) as upsert, \
+                patch.object(setup_cronjob_org, "disable_stale_jobs", return_value=[]) as stale:
+            with self.assertRaisesRegex(RuntimeError, "health monitor"):
+                setup_cronjob_org.sync_external()
+            self.assertEqual(upsert.call_count, 6)
+            self.assertEqual(stale.call_args.args[2][setup_cronjob_org.HEALTH_TITLE], 70)
+
+    def test_on_time_requests_match_the_supabase_primary_tick(self):
+        bodies = {spec.title: spec.body for spec in setup_cronjob_org.specs()}
+        source = (ROOT / "supabase/functions/trigger-news-collection/index.ts").read_text(encoding="utf-8")
+        for slot in ("08", "13", "18"):
+            self.assertEqual(bodies[f"news-monitor daily {slot}"]["inputs"],
+                             {"period_reports": "none", "send_slack": "true", "report_slot": slot})
+        for period in ("weekly", "monthly"):
+            self.assertEqual(bodies[f"news-monitor {period} report"]["inputs"],
+                             {"period_reports": period, "send_slack": "true", "report_slot": "07"})
+        self.assertIn('{ period_reports: "none", send_slack: "true", report_slot: hour }', source)
+        self.assertIn('{ period_reports: period, send_slack: "true", report_slot: "07" }', source)
 
 
 class OperationalScheduleTests(unittest.TestCase):
@@ -223,7 +416,8 @@ class OperationalScheduleTests(unittest.TestCase):
         auth_start = source.index("function isAllowedRequest")
         auth_end = source.index("function isAllowedApiKey")
         auth_section = source[auth_start:auth_end]
-        self.assertIn('if (action !== "watchdog") return false;', auth_section)
+        # A public key may only run the deduplicated watchdog or the read-only health check.
+        self.assertIn('if (action !== "watchdog" && action !== "health") return false;', auth_section)
         self.assertIn('req.headers.get("x-scheduler-secret")', auth_section)
 
     def test_operational_edge_calls_have_timeouts_and_bounded_retries(self) -> None:

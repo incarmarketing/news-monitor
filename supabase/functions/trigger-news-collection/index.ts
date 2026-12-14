@@ -5,7 +5,7 @@ const corsHeaders = {
 };
 
 type RequestBody = {
-  action?: "dispatch" | "watchdog";
+  action?: "dispatch" | "watchdog" | "health";
   workflow?: string;
   inputs?: Record<string, string | boolean>;
   source?: string;
@@ -49,6 +49,10 @@ Deno.serve(async (req) => {
     if (action === "watchdog") {
       return jsonResponse(await runWatchdog(body.source === "supabase_cron" ? "supabase_cron" : "supabase_watchdog"));
     }
+    if (action === "health") {
+      const health = await schedulerHealth();
+      return jsonResponse(health, health.ok ? 200 : 503);
+    }
     const workflow = sanitizeWorkflow(body.workflow || Deno.env.get("GITHUB_WORKFLOW_FILE") || "news-briefing.yml");
     const inputs = sanitizeWorkflowInputs(workflow, body.inputs);
     const result = await dispatchWorkflow(workflow, inputs);
@@ -62,11 +66,15 @@ Deno.serve(async (req) => {
       dispatch: result,
     });
   } catch (error) {
-    return jsonResponse({ error: "trigger_failed", detail: String(error?.message || error) }, 500);
+    return jsonResponse({ error: "trigger_failed", detail: boundedError(error) }, 500);
   }
 });
 
 async function runWatchdog(source: string) {
+  const now = Date.now();
+  if (source === "supabase_cron" && now % 600_000 < 120_000) {
+    return runPrimaryTick(new Date(Math.floor(now / 600_000) * 600_000).toISOString());
+  }
   const dispatched: unknown[] = [];
   const skipped: unknown[] = [];
   const errors: unknown[] = [];
@@ -85,7 +93,7 @@ async function runWatchdog(source: string) {
       const result = await ensurePeriodReport(period, source);
       (result.dispatched ? dispatched : skipped).push(result);
     } catch (error) {
-      errors.push({ job: "period_report", period, error: String(error?.message || error) });
+      errors.push({ job: "period_report", period, error: boundedError(error) });
     }
   }
 
@@ -94,7 +102,7 @@ async function runWatchdog(source: string) {
       const result = await ensureDailyReport(slot, source);
       (result.dispatched ? dispatched : skipped).push(result);
     } catch (error) {
-      errors.push({ job: "daily_report", slot, error: String(error?.message || error) });
+      errors.push({ job: "daily_report", slot, error: boundedError(error) });
     }
   }
 
@@ -173,7 +181,7 @@ async function ensureDailyReport(slot: string, source: string) {
       triggered_by: "supabase_watchdog",
       provider: source,
       workflow: "news-briefing.yml",
-      error: String(error?.message || error),
+      error: boundedError(error),
       details: { reason: "missing_daily_report_or_send", target_run_key: runKey, source },
     });
     throw error;
@@ -250,7 +258,7 @@ async function ensurePeriodReport(period: PeriodReportKind, source: string) {
       triggered_by: "supabase_watchdog",
       provider: source,
       workflow: "news-briefing.yml",
-      error: String(error?.message || error),
+      error: boundedError(error),
       details: { reason: "missing_period_report_or_send", period, target_run_key: runKey, source },
     });
     throw error;
@@ -258,28 +266,97 @@ async function ensurePeriodReport(period: PeriodReportKind, source: string) {
   return { job: "period_report", period, date, dispatched: true, reason: "missing_period_report_or_send" };
 }
 
-async function ensureNegativeWatch() {
+async function ensureNegativeWatch(primarySlot?: string) {
   const now = Date.now();
   const slotMs = Math.floor(now / 600_000) * 600_000;
-  // The primary runs at :00/:10/... . The offset check runs at :05/:15/... .
-  const job = "negative_watch";
-  if (now - slotMs < 5 * 60_000 || now - slotMs >= 9 * 60_000) {
+  // Separate claims: accepting a dispatch at :00 is not evidence of a scan at :05.
+  const job = primarySlot ? "scheduled_negative_watch" : "negative_watch";
+  if (!primarySlot && (now - slotMs < 5 * 60_000 || now - slotMs >= 9 * 60_000)) {
     return { job, dispatched: false, reason: "outside_recovery_window" };
   }
-  const slot = new Date(slotMs).toISOString();
-  const completed = await selectRows(
-    "negative_watch_runs",
-    `select=scanned_at&status=in.(success,alert_sent)&scanned_at=gte.${encodeURIComponent(slot)}&limit=1`,
-  );
-  if (completed.length) return { job, dispatched: false, reason: "scan_confirmed", slot };
+  const slot = primarySlot || new Date(slotMs).toISOString();
+  try {
+    const completed = await selectRows(
+      "negative_watch_runs",
+      `select=scanned_at&status=in.(success,alert_sent)&scanned_at=gte.${encodeURIComponent(slot)}&limit=1`,
+    );
+    if (completed.length) return { job, dispatched: false, reason: "scan_confirmed", slot };
 
-  const running = await selectRows(
-    "job_runs",
-    `select=started_at&job_type=eq.negative_watch&provider=eq.github_actions&status=eq.started&started_at=gte.${encodeURIComponent(slot)}&limit=1`,
-  );
-  if (running.length) return { job, dispatched: false, reason: "primary_running", slot };
+    const running = await selectRows(
+      "job_runs",
+      `select=started_at&job_type=eq.negative_watch&provider=eq.github_actions&status=eq.started&started_at=gte.${encodeURIComponent(slot)}&limit=1`,
+    );
+    if (running.length) return { job, dispatched: false, reason: "primary_running", slot };
+  } catch (error) {
+    // The external scheduler never read the ledger before its on-time request.
+    // A ledger hiccup must not cancel the scheduled scan; recover_slot still dedupes in GitHub.
+    if (!primarySlot) throw error;
+  }
 
-  return dispatchOnce(job, slot, "negative-watch.yml", { recover_slot: slot });
+  return dispatchOnce(job, slot, "negative-watch.yml", { recover_slot: slot }, Boolean(primarySlot));
+}
+
+async function scheduledReport(job: string, slot: string, inputs: Record<string, string>, done: () => Promise<boolean>) {
+  // Same request the external scheduler sends on the hour. It deliberately does not wait for an
+  // in-flight preparation run: news-briefing.yml queues it, and schedule_guard.py skips it once the
+  // slot is delivered or starts it at once when the preparation failed. Its claim key is separate
+  // from the +5 recovery, so accepting this request never suppresses that fallback.
+  try {
+    if (await done()) return { job, slot, dispatched: false, reason: "already_success" };
+  } catch {
+    // Unknown delivery state: request anyway, as the external scheduler did.
+  }
+  return dispatchOnce(job, slot, "news-briefing.yml", inputs, true);
+}
+
+async function runPrimaryTick(slot: string) {
+  // Neither a public key nor a client-supplied source grants dispatch authority.
+  // Only pg_cron can have left a fresh ticket for this exact UTC slot.
+  const path = "job_runs?run_key=eq." + encodeURIComponent("scheduler:tick:" + slot)
+    + "&job_type=eq.watchdog&provider=eq.supabase_cron&triggered_by=eq.pg_cron";
+  const patch = (status: string, fields: Record<string, unknown>, claim = false) =>
+    supabaseFetch(path + "&status=eq." + status + "&select=details", {
+      method: "PATCH", body: JSON.stringify({ ...fields, last_seen_at: new Date().toISOString() }),
+      prefer: claim ? "return=representation" : "return=minimal",
+    });
+  const tickets = await patch("started", { status: "dispatched" }, true);
+  if (!Array.isArray(tickets) || tickets.length !== 1) return { ok: true, skipped: "no_pending_tick" };
+  const mode = tickets[0].details?.mode;
+  const errors: string[] = [];
+  const dispatched: string[] = [];
+  if (!Deno.env.get("GITHUB_DISPATCH_TOKEN")) errors.push("missing_github_dispatch_token");
+  if (mode !== "primary" && mode !== "observe") errors.push("invalid_scheduler_mode");
+  if (!errors.length && mode === "primary") {
+    const due = new Date(Date.parse(slot) + kstOffsetMs);
+    const hour = String(due.getUTCHours()).padStart(2, "0");
+    const jobs: Array<() => Promise<{ job: string; dispatched: boolean }>> = [() => ensureNegativeWatch(slot)];
+    if (due.getUTCMinutes() === 0) {
+      // Inputs mirror setup_cronjob_org.specs() exactly (test_on_time_requests_match_the_supabase_primary_tick).
+      const date = due.toISOString().slice(0, 10);
+      if (["08", "13", "18"].includes(hour)) {
+        jobs.push(() => scheduledReport("scheduled_daily_report", slot,
+          { period_reports: "none", send_slack: "true", report_slot: hour },
+          () => dailyReportSucceeded(date, hour)));
+      }
+      for (const period of ["weekly", "monthly"] as const) {
+        if (hour !== "07" || (period === "weekly" ? due.getUTCDay() !== 1 : due.getUTCDate() !== 1)) continue;
+        jobs.push(() => scheduledReport("scheduled_" + period + "_report", slot,
+          { period_reports: period, send_slack: "true", report_slot: "07" },
+          () => periodReportSucceeded(period)));
+      }
+    }
+    // A slow publisher scan or failed dispatch must not block the other jobs.
+    const outcomes = await Promise.allSettled(jobs.map(job => job()));
+    for (const result of outcomes) {
+      if (result.status === "rejected") errors.push(boundedError(result.reason));
+      else if (result.value.dispatched) dispatched.push(result.value.job);
+    }
+  }
+  await patch("dispatched", {
+    status: errors.length ? "failed" : "success", finished_at: new Date().toISOString(),
+    details: { mode, dispatched }, error: errors.join("; ").slice(0, 500),
+  });
+  return { ok: !errors.length, mode, slot, dispatched, errors };
 }
 
 async function ensureReportPreparation() {
@@ -302,17 +379,27 @@ async function ensureReportPreparation() {
   });
 }
 
-async function dispatchOnce(job: string, slot: string, workflow: string, inputs: Record<string, string>) {
+async function dispatchOnce(job: string, slot: string, workflow: string, inputs: Record<string, string>, scheduled = false) {
   // Claim the slot atomically. A successful dispatch is not a completed scan or a sent report.
+  // scheduled: the on-time request of a single-use pg_cron ticket. Like the external scheduler it
+  // replaces, it still goes out when the ledger cannot be written; GitHub-side guards dedupe it.
   const now = new Date().toISOString();
   const row = {
     run_key: `watchdog:${job}:${slot}`, job_type: "watchdog", expected_at: slot,
     status: "started", started_at: now, last_seen_at: now, finished_at: null,
-    triggered_by: "supabase_watchdog", provider: "supabase_watchdog", workflow, details: { job, slot },
+    triggered_by: scheduled ? "pg_cron" : "supabase_watchdog", provider: scheduled ? "supabase_cron" : "supabase_watchdog",
+    workflow, details: { job, slot },
   };
-  const claimed = await supabaseFetch("job_runs?on_conflict=run_key&select=run_key", {
-    method: "POST", body: JSON.stringify([row]), prefer: "resolution=ignore-duplicates,return=representation",
-  });
+  let claimed: unknown;
+  try {
+    claimed = await supabaseFetch("job_runs?on_conflict=run_key&select=run_key", {
+      method: "POST", body: JSON.stringify([row]), prefer: "resolution=ignore-duplicates,return=representation",
+    });
+  } catch (error) {
+    if (!scheduled) throw error;
+    await dispatchWorkflow(workflow, inputs);
+    return { job, slot, dispatched: true, reason: "ledger_unavailable" };
+  }
   if (!Array.isArray(claimed) || !claimed.length) {
     return { job, slot, dispatched: false, reason: "already_claimed" };
   }
@@ -320,11 +407,58 @@ async function dispatchOnce(job: string, slot: string, workflow: string, inputs:
     await dispatchWorkflow(workflow, inputs);
   } catch (error) {
     const ended = new Date().toISOString();
-    await recordJobRun({ ...row, status: "failed", finished_at: ended, last_seen_at: ended, error: boundedError(error) });
+    try {
+      await recordJobRun({ ...row, status: "failed", finished_at: ended, last_seen_at: ended, error: boundedError(error) });
+    } catch {
+      // Keep the dispatch error; it is the one the operator needs.
+    }
     throw error;
   }
-  await recordJobRun({ ...row, status: "watchdog_dispatched", last_seen_at: new Date().toISOString() });
+  try {
+    await recordJobRun({ ...row, status: "watchdog_dispatched", last_seen_at: new Date().toISOString() });
+  } catch (error) {
+    if (!scheduled) throw error;
+  }
   return { job, slot, dispatched: true };
+}
+
+async function schedulerHealth() {
+  // Read-only liveness for an independent monitor (cron-job.org emails on a non-2xx answer).
+  // It exists so that pausing the external dispatchers does not also remove failure alerts.
+  const now = Date.now();
+  const maxScanAge = configuredMinutes("HEALTH_SCAN_MAX_AGE_MINUTES", 20, 15);
+  const problems: string[] = [];
+  const scans = await selectRows(
+    "negative_watch_runs",
+    "select=scanned_at,status&status=in.(success,alert_sent,partial,failed)&order=scanned_at.desc&limit=1",
+  );
+  const lastScan = scans[0]?.scanned_at ? Date.parse(String(scans[0].scanned_at)) : NaN;
+  const scanAge = Number.isFinite(lastScan) ? Math.round((now - lastScan) / 60_000) : null;
+  if (scanAge === null || scanAge > maxScanAge) problems.push("negative_scan_stale");
+
+  const handover = await selectRows("job_runs", "select=status&run_key=eq.scheduler%3Aexternal-paused&limit=1");
+  const primary = handover[0]?.status === "success";
+  let tick: Record<string, unknown> | null = null;
+  if (primary) {
+    const ticks = await selectRows(
+      "job_runs",
+      "select=status,expected_at&provider=eq.supabase_cron&triggered_by=eq.pg_cron&run_key=like.scheduler%3Atick%3A*&order=expected_at.desc&limit=1",
+    );
+    tick = ticks[0] || null;
+    const expected = tick?.expected_at ? Date.parse(String(tick.expected_at)) : NaN;
+    if (!Number.isFinite(expected) || now - expected > 20 * 60_000) problems.push("scheduler_tick_missing");
+    else if (tick?.status === "failed") problems.push("scheduler_tick_failed");
+    else if (tick?.status !== "success" && now - expected > 5 * 60_000) problems.push("scheduler_tick_unfinished");
+  }
+  return {
+    ok: problems.length === 0,
+    owner: primary ? "supabase" : "external",
+    last_scan_at: Number.isFinite(lastScan) ? new Date(lastScan).toISOString() : null,
+    scan_age_minutes: scanAge,
+    last_tick: tick ? { expected_at: tick.expected_at, status: tick.status } : null,
+    problems,
+    checked_at: new Date(now).toISOString(),
+  };
 }
 
 function dueDailySlots() {
@@ -497,7 +631,7 @@ function jsonResponse(payload: unknown, status = 200) {
 function isAllowedRequest(req: Request, action: string) {
   const schedulerSecret = Deno.env.get("SCHEDULER_SECRET");
   if (schedulerSecret && req.headers.get("x-scheduler-secret") === schedulerSecret) return true;
-  if (action !== "watchdog") return false;
+  if (action !== "watchdog" && action !== "health") return false;
   if (isAllowedApiKey(req.headers.get("apikey"))) return true;
   const authorization = req.headers.get("authorization") || "";
   if (authorization.toLowerCase().startsWith("bearer ") && isAllowedApiKey(authorization.slice(7))) return true;

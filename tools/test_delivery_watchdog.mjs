@@ -12,10 +12,12 @@ globalThis.Deno = {
 };
 await import("../supabase/functions/trigger-news-collection/index.ts");
 
-function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = false, missing, reportStart } = {}) {
+function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = false, failClaims = false, missing, reportStart, ticketMode } = {}) {
   const claims = new Map();
   const requests = [];
   let now = Date.parse(kst + "+09:00");
+  const tick = "scheduler:tick:" + new Date(Math.floor(now / 600000) * 600000).toISOString();
+  if (ticketMode) claims.set(tick, { status: "started", details: { mode: ticketMode } });
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (url, init) => {
     const { hostname, pathname, searchParams } = new URL(url);
@@ -25,9 +27,20 @@ function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = 
     }
     assert.equal(hostname, "db.invalid");
     const table = pathname.split("/").at(-1);
+    if (init.method === "PATCH") {
+      assert.equal(table, "job_runs");
+      assert.equal(searchParams.get("provider"), "eq.supabase_cron");
+      assert.equal(searchParams.get("triggered_by"), "eq.pg_cron");
+      const key = searchParams.get("run_key").slice(3);
+      const row = claims.get(key);
+      if (!row || "eq." + row.status !== searchParams.get("status")) return Response.json([]);
+      Object.assign(row, JSON.parse(init.body));
+      return Response.json([row]);
+    }
     if (init.method === "POST") {
       assert.equal(table, "job_runs");
       const [row] = JSON.parse(init.body);
+      if (failClaims) return new Response(null, { status: 503 });
       if (init.headers.Prefer.includes("ignore-duplicates") && claims.has(row.run_key)) return Response.json([]);
       claims.set(row.run_key, row);
       return Response.json([row]);
@@ -50,16 +63,160 @@ function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = 
     }
     return Response.json(table === "report_runs" ? [{ run_key: "earlier" }] : []);
   });
-  async function check() {
+  async function check(source) {
     const res = await handler(new Request("https://edge.invalid", {
       method: "POST", headers: { apikey: "test" },
-      body: JSON.stringify({ action: "watchdog", workflow: "ignored", inputs: { force_slack_send: "true" } }),
+      body: JSON.stringify({ action: "watchdog", source, workflow: "ignored", inputs: { force_slack_send: "true" } }),
     }));
     assert.equal(res.status, 200);
     return res.json();
   }
-  return { check, claims, requests, advance: minutes => { now += minutes * 60000; } };
+  return { check, tick, claims, requests, advance: minutes => { now += minutes * 60000; } };
 }
+
+test("a caller cannot invent a primary tick with a publishable key", async t => {
+  const job = simulate(t, "2026-12-14T08:00:00", { missing: "08" });
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 0);
+  assert.equal(job.claims.size, 0);
+});
+
+test("observation mode acknowledges the scheduled tick but does not dispatch", async t => {
+  const job = simulate(t, "2026-12-14T08:00:22", { ticketMode: "observe", missing: "08" });
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 0);
+  assert.equal(job.claims.get(job.tick).status, "success");
+});
+
+test("a primary ticket is single-use, and an unconfirmed scan still gets a +5 fallback", async t => {
+  const job = simulate(t, "2026-12-14T00:00:01", { ticketMode: "primary" });
+  await Promise.all([job.check("supabase_cron"), job.check("supabase_cron")]);
+  assert.deepEqual(job.requests, [{ workflow: "negative-watch.yml", ref: "main",
+    inputs: { recover_slot: "2026-12-13T15:00:00.000Z" } }]);
+  job.advance(5);
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 2);
+  assert.deepEqual(job.requests[0], job.requests[1]);
+});
+
+test("an unreadable scan checkpoint suppresses neither the on-time scan nor the report", async t => {
+  // The external scheduler never read the ledger, so a ledger hiccup must not cost a slot.
+  const job = simulate(t, "2026-12-10T13:00:00", { ticketMode: "primary", missing: "13", failCheckpoint: true });
+  assert.equal((await job.check("supabase_cron")).ok, true);
+  assert.equal(job.claims.get(job.tick).status, "success");
+  assert.deepEqual(job.requests.map(r => r.workflow).sort(), ["negative-watch.yml", "news-briefing.yml"]);
+  assert.deepEqual(job.requests.find(r => r.workflow === "news-briefing.yml").inputs,
+    { period_reports: "none", send_slack: "true", report_slot: "13" });
+});
+
+test("the on-time tick sends the external scheduler's request even while a warmup runs", async t => {
+  // news-briefing.yml queues it behind the warmup; schedule_guard.py skips it once delivered,
+  // or runs it at once when the warmup failed. The +5 recovery keeps its own in-flight guard.
+  const job = simulate(t, "2026-12-10T18:00:02", { ticketMode: "primary", missing: "18",
+    scan: "2026-12-10T18:00:01+09:00", reportStart: "2026-12-10T17:46:00+09:00" });
+  await job.check("supabase_cron");
+  assert.deepEqual(job.requests, [{ workflow: "news-briefing.yml", ref: "main",
+    inputs: { period_reports: "none", send_slack: "true", report_slot: "18" } }]);
+  job.advance(5);
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 1);
+});
+
+test("accepting the on-time request never suppresses the +5 report fallback", async t => {
+  // GitHub accepted the request but no run ever started: same +5 backup as with cron-job.org.
+  const job = simulate(t, "2026-12-10T13:00:03", { ticketMode: "primary", missing: "13", scan: "2026-12-10T13:00:01+09:00" });
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 1);
+  assert.ok(job.claims.has("watchdog:scheduled_daily_report:2026-12-10T04:00:00.000Z"));
+  job.advance(5);
+  await job.check("supabase_cron");
+  assert.deepEqual(job.requests.map(r => r.inputs.report_slot), ["13", "13"]);
+});
+
+test("a delivered slot gets no on-time request", async t => {
+  const job = simulate(t, "2026-12-10T08:00:03", { ticketMode: "primary", scan: "2026-12-10T08:00:01+09:00" });
+  await job.check("supabase_cron");
+  assert.equal(job.requests.length, 0);
+});
+
+test("an unwritable ledger does not cancel on-time requests", async t => {
+  const job = simulate(t, "2026-12-10T13:00:03", { ticketMode: "primary", missing: "13", failClaims: true });
+  assert.equal((await job.check("supabase_cron")).ok, true);
+  assert.deepEqual(job.requests.map(r => r.workflow).sort(), ["negative-watch.yml", "news-briefing.yml"]);
+});
+
+test("the recovery watchdog still fails loudly on an unwritable ledger", async t => {
+  const job = simulate(t, "2026-12-10T03:05:00", { failClaims: true });
+  assert.equal((await job.check()).ok, false);
+  assert.equal(job.requests.length, 0);
+});
+
+test("Monday on day one schedules both period reports without a forced send", async t => {
+  const job = simulate(t, "2027-02-01T07:00:05", { ticketMode: "primary", scan: "2027-02-01T07:00:01+09:00" });
+  await job.check("supabase_cron");
+  assert.deepEqual(job.requests.map(r => r.inputs).sort((a, b) => a.period_reports.localeCompare(b.period_reports)), [
+    { period_reports: "monthly", send_slack: "true", report_slot: "07" },
+    { period_reports: "weekly", send_slack: "true", report_slot: "07" },
+  ]);
+});
+
+function health(t, kst, { scanAt, owner, tick, down = false } = {}) {
+  const now = Date.parse(kst + "+09:00");
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const { hostname, pathname, searchParams } = new URL(url);
+    assert.equal(hostname, "db.invalid");
+    assert.equal(init.method, "GET");
+    if (down) return new Response(null, { status: 503 });
+    const table = pathname.split("/").at(-1);
+    if (table === "negative_watch_runs") {
+      assert.equal(searchParams.get("status"), "in.(success,alert_sent,partial,failed)");
+      return Response.json(scanAt ? [{ scanned_at: scanAt }] : []);
+    }
+    if (searchParams.get("run_key") === "eq.scheduler:external-paused") return Response.json(owner ? [{ status: owner }] : []);
+    assert.equal(searchParams.get("run_key"), "like.scheduler:tick:*");
+    return Response.json(tick ? [tick] : []);
+  });
+  return handler(new Request("https://edge.invalid", {
+    method: "POST", headers: { apikey: "test" }, body: JSON.stringify({ action: "health" }),
+  }));
+}
+
+test("health is read-only, needs a key, and turns stale scans into a non-2xx", async t => {
+  const denied = await handler(new Request("https://edge.invalid", { method: "POST", body: JSON.stringify({ action: "health" }) }));
+  assert.equal(denied.status, 401);
+  const dispatch = await handler(new Request("https://edge.invalid", {
+    method: "POST", headers: { apikey: "test" }, body: JSON.stringify({ action: "dispatch", workflow: "negative-watch.yml" }),
+  }));
+  assert.equal(dispatch.status, 401);
+  assert.equal((await health(t, "2026-12-14T10:07:00", { scanAt: "2026-12-14T10:01:30+09:00" })).status, 200);
+  t.mock.restoreAll();
+  const stale = await health(t, "2026-12-14T10:27:00", { scanAt: "2026-12-14T10:01:30+09:00" });
+  assert.equal(stale.status, 503);
+  assert.deepEqual((await stale.json()).problems, ["negative_scan_stale"]);
+  t.mock.restoreAll();
+  assert.equal((await health(t, "2026-12-14T10:07:00", { down: true })).status, 500);
+});
+
+test("after the handover, a failed or missing tick is unhealthy even while scans continue", async t => {
+  const scanAt = "2026-12-14T10:06:00+09:00";
+  const ok = { status: "success", expected_at: "2026-12-14T01:00:00.000Z" };
+  assert.equal((await health(t, "2026-12-14T10:07:00", { scanAt, owner: "success", tick: ok })).status, 200);
+  for (const [tick, problem] of [
+    [{ ...ok, status: "failed" }, "scheduler_tick_failed"],
+    [{ ...ok, status: "started" }, "scheduler_tick_unfinished"],
+    [{ ...ok, expected_at: "2026-12-14T00:40:00.000Z" }, "scheduler_tick_missing"],
+    [null, "scheduler_tick_missing"],
+  ]) {
+    t.mock.restoreAll();
+    const res = await health(t, "2026-12-14T10:07:00", { scanAt, owner: "success", tick });
+    assert.equal(res.status, 503);
+    assert.deepEqual((await res.json()).problems, [problem]);
+  }
+  t.mock.restoreAll();
+  // Before the handover (or after switching back) ticks are only observed, not required.
+  assert.equal((await health(t, "2026-12-14T10:07:00", { scanAt, owner: "cancelled" })).status, 200);
+});
 
 test("a missing scan is recovered once at +5 even with simultaneous checks, not at +4", async t => {
   const job = simulate(t, "2026-12-10T03:04:00", { scan: "2026-12-10T02:59:59+09:00" });
