@@ -8,6 +8,10 @@ on:
       - "templates/dashboard.html"
       - "templates/email.html"
       - "templates/period_report.html"
+      - "templates/period_cover.html"
+      - "period_edition.py"
+      - "period_report.py"
+      - "tools/render_telegram_daily_sample.mjs"
       - "templates/mobile-report-actions.html"
       - "frontend/**"
       - "dashboard_builder.py"
@@ -57,6 +61,7 @@ on:
       - "tests/test_dashboard_operations_snapshot.py"
       - "tests/test_dashboard_quality.py"
       - "tests/test_telegram_notify.py"
+      - "tests/test_period_edition.py"
       - "tests/test_operational_schedules.py"
       - "tests/test_negative_watch.py"
       - "tests/test_news_collector.py"
@@ -161,6 +166,7 @@ jobs:
           tests.test_schedule_guard
           tests.test_slack_notify
           tests.test_telegram_notify
+          tests.test_period_edition
           tests.test_reviewed_alerts
           tests.test_stock_collector
           tests.test_publish_dashboard_ui

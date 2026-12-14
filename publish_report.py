@@ -17,7 +17,6 @@ import analyzer
 import ai_briefing
 import classification_normalizer
 import dashboard_builder
-import period_report
 import report_window
 import stock_collector
 import supabase_store
@@ -238,25 +237,10 @@ def _publish_reports() -> Path:
         publish_supabase_daily_slots(set(), canonical_index)
         print("No daily briefing found. Published fallback index.")
 
-    refresh_period_reports()
     publish_period_report("weekly")
     publish_period_report("monthly")
-    publish_monthly_archives()
     publish_stock_market_data()
     return index_target
-
-
-def refresh_period_reports() -> None:
-    for period in ("weekly", "monthly"):
-        if period == "weekly" and os.getenv("SCHEDULED_PERIOD") == "true" and any(LOG_DIR.glob("weekly_report_*.html")):
-            # Keep the closed week generated for Monday, not Monday's partial week.
-            continue
-        try:
-            generated = period_report.run(period)
-            if generated:
-                print(f"Regenerated {period} report from current template: {generated.name}")
-        except Exception as exc:
-            print(f"{period} report regeneration skipped: {exc}")
 
 
 def publish_stock_market_data() -> None:
@@ -384,49 +368,26 @@ def publish_assets() -> None:
 
 
 def publish_period_report(period: str) -> None:
-    files = sorted(LOG_DIR.glob(f"{period}_report_*.html"), key=lambda p: p.stat().st_mtime, reverse=True)
-    if files:
-        source = files[0]
-        PERIOD_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, PERIOD_DIR / f"{period}.html")
-    else:
-        source = PERIOD_DIR / f"{period}.html"
-
-    if not source.exists():
-        return
-
+    # A daily build only republishes saved editions. Never promote a partial preview
+    # or a backfilled older month based on file modification time.
     archive_dir = PUBLIC_DIR / period
     legacy_dir = PUBLIC_DIR / "period_reports"
     archive_dir.mkdir(parents=True, exist_ok=True)
     legacy_dir.mkdir(parents=True, exist_ok=True)
-    copy_public_report(source, PUBLIC_DIR / f"{period}.html")
-    copy_public_report(source, legacy_dir / f"{period}.html")
-    copy_public_report(source, archive_dir / source.name)
-    print(f"Published {period} report: {source.name}")
-
-
-def publish_monthly_archives() -> None:
-    monthly_dir = PUBLIC_DIR / "monthly"
-    legacy_dir = PUBLIC_DIR / "period_reports"
-    monthly_dir.mkdir(parents=True, exist_ok=True)
-    legacy_dir.mkdir(parents=True, exist_ok=True)
-    latest_by_month: dict[str, Path] = {}
-    for source in PERIOD_DIR.glob("monthly-????-??.html"):
-        month_key = source.stem.removeprefix("monthly-")
-        copy_public_report(source, monthly_dir / f"{month_key}.html")
-        copy_public_report(source, legacy_dir / source.name)
-    for source in sorted(LOG_DIR.glob("monthly_????_??_report_*.html"), key=lambda p: p.stat().st_mtime):
-        match = re.match(r"monthly_(20\d{2})_(\d{2})_report_", source.name)
-        if not match:
+    latest = PERIOD_DIR / f"{period}.html"
+    closed = r"\d{4}-\d{2}-\d{2}" if period == "weekly" else r"\d{4}-\d{2}"
+    for source in sorted(PERIOD_DIR.glob(f"{period}-*.html")):
+        key = source.stem.removeprefix(f"{period}-")
+        if re.fullmatch(closed, key):
+            latest = source
+        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}", key):
             continue
-        month_key = f"{match.group(1)}-{match.group(2)}"
-        latest_by_month[month_key] = source
-    for month_key, source in latest_by_month.items():
-        copy_public_report(source, monthly_dir / f"{month_key}.html")
-        PERIOD_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, PERIOD_DIR / f"monthly-{month_key}.html")
-        copy_public_report(source, legacy_dir / f"monthly-{month_key}.html")
-        print(f"Published monthly archive {month_key}: {source.name}")
+        copy_public_report(source, archive_dir / f"{key}.html")
+        copy_public_report(source, legacy_dir / source.name)
+    if latest.exists():
+        for directory in (PUBLIC_DIR, legacy_dir, archive_dir):
+            copy_public_report(latest, directory / f"{period}.html")
+        print(f"Published {period} report: {latest.name}")
 
 
 def repair_daily_notification_history() -> None:

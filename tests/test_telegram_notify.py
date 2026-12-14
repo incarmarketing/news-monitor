@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 import requests
 
 import negative_watch as watch
+import period_edition
 import report_window
 import slack_notify
 import supabase_store as store
@@ -207,17 +208,58 @@ class TelegramTests(unittest.TestCase):
         self.assertEqual(receipt.call_args.kwargs["channel"], "telegram")
         self.post.assert_not_called()
 
+    def period_fixture(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(period_edition, "ARCHIVES", folder))
+        self.enterContext(patch.object(period_edition, "CARDS", folder))
+        clock = self.enterContext(patch.object(telegram, "datetime", wraps=datetime))
+        clock.now.return_value = datetime.fromisoformat(STAMP)
+        self.enterContext(patch.object(telegram.time, "sleep"))
+        get = self.enterContext(patch.object(slack_notify.requests, "get"))
+        self.post.return_value.json.return_value["result"]["photo"] = [{}]
+        for kind, key, start, end in (("weekly", "2026-11-30", "2026-11-30", "2026-12-06"),
+                                      ("monthly", "2026-11", "2026-11-01", "2026-11-30")):
+            name = f"{kind}-{key}"
+            meta = {"id": name, "label": period_edition.LABELS[kind], "start": start, "end": end,
+                    "stats": [{"name": "당사 언급", "value": 9, "change": "이전 +3건"}],
+                    "summary": "당사 언급 9건", "stories": [ARTICLE], "note": ""}
+            html = period_edition.save_edition(folder / f"{name}.html", '<head></head><main class="sheet"></main>', meta)
+            if kind == "weekly":
+                _, stamp = period_edition.read_cover(html, name)
+                (folder / f"{stamp}.png").write_bytes(b"\x89PNG\r\n\x1a\nexample")
+        get.side_effect = lambda url, **kwargs: Mock(status_code=200, text=(
+            folder / ("weekly-2026-11-30.html" if "/weekly/" in url else "monthly-2026-11.html")
+        ).read_text(encoding="utf-8"))
+        return get
+
     def test_weekly_and_monthly_use_separate_receipts(self):
-        self.published_daily()
+        self.period_fixture()
         self.claim.side_effect = [True, False, True, False]
         with patch.object(store, "notification_already_sent", return_value=True):
             for period, month in (("weekly", ""), ("monthly", "2026-11")):
                 telegram.send_period(period, month)
                 telegram.send_period(period, month)
         self.assertEqual(self.post.call_count, 2)
+        weekly, monthly = [call.kwargs for call in self.post.call_args_list]
+        self.assertIn("당사 언급 9건", weekly["data"]["caption"])
+        self.assertIn("이전 +3건", weekly["data"]["caption"])
+        self.assertIn("photo", weekly["files"])
+        buttons = json.loads(weekly["data"]["reply_markup"])["inline_keyboard"][0]
+        self.assertTrue(buttons[0]["url"].endswith("/weekly/2026-11-30.html"))
+        self.assertIn("테스트 제목", monthly["json"]["text"])
+        self.assertTrue(monthly["json"]["reply_markup"]["inline_keyboard"][0][0]["url"].endswith("/monthly/2026-11.html"))
         self.assertEqual([c.args[0] for c in self.finish.call_args_list],
                          ["telegram:weekly_report:주간 언론 동향 2026-12-07",
                           "telegram:monthly_report:월간 언론 동향 2026-11"])
+
+    def test_period_must_match_deployed_edition_before_reservation(self):
+        get = self.period_fixture()
+        get.side_effect = None
+        get.return_value = Mock(status_code=200, text="previous edition")
+        with self.assertRaisesRegex(RuntimeError, "stale or missing edition"):
+            telegram.send_period("weekly")
+        self.claim.assert_not_called()
+        self.post.assert_not_called()
 
     def test_unconfirmed_alert_is_not_resent_or_reclassified_as_success(self):
         for status in ("pending", "unknown", "failed"):

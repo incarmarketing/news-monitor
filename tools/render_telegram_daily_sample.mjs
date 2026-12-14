@@ -1,29 +1,45 @@
 // Photograph the exact cover published for this edition; no independent article selection.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root));
-const [edition, output, ...options] = process.argv.slice(2);
-if (!/^\d{4}-\d{2}-\d{2}-(08|13|18)$/.test(edition) || !output) throw new Error("Expected edition and output PNG");
+const [requested, destination, ...options] = process.argv.slice(2);
 const fileIndex = options.indexOf("--report-file");
-const report = JSON.parse(await read(`data/daily/${edition}.json`));
-if (`${report.date}-${report.window?.slot}` !== edition || !report.timestamp) throw new Error("Invalid archive identity");
-const stamp = createHash("sha256").update([report.date, report.window.slot, report.timestamp].join("|")).digest("hex");
-let html;
-if (fileIndex >= 0) {
-  if (!options[fileIndex + 1]) throw new Error("Missing report file");
-  html = await readFile(options[fileIndex + 1], "utf8");
-} else {
-  const url = new URL(`reports/daily/${edition}.html`, "https://incarmarketing.github.io/news-monitor/");
-  url.searchParams.set("edition", stamp);
-  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error(`Published edition unavailable: ${response.status}`);
-  html = await response.text();
+const isPeriod = requested === "--period";
+async function resolveEdition() {
+  if (isPeriod) {
+    if (fileIndex < 0 || !destination) throw new Error("Expected a local period report and card directory");
+    const html = (await readFile(options[fileIndex + 1], "utf8")).replaceAll("\r\n", "\n");
+    const stamp = html.match(/<!-- period-edition:([a-f0-9]{64}) -->/)?.[1];
+    const edition = html.match(/data-edition="((?:weekly|monthly)-[\d-]+(?:to-[\d-]+)?)"/)?.[1];
+    if (!stamp || !edition) throw new Error("Missing period edition identity");
+    await mkdir(destination, { recursive: true });
+    return { html, edition, output: join(destination, stamp + ".png") };
+  }
+  const edition = requested;
+  if (!/^\d{4}-\d{2}-\d{2}-(08|13|18)$/.test(edition) || !destination) throw new Error("Expected edition and output PNG");
+  const report = JSON.parse(await read(`data/daily/${edition}.json`));
+  if (`${report.date}-${report.window?.slot}` !== edition || !report.timestamp) throw new Error("Invalid archive identity");
+  const stamp = createHash("sha256").update([report.date, report.window.slot, report.timestamp].join("|")).digest("hex");
+  let html;
+  if (fileIndex >= 0) {
+    if (!options[fileIndex + 1]) throw new Error("Missing report file");
+    html = await readFile(options[fileIndex + 1], "utf8");
+  } else {
+    const url = new URL(`reports/daily/${edition}.html`, "https://incarmarketing.github.io/news-monitor/");
+    url.searchParams.set("edition", stamp);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error(`Published edition unavailable: ${response.status}`);
+    html = await response.text();
+  }
+  if (!html.includes(`<!-- daily-edition:${stamp} -->`)) throw new Error("Report does not match archive revision");
+  return { html, edition, output: destination };
 }
-if (!html.includes(`<!-- daily-edition:${stamp} -->`)) throw new Error("Report does not match archive revision");
+const { html, edition, output } = await resolveEdition();
 
 const require = createRequire(import.meta.url);
 const runtime = ".qa/telegram-fonts/node_modules";
@@ -44,7 +60,12 @@ try {
   await page.setContent(html.replace(/<head>/i, "<head>" + policy), { waitUntil: "domcontentloaded" });
   const cover = page.locator(`.edition-cover[data-edition="${edition}"]`);
   if (await cover.count() !== 1) throw new Error("No unique cover for this edition");
-  await page.addStyleTag({ content: fonts + `
+  if (isPeriod) {
+    await page.addStyleTag({ content: fonts + `
+      .toolbar,.sheet{display:none!important}
+      .period-cover{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif;margin:0}
+    ` });
+  } else await page.addStyleTag({ content: fonts + `
     :root{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif}
     .toolbar,.report-only,.related{display:none!important}.telegram-only{display:inline}
     .edition-cover{display:flex;flex-direction:column;margin:0;padding:12px 14px 14px}
@@ -70,11 +91,12 @@ try {
     await Promise.race([document.fonts.ready, new Promise((_, reject) =>
       setTimeout(() => reject(new Error("Font loading timed out")), 10000))]);
     const rows = [...el.querySelectorAll("[data-story]")].filter(row => row.getClientRects().length);
+    const period = el.classList.contains("period-cover");
     if ([...document.fonts].some(f => f.status === "error") || el.scrollWidth > el.clientWidth ||
-        rows.length !== Number(el.dataset.coverCount) || rows.length > 4 ||
+        rows.length !== Number(el.dataset.coverCount) || rows.length > (period ? 3 : 4) ||
         [...el.querySelectorAll(".serial")].some(s => s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) + 1) ||
-        rows.some((row, i) => Number(row.dataset.story) !== i + 1 || !row.querySelector(".headline")?.textContent.trim()) ||
-        (!rows.length && !el.querySelector(".empty"))) throw new Error("Invalid daily cover");
+        rows.some((row, i) => Number(row.dataset.story) !== i + 1 || !row.querySelector(period ? "strong" : ".headline")?.textContent.trim()) ||
+        (!rows.length && !el.querySelector(".empty"))) throw new Error("Invalid report cover");
   });
   await cover.screenshot({ path: output, animations: "disabled" });
 } finally {

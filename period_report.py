@@ -20,6 +20,7 @@ from rich.panel import Panel
 import archiver
 import config
 import gemini_helper
+import period_edition
 import public_urls
 import publisher_identity
 
@@ -516,13 +517,29 @@ def get_period(period: str, custom_arg: str | int | None = None) -> tuple[date, 
 
 def run(period: str, custom_arg: str | int | None = None) -> Path | None:
     start, end, label, badge, output_slug = get_period(period, custom_arg)
+    kind = period.split("_")[0]
+    preview = end >= today_kst()
+    edition = None
+    latest_path = LOG_DIR / f"{output_slug}_report.html"
+    if kind in period_edition.LABELS:
+        if start > today_kst():
+            raise ValueError("Cannot publish a future edition")
+        end = min(end, today_kst())
+        key = period_edition.edition_key(kind, start, end, preview=preview)
+        edition = period_edition.ARCHIVES / f"{kind}-{key}.html"
+        if edition.exists() and not preview:
+            document = edition.read_text(encoding="utf-8")
+            period_edition.read_cover(document, edition.stem)
+            latest_path.write_text(document, encoding="utf-8")
+            return edition
 
     console.print(Panel.fit(
         f"[bold cyan]{label} 모니터링 보고서 생성[/]\n{start.isoformat()} ~ {end.isoformat()}",
         border_style="cyan",
     ))
 
-    daily_data = archiver.load_between(start, end)
+    daily_data = (period_edition.load_windows(start, end, preview=preview) if edition
+                  else archiver.load_between(start, end))
     if not daily_data:
         console.print("[red]누적된 일일 데이터가 없습니다.[/]")
         console.print("[dim]먼저 run_once.py를 실행해 일일 데이터를 쌓아주세요.[/]")
@@ -576,11 +593,14 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         dashboard_url=public_urls.dashboard_url(),
     )
 
+    if edition:
+        cover = period_edition.make_cover(kind, start, end, daily_data, aggregate, preview=preview)
+        html = period_edition.save_edition(edition, html, cover)
+
     out_path = LOG_DIR / f"{output_slug}_report_{now_kst().strftime('%Y%m%d_%H%M')}.html"
     out_path.write_text(html, encoding="utf-8")
     console.print(f"[green]HTML 저장 완료:[/] {out_path}")
 
-    latest_path = LOG_DIR / f"{output_slug}_report.html"
     latest_path.write_text(html, encoding="utf-8")
 
     if not os.getenv("CI"):
@@ -598,4 +618,5 @@ if __name__ == "__main__":
     extra_arg = sys.argv[2] if len(sys.argv) > 2 else None
     if arg == "custom" and extra_arg and extra_arg.isdigit():
         extra_arg = int(extra_arg)
-    run(arg, extra_arg)
+    if run(arg, extra_arg) is None:
+        sys.exit(1)

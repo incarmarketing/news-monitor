@@ -155,7 +155,7 @@ jobs:
 
       - name: Test report delivery recovery
         if: steps.guard.outputs.should_run == 'true'
-        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_telegram_notify tests.test_job_ledger tests.test_delivery_timing
+        run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_telegram_notify tests.test_period_edition tests.test_job_ledger tests.test_delivery_timing
 
       - name: Build rebuilt dashboard
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
@@ -206,10 +206,10 @@ jobs:
           REPORT_BACKFILL_ONLY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only == 'true' }}
 
       - name: Generate period reports
+        id: period
         if: steps.guard.outputs.should_run == 'true' && (steps.guard.outputs.should_period == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports != 'none'))
         run: |
           PERIOD="${{ github.event.inputs.period_reports }}"
-          REPORT_MONTH="${{ github.event.inputs.report_month }}"
           KST_WEEKDAY="$(TZ=Asia/Seoul date +%u)"
           KST_DAY="$(TZ=Asia/Seoul date +%d)"
 
@@ -220,7 +220,7 @@ jobs:
               echo "Weekly report is only generated on Monday KST."
             fi
             if [ "$KST_DAY" = "01" ]; then
-              python period_report.py monthly "$(TZ=Asia/Seoul date -d 'last month' +%Y-%m)"
+              python period_report.py monthly "$(TZ=Asia/Seoul date -d 'yesterday' +%Y-%m)"
             else
               echo "Monthly report is only generated on the 1st KST."
             fi
@@ -232,17 +232,33 @@ jobs:
           fi
           if [ "$PERIOD" = "monthly" ] || [ "$PERIOD" = "both" ]; then
             if [ -n "$REPORT_MONTH" ]; then
+              [[ "$REPORT_MONTH" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || exit 1
               python period_report.py monthly "$REPORT_MONTH"
             else
               python period_report.py monthly
             fi
           fi
         env:
+          REPORT_MONTH: ${{ github.event.inputs.report_month }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_REPORT_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
           GEMINI_PRO_MODEL: ${{ secrets.GEMINI_PRO_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
           GEMINI_REPORT_MODEL: ${{ secrets.GEMINI_REPORT_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
           GEMINI_FLASH_MODEL: ${{ secrets.GEMINI_FLASH_MODEL || 'gemini-2.5-flash' }}
+
+      - name: Render weekly and monthly newspaper covers offline
+        if: steps.period.outcome == 'success'
+        continue-on-error: true
+        run: |
+          timeout 30s npm install --prefix .qa/telegram-fonts --package-lock=false --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 @fontsource/nanum-myeongjo@5.3.1 pretendard@1.3.9
+          shopt -s nullglob
+          for report in logs/weekly_report.html logs/monthly*_report.html; do
+            if [[ -f "$report" ]]; then
+              timeout 30s node tools/render_telegram_daily_sample.mjs --period logs/period-cards --report-file "$report" || echo "::warning::Using summary for $report"
+            fi
+          done
 
       - name: Prepare static report
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
@@ -251,7 +267,6 @@ jobs:
           DAILY_DELIVERY_SLOT: ${{ steps.guard.outputs.kst_hour }}
           PYTHONUNBUFFERED: "1"
           PREPARED_HISTORY: ${{ steps.briefing.outputs.prepared_history }}
-          SCHEDULED_PERIOD: ${{ steps.guard.outputs.should_period }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
@@ -318,6 +333,7 @@ jobs:
           path: |
             data/daily
             period_reports
+            logs/period-cards
             .run-state
             public/data/operations.json
             ${{ steps.cover.outputs.path }}
@@ -420,19 +436,17 @@ jobs:
         if: needs.build-and-send.outputs.notify == 'true' && (needs.build-and-send.outputs.should_period == 'true' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports != 'none'))
         run: |
           PERIOD="${{ github.event.inputs.period_reports }}"
-          REPORT_MONTH="${{ github.event.inputs.report_month }}"
-
           if [ "${{ needs.build-and-send.outputs.should_period }}" = "true" ]; then
             if [ "$(TZ=Asia/Seoul date +%u)" = "1" ]; then
               python telegram_notify.py period weekly
             fi
             if [ "$(TZ=Asia/Seoul date +%d)" = "01" ]; then
-              PREVIOUS_MONTH="$(TZ=Asia/Seoul date -d 'last month' +%Y-%m)"
+              PREVIOUS_MONTH="$(TZ=Asia/Seoul date -d 'yesterday' +%Y-%m)"
               python telegram_notify.py period monthly "$PREVIOUS_MONTH"
             fi
           else
             if [ "$PERIOD" = "weekly" ] || [ "$PERIOD" = "both" ]; then
-              python telegram_notify.py period weekly
+              PERIOD_PREVIEW=true python telegram_notify.py period weekly
             fi
             if [ "$PERIOD" = "monthly" ] || [ "$PERIOD" = "both" ]; then
               if [ -n "$REPORT_MONTH" ]; then
@@ -443,6 +457,7 @@ jobs:
             fi
           fi
         env:
+          REPORT_MONTH: ${{ github.event.inputs.report_month }}
           REPORT_PUBLIC_URL: https://incarmarketing.github.io/news-monitor/
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

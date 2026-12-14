@@ -212,6 +212,7 @@ def _send_report_once(message_type: str, token: str, chat_id: str, title: str, c
 
 
 def send_period(period: str, month: str = "") -> None:
+    import period_edition as edition
     import report_window
     import supabase_store as store
     from slack_notify import verify_public_report_link
@@ -221,16 +222,34 @@ def send_period(period: str, month: str = "") -> None:
         raise RuntimeError("Telegram delivery history unavailable")
     today = datetime.now(report_window.KST).date()
     if period == "weekly" and not month:
-        label, identity, path = "주간", str(today - timedelta(days=today.weekday())), "weekly.html"
+        monday = today - timedelta(days=today.weekday())
+        preview = os.getenv("PERIOD_PREVIEW") == "true"
+        start, end = (monday, today) if preview else edition.previous_period(period, monday)
+        # Keep the Monday receipt identity for the scheduler and previously sent reports.
+        identity = str(monday)
     elif period == "monthly" and (not month or re.fullmatch(r"20\d{2}-(?:0[1-9]|1[0-2])", month)):
-        label, identity = "월간", month or today.strftime("%Y-%m")
-        path = f"monthly/{month}.html" if month else "monthly.html"
+        identity = month or today.strftime("%Y-%m")
+        start = datetime.strptime(identity, "%Y-%m").date()
+        if start > today:
+            raise ValueError("Cannot send a future month")
+        preview = start == today.replace(day=1)
+        end = today if preview else (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     else:
         raise ValueError("Invalid period or month")
-    link = f"https://incarmarketing.github.io/news-monitor/{path}"
-    title = f"{label} 언론 동향 {identity}"
-    verify_public_report_link(link, label="Telegram period")
-    _send_report_once(f"{period}_report", token, chat_id, title, title, link)
+    key = edition.edition_key(period, start, end, preview=preview)
+    source = edition.ARCHIVES / f"{period}-{key}.html"
+    cover, stamp = edition.read_cover(source.read_text(encoding="utf-8"), source.stem)
+    link = f"https://incarmarketing.github.io/news-monitor/{period}/{key}.html"
+    title = f"{edition.LABELS[period]} 언론 동향 {key if preview else identity}"
+    verify_public_report_link(link + f"?v={stamp}", label="Telegram period",
+                              expected_marker=f"<!-- period-edition:{stamp} -->", attempts=30)
+    card = edition.CARDS / f"{stamp}.png"
+    photo = card.read_bytes() if card.is_file() else None
+    if not photo or not photo.startswith(b"\x89PNG\r\n\x1a\n"):
+        print("::warning::Period cover unavailable; sending the full summary and headlines as text.")
+        photo = None
+    caption = edition.caption(cover, include_stories=photo is None)
+    _send_report_once(f"{period}_report", token, chat_id, title, caption, link, photo)
 
 
 def send_group_test(*, card: Path | None = None) -> None:
