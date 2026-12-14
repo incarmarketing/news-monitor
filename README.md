@@ -1,6 +1,6 @@
 # AI 모니터링 자동화 도구
 
-원하는 키워드와 수집 대상을 정하면 자료를 자동으로 찾고, 중복과 무관 자료를 걸러내고, AI가 분류/요약/리스크 판단을 한 뒤 대시보드, 보고서, 카카오 알림으로 보여주는 자동 모니터링 도구입니다.
+원하는 키워드와 수집 대상을 정하면 자료를 자동으로 찾고, 중복과 무관 자료를 걸러내고, AI가 분류/요약/리스크 판단을 한 뒤 대시보드, 보고서, 텔레그램 알림으로 보여주는 자동 모니터링 도구입니다.
 
 현재 저장소는 인카금융서비스 마케팅부의 언론/PR 모니터링 업무를 기준으로 만들어져 있습니다. 다만 구조 자체는 PR 전용이 아닙니다. 수집 대상을 뉴스로 두면 언론 모니터링이 되고, 법령/공시/채용공고/블로그/리뷰/경쟁사 사이트 같은 다른 자료로 바꾸면 그 분야의 모니터링 도구로 확장할 수 있습니다.
 
@@ -94,7 +94,7 @@
 
 ### 7. 필요한 경우 알림을 받습니다
 
-일일 브리핑은 카카오 알림톡으로 받을 수 있고, 부정기사 감시는 짧은 주기로 새 이슈를 확인해 알림을 보낼 수 있습니다.
+정기보고서와 부정기사 경보는 텔레그램으로 받고, 부정기사 감시는 짧은 주기로 새 이슈를 확인해 알림을 보낼 수 있습니다.
 
 ## 현재 구현된 뉴스/PR 버전 기능
 
@@ -109,7 +109,7 @@
 - 보도자료 작성 화면
 - 주요 기사 스크랩
 - 언론사 관리, 기자 관리, 광고비 관리
-- 카카오 알림톡 발송 및 발송 이력 확인
+- 텔레그램 발송 및 발송 이력 확인
 - 24시간 부정기사 감시
 - 일일/주간/월간 한장 보고서
 - GitHub Pages 자동 배포
@@ -133,7 +133,7 @@ AI/룰 기반 분석
   GitHub Pages dashboard.html / reports
         ↓
 알림
-  KakaoTalk link message / notification history
+  Telegram message / notification history
 ```
 
 - 로컬 PC는 개발, 테스트, 화면 확인용입니다.
@@ -249,20 +249,18 @@ Supabase는 단순 DB가 아니라 이 툴의 운영 기억장치입니다. 로�
    - `trigger-news-collection`: 대시보드에서 수집 실행 트리거
 5. 민감한 키는 `.env`, GitHub Secrets, Supabase Function Secrets에만 둡니다.
 
-### 8. 카카오 알림톡 연결하기
+### 8. 텔레그램 알림 연결하기
 
-1. `kakao_token_setup.py`로 카카오 토큰을 발급합니다.
-2. `KAKAO_REFRESH_TOKEN`과 `KAKAO_REST_API_KEY`를 GitHub Secrets에 저장합니다.
-3. `kakao_report_send.py`로 일일 동향 링크를 발송합니다.
-4. `kakao_period_send.py`로 주간/월간 링크를 발송합니다.
-5. 발송 결과는 Supabase `notification_sends`에 저장합니다.
-6. 대시보드에서 발송 시간, 성공 여부, 발송 본문을 확인합니다.
+1. `docs/telegram-negative-alerts.md`의 최초 설정 순서대로 봇을 만들고 대화방 ID를 확인합니다.
+2. `TELEGRAM_BOT_TOKEN`과 `TELEGRAM_CHAT_ID`를 GitHub Secrets에 저장합니다.
+3. 발송 결과는 Supabase `notification_sends`(channel=telegram)에 저장합니다.
+4. 대시보드에서 발송 시간, 성공 여부를 확인합니다.
 
 ### 9. 클라우드 자동 실행 만들기
 
 GitHub Actions는 `.github/workflows`에 있습니다.
 
-- `news-briefing.yml`: 기사 수집, 일일 보고서, 주간/월간 보고서, 카카오 발송, Pages 배포
+- `news-briefing.yml`: 기사 수집, 일일 보고서, 주간/월간 보고서, 텔레그램 발송, Pages 배포
 - `negative-watch.yml`: 24시간 부정기사 감시
 - `pages-dashboard.yml`: 기존 아카이브 기준 정적 대시보드 배포
 - `sync-external-cron.yml`: cron-job.org 외부 호출 설정 동기화
@@ -381,8 +379,8 @@ GEMINI_API_KEY
 SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
 SUPABASE_ANON_KEY 또는 SUPABASE_PUBLISHABLE_KEY
-KAKAO_REST_API_KEY
-KAKAO_REFRESH_TOKEN
+TELEGRAM_BOT_TOKEN
+TELEGRAM_CHAT_ID
 ```
 
 외부 cron 동기화용:
@@ -414,7 +412,7 @@ REPORT_FAILURE_COOLDOWN_MINUTES=30
 
 같은 일일 보고서 슬롯이 실패한 직후에는 외부 cron이 5분마다 같은 슬롯을 계속 재호출하지 않도록 기본 30분 동안 실행을 보류합니다.
 
-주의: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_DISPATCH_TOKEN`, `KAKAO_REFRESH_TOKEN`, `GEMINI_API_KEY`, `GROQ_API_KEY`는 코드, README, 채팅, 이슈에 붙여넣지 않습니다.
+주의: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_DISPATCH_TOKEN`, `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, `GROQ_API_KEY`는 코드, README, 채팅, 이슈에 붙여넣지 않습니다.
 
 ## 로컬 실행 명령
 
@@ -611,7 +609,7 @@ tools/ui-qa.ps1            모바일/PC 대시보드 UI 회귀검사
 - `GITHUB_ACTIONS_SETUP.md`: GitHub Actions와 Pages 기본 설정
 - `EXTERNAL_CRON_SETUP.md`: cron-job.org 외부 호출 설정
 - `SUPABASE_EDGE_FUNCTION_SETUP.md`: Supabase Edge Function 설정
-- `KAKAO_LINK_SETUP.md`: 카카오 링크/알림 설정
+- `docs/telegram-negative-alerts.md`: 텔레그램 알림 설정과 운영 확인
 - `docs/PR_PLATFORM_BUILDUP.md`: PR 운영센터 제품 빌드업 기준서
 
 ## 발표용 요약

@@ -291,7 +291,6 @@ class NegativeWatchPersistenceTests(unittest.TestCase):
             patch.object(negative_watch.news_collector, "fetch_own_press_search_news", return_value=[]),
             patch.object(negative_watch.news_collector, "deduplicate", side_effect=lambda rows: rows),
             patch.object(negative_watch.news_collector, "apply_exclude_filter", side_effect=lambda rows: rows),
-            patch.object(negative_watch.news_collector, "apply_recency_filter", side_effect=lambda rows, _hours: rows),
             patch.dict(os.environ, {"NEGATIVE_WATCH_OWN_QUERY_LIMIT": "100"}, clear=False),
         ):
             negative_watch.collect_recent_company_news(10)
@@ -319,7 +318,6 @@ class NegativeWatchPersistenceTests(unittest.TestCase):
             patch.object(negative_watch.news_collector, "fetch_own_press_search_news", return_value=[]),
             patch.object(negative_watch.news_collector, "deduplicate", side_effect=lambda rows: rows),
             patch.object(negative_watch.news_collector, "apply_exclude_filter", side_effect=lambda rows: rows),
-            patch.object(negative_watch.news_collector, "apply_recency_filter", side_effect=lambda rows, _hours: rows),
             patch.object(negative_watch.news_collector, "enrich_sensitive_article_bodies") as enrich,
         ):
             negative_watch.collect_recent_company_news(10)

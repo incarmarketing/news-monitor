@@ -150,7 +150,7 @@ def send_daily(report_id: str, card: Path | None = None) -> None:
     """Only notify the configured group about this exact, already published edition."""
     import report_window
     import supabase_store as store
-    from slack_notify import verify_public_report_link
+    from report_link import verify_public_report_link
 
     token, chat_id = _configured_group()
     if not store.is_enabled():
@@ -215,7 +215,7 @@ def send_period(period: str, month: str = "") -> None:
     import period_edition as edition
     import report_window
     import supabase_store as store
-    from slack_notify import verify_public_report_link
+    from report_link import verify_public_report_link
 
     token, chat_id = _configured_group()
     if not store.is_enabled():

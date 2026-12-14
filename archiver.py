@@ -241,21 +241,8 @@ def load_day(target_date: date) -> dict | None:
     return items[-1] if items else None
 
 
-def load_latest() -> dict | None:
-    items = load_all_archives()
-    return items[-1] if items else None
-
-
 def load_yesterday() -> dict | None:
     return load_day(today_kst() - timedelta(days=1))
-
-
-def load_range(days: int, end_date: date | None = None) -> list[dict]:
-    end = end_date or today_kst()
-    out = []
-    for i in range(days):
-        out.extend(load_day_slots(end - timedelta(days=i)))
-    return sorted(out, key=archive_sort_key)
 
 
 def load_between(start_date: date, end_date: date) -> list[dict]:

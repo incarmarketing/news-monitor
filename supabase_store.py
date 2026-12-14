@@ -65,19 +65,6 @@ ARTICLE_COLUMNS = (
     "raw",
 )
 
-NOTIFICATION_COLUMNS = (
-    "sent_at",
-    "channel",
-    "message_type",
-    "dedupe_key",
-    "title",
-    "body",
-    "link_url",
-    "status",
-    "error",
-    "provider_response",
-)
-
 NEGATIVE_WATCH_COLUMNS = (
     "run_key",
     "scanned_at",
@@ -921,76 +908,6 @@ def save_ga_competitor_intel(
             )
 
 
-def save_notification_send(
-    *,
-    message_type: str,
-    title: str,
-    body: str,
-    link_url: str,
-    status: str,
-    error: str = "",
-    provider_response: dict | None = None,
-    channel: str = "slack",
-    sent_at: str | None = None,
-    dedupe_key: str | None = None,
-    require_log: bool | None = None,
-) -> None:
-    if not is_enabled():
-        return
-    normalized_status = str(status or "").lower()
-    key = dedupe_key if dedupe_key is not None else notification_dedupe_key(
-        message_type,
-        title,
-        normalized_status,
-        channel=channel,
-    )
-    key = str(key or "").strip() or None
-    row = {
-        "sent_at": sent_at or datetime.now(timezone.utc).isoformat(),
-        "channel": channel,
-        "message_type": message_type,
-        "dedupe_key": key,
-        "title": title,
-        "body": body,
-        "link_url": link_url,
-        "status": status,
-        "error": error,
-        "provider_response": provider_response or {},
-    }
-    must_log = require_log
-    if must_log is None:
-        must_log = normalized_status == "success" and message_type in {"daily_report", "negative_alert"}
-    path = "notification_sends"
-    request_headers: dict[str, str] = {}
-    if key:
-        path = "notification_sends?on_conflict=dedupe_key"
-        request_headers["Prefer"] = "resolution=merge-duplicates"
-    try:
-        request(
-            "POST",
-            path,
-            data=json.dumps([{column: row.get(column) for column in NOTIFICATION_COLUMNS}], ensure_ascii=False),
-            headers=request_headers,
-        )
-    except Exception as exc:
-        text = str(exc)
-        if key and ("dedupe_key" in text and ("schema cache" in text or "column" in text)):
-            legacy_row = {column: row.get(column) for column in NOTIFICATION_COLUMNS if column != "dedupe_key"}
-            try:
-                request("POST", "notification_sends", data=json.dumps([legacy_row], ensure_ascii=False))
-                print("Supabase notification log used legacy schema without dedupe_key.")
-                return
-            except Exception as legacy_exc:
-                text = str(legacy_exc)
-                exc = legacy_exc
-        if key and notification_dedupe_key_exists(key, channel=channel):
-            print(f"Supabase notification log already exists: {key}")
-            return
-        print(f"Supabase notification log failed: {exc}")
-        if must_log:
-            raise
-
-
 def notification_dedupe_key(message_type: str, title: str, status: str = "success", *, channel: str = "") -> str:
     clean_type = re.sub(r"\s+", " ", str(message_type or "").strip())
     clean_title = re.sub(r"\s+", " ", str(title or "").strip())
@@ -1808,17 +1725,6 @@ def is_manageable_media_source(source: object) -> bool:
     return not any(token in lower for token in ("google", "naver", "daum"))
 
 
-def media_relation_exists(name: str) -> bool:
-    if not name:
-        return False
-    response = request(
-        "GET",
-        f"media_relations?select=name&name=eq.{quote(name, safe='')}&limit=1",
-    )
-    rows = response.json()
-    return bool(rows)
-
-
 def dashboard_history_version(before_date: str) -> tuple[int, str]:
     """Include hidden rows so changes to duplicate flags invalidate the snapshot too."""
     response = request(
@@ -2155,25 +2061,6 @@ def load_ad_spend_rows(limit: int = 500) -> list[dict]:
     return rows if isinstance(rows, list) else []
 
 
-def load_monitor_profile() -> dict:
-    if not is_enabled():
-        return {}
-    response = request(
-        "GET",
-        "monitor_profiles?select=profile_key,profile,updated_at,updated_by&profile_key=eq.default&limit=1",
-    )
-    rows = response.json()
-    if not rows:
-        return {}
-    row = rows[0]
-    profile = row.get("profile") if isinstance(row.get("profile"), dict) else {}
-    return {
-        **profile,
-        "updatedAt": row.get("updated_at") or profile.get("updatedAt"),
-        "updatedBy": row.get("updated_by") or profile.get("updatedBy"),
-    }
-
-
 def load_monitor_context_rules() -> list[dict]:
     if not is_enabled():
         return []
@@ -2220,15 +2107,3 @@ def load_monitor_context_rules() -> list[dict]:
     return rows
 
 
-def load_monitor_keywords() -> list[str]:
-    keywords = []
-    seen = set()
-    for row in load_monitor_keyword_rows():
-        if row.get("is_search_keyword") is False:
-            continue
-        keyword = row["keyword"]
-        if keyword in seen:
-            continue
-        seen.add(keyword)
-        keywords.append(keyword)
-    return keywords

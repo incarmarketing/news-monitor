@@ -27,9 +27,9 @@
 
 ## 발송 채널
 
-- 기본 발송 채널: Slack
+- 기본 발송 채널: Telegram (Slack·Teams 전송 코드는 2026-12-14 삭제, 과거 Slack 원장은 보존)
 - 발송 이력 테이블: `notification_sends`
-- Kakao 발송 코드는 삭제하지 않고 `legacy/kakao/`에 격리
+- Kakao 발송 코드와 로컬 스케줄러(`legacy/`)는 2026-12-14 삭제. 필요 시 git 이력에서 복원
 
 ## 보고서 구조
 

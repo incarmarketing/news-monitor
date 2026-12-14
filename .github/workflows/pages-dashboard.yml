@@ -51,7 +51,7 @@ on:
       - "regulator_collector.py"
       - "refresh_regulator_releases.py"
       - "refresh_ga_competitor_intel.py"
-      - "slack_notify.py"
+      - "report_link.py"
       - "telegram_notify.py"
       - "supabase_store.py"
       - "tests/test_analyzer.py"
@@ -166,7 +166,6 @@ jobs:
           tests.test_delivery_timing
           tests.test_daily_coverage
           tests.test_schedule_guard
-          tests.test_slack_notify
           tests.test_telegram_notify
           tests.test_period_edition
           tests.test_reviewed_alerts

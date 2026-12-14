@@ -187,8 +187,6 @@ OWN_SPONSORED_SPORTS_KEEP_TERMS = [
     "인카금융서비스는", "인카금융이", "인카금융은", "홍보", "마케팅", "ESG",
 ]
 
-OWN_SPONSORED_SPORTS_TITLE_KEEP_TERMS = OWN_SPONSORED_SPORTS_KEEP_TERMS + ["후원", "스폰서", "주최"]
-
 MATERIAL_CAUTION_CONTEXT_WORDS = [
     "투자의견", "목표주가", "목표가", "주가", "하향", "급락", "자본성증권",
     "발행 뚝", "자본 확충", "경영개선", "매각", "불완전판매", "보험사기",
@@ -375,10 +373,6 @@ EXTERNAL_GEOPOLITICAL_SHIPPING_CONTEXT_RE = re.compile(
 )
 EXTERNAL_GEOPOLITICAL_SHIPPING_KEEP_RE = re.compile(
     r"인카금융|보험대리점|법인보험대리점|보험GA|보험설계사|설계사|1200%|정착지원금|불완전판매|보험사기|실손|손해율",
-    re.I,
-)
-OWN_SPONSORED_SPORTS_PREVIEW_TITLE_RE = re.compile(
-    r"KLPGA|골프|우승\s*후보|개막|디펜딩\s*챔피언|방어|노승희|안송이|400경기|금자탑|기념보드|꽃다발|선수|티샷|포토|청사진|액티브Shot|인생이야기|별들의\s*격돌|주차|셔틀|날씨|관람\s*정보|갤러리|프로암|이모저모|러프|웃음꽃|하루틴|팬심|협찬사|일상\s*침투|PREVIEW|프리뷰|3승\s*사냥|사냥|더헤븐리조트|커뮤니티\s*시설|샬롬\s*뷰|품격\s*높인다",
     re.I,
 )
 # '지배구조' and '분배구조' are not volleyball stories.
@@ -666,63 +660,9 @@ def has_primary_own_lead(article: dict) -> bool:
     )
 
 
-def has_own_subject_clause(article: dict) -> bool:
-    """True when the company is a grammatical subject outside a comparison list."""
-    if is_competitor_brand_reputation_against_own(article):
-        return False
-    if is_routine_ga_channel_performance_article(article):
-        return False
-    text = original_article_text(article)
-    return bool(
-        re.search(
-            r"(?:인카금융서비스|인카금융)(?:은|는|이|가)\s*.{0,180}"
-            r"(?:밝혔|발표했|기록했|선정됐|선정되|수상했|배출했|증가했|성장했|"
-            r"개선했|강화했|가입했|체결했|출시했|마감했|회복했|유지했|"
-            r"하락했|감소했|낮아졌|상향됐|하향됐|제재|조사|검사|논란|의혹)",
-            text,
-            re.I | re.S,
-        )
-    )
-
-
-def own_reference_windows(article: dict, radius: int = 220) -> list[str]:
-    text = original_article_text(article)
-    windows: list[str] = []
-    for match in re.finditer(r"인카금융서비스|인카금융", text, re.I):
-        start = max(0, match.start() - radius)
-        end = min(len(text), match.end() + radius)
-        windows.append(text[start:end])
-    return windows
-
-
-def direct_own_risk_relation_text(article: dict) -> str:
-    """Return only source-backed, same-sentence company-risk evidence."""
-    return str(deterministic_risk.classify(article).get("evidence") or "")
-
-
 def classify_own_role(article: dict) -> str:
     """Return the source-only company role from the deterministic contract."""
     return str(deterministic_risk.classify(article).get("own_role") or "absent")
-
-
-def classify_risk_event_type(article: dict, own_role: str | None = None) -> str:
-    return str(deterministic_risk.classify(article).get("risk_event_type") or "none")
-
-
-def classify_document_type(article: dict, own_role: str | None = None, risk_event_type: str | None = None) -> str:
-    decision = deterministic_risk.classify(article)
-    document_type = str(decision.get("document_type") or "other")
-    if document_type != "other":
-        return document_type
-    own_role = own_role or str(decision.get("own_role") or "absent")
-    if own_role == "incidental":
-        return "company_profile"
-    category = str(article.get("_category") or article.get("category") or "").strip()
-    if category == "regulation":
-        return "regulatory"
-    if category in {"competitor", "industry", "own"}:
-        return "industry_news"
-    return "other"
 
 
 def build_classification_contract(article: dict, context: dict | None = None) -> dict:
@@ -2181,14 +2121,6 @@ def is_own_brand_reputation_leader_article(article: dict) -> bool:
     )
 
 
-def compact_evidence_sentence(value: object, limit: int = 120) -> str:
-    text = clean_summary_fragment(value)
-    if len(text) <= limit:
-        return text
-    cut = text[:limit].rsplit(" ", 1)[0] or text[:limit]
-    return clean_summary_fragment(cut)
-
-
 def contains_competitor_word(text: str) -> bool:
     for keyword in COMPETITOR_WORDS:
         if keyword in AMBIGUOUS_COMPETITOR_WORDS:
@@ -2924,23 +2856,6 @@ def is_own_sponsored_sports_brand_article(article: dict) -> bool:
     )
 
 
-def is_own_sponsored_sports_preview_noise_article(article: dict) -> bool:
-    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
-    title = " ".join(str(value or "") for value in (article.get("title"), raw.get("title")))
-    text = original_article_text(article)
-    if not (contains_own_name(text) or re.search(r"인카금융[^\s]*\s*더\s*헤븐|인카금융[^\s]*\s*더헤븐|더헤븐CC", text)):
-        return False
-    if re.search(r"인카금융|인카금융서비스", title) and re.search(r"후원|스폰서|주최|브랜드|마케팅|기부|사회공헌|ESG", title):
-        return False
-    if OWN_SPONSORED_SPORTS_PREVIEW_TITLE_RE.search(title):
-        return True
-    return bool(
-        re.search(r"대회\s*주최사\s*인카금융서비스|타이틀스폰서로\s*합류|공동\s*주최사", text, re.I)
-        and OWN_SPONSORED_SPORTS_PREVIEW_TITLE_RE.search(text)
-        and not re.search(r"후원|브랜드|마케팅|기부|사회공헌|ESG", title)
-    )
-
-
 def is_own_sponsored_sports_noise_text(text: str) -> bool:
     text = str(text or "")
     if not contains_own_name(text) and "인카금융 더헤븐 마스터즈" not in text and "인카금융 더 헤븐 마스터즈" not in text:
@@ -2950,26 +2865,6 @@ def is_own_sponsored_sports_noise_text(text: str) -> bool:
     if any(term in text for term in OWN_SPONSORED_SPORTS_KEEP_TERMS):
         return False
     return True
-
-
-def is_own_sponsored_sports_scoreboard_title(title: object) -> bool:
-    text = str(title or "")
-    if not (
-        re.search(r"인카금융(?:서비스)?\s*더\s*헤븐\s*마스터즈", text)
-        or re.search(r"인카금융(?:서비스)?\s*더헤븐\s*마스터즈", text)
-        or re.search(r"인카금융(?:서비스)?\s*더\s*헤븐", text)
-        or re.search(r"인카금융(?:서비스)?\s*더헤븐", text)
-    ):
-        return False
-    if any(term in text for term in OWN_SPONSORED_SPORTS_TITLE_KEEP_TERMS):
-        return False
-    return bool(
-        re.search(
-            r"KLPGA|골프|라운드|[0-9]R|티샷|버디|이글|스윙|선두|공동|순위|우승|상금|언더파|타수|홀|선수|청사진|포토",
-            text,
-            re.I,
-        )
-    )
 
 
 def is_own_sponsored_sports_noise_article(article: dict) -> bool:
@@ -3712,40 +3607,6 @@ def is_own_certified_agent_performance_article(article: dict) -> bool:
 
 def is_own_article(article: dict) -> bool:
     return has_own_evidence(article)
-
-
-def is_own_reputational_risk_article(article: dict) -> bool:
-    """Catch direct own-company reputation-risk coverage without hardcoding one headline.
-
-    Some material risk articles do not use sanction/fraud words. Headlines like
-    "external growth shadow" or "tasks facing Incar" should still trigger the
-    direct-risk watch when the company is the subject of the criticism.
-    """
-    if not is_own_article(article):
-        return False
-    if is_routine_ga_channel_performance_article(article):
-        return False
-    if is_competitor_brand_reputation_against_own(article):
-        return False
-    if is_own_sales_performance_positive_article(article):
-        return False
-    if is_own_brand_reputation_leader_article(article) or is_own_certified_agent_performance_article(article):
-        return False
-
-    text = article_summary_text(article)
-    compact = re.sub(r"\s+", "", text)
-    own = r"(?:인카금융서비스|인카금융)"
-    risk_words = (
-        r"그늘|과제직면|과제\s*직면|위기|논란|리스크|악재|압박|우려|문제|한계|"
-        r"부실|취약|취약점|비판|경고|급락|추락|하락|감소|손실|적자|부담"
-    )
-    patterns = [
-        rf"{own}.{{0,140}}(?:{risk_words})",
-        rf"(?:{risk_words}).{{0,140}}{own}",
-        rf"(?:외형성장|성장세|급성장|외형\s*성장).{{0,100}}(?:그늘|과제|리스크|부담|한계|우려).{{0,160}}{own}?",
-        rf"{own}.{{0,160}}(?:외형성장|성장세|급성장).{{0,100}}(?:그늘|과제|리스크|부담|한계|우려)",
-    ]
-    return any(re.search(pattern, compact, re.I | re.S) for pattern in patterns)
 
 
 def is_own_direct_negative_article(article: dict) -> bool:

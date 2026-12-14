@@ -48,21 +48,6 @@ RSS_REQUEST_HEADERS = {
 
 PRESS_ALIAS_MAP = {}
 
-NON_PRESS_TITLE_LABELS = {
-    "포토",
-    "단독",
-    "속보",
-    "인터뷰",
-    "기획",
-    "#금융톡톡",
-    "Invest",
-    "금융 HOT 뉴스",
-    "금융지주 보험사 분석",
-    "카드",
-    "드림&CEO",
-    "보험업계 소식",
-}
-
 PORTAL_HOSTS = {
     "news.naver.com",
     "n.news.naver.com",
@@ -111,7 +96,6 @@ DOMAIN_PRESS_MAP = publisher_identity.DOMAIN_NAMES
 
 KEYWORD_CATEGORIES = {"own", "regulation", "competitor", "industry", "other"}
 MANDATORY_OWN_COLLECTION_KEYWORDS = ["인카금융서비스", "인카금융"]
-AMBIGUOUS_COLLECTION_KEYWORDS = {"인카", "메가", "GA", "브랜드평판", "브랜드 평판", "평판", "글로벌금융"}
 BROAD_REPUTATION_KEYWORDS = {"브랜드평판", "브랜드 평판", "평판"}
 CONTEXTUAL_REPUTATION_QUERIES = [
     "보험대리점 브랜드평판",
@@ -1262,52 +1246,6 @@ def normalize_press_name(value: str) -> str:
     return publisher_identity.domain_name(host) or publisher_identity.valid_name(aliased)
 
 
-def extract_press_from_title(title: str) -> str:
-    bracket = re.match(r"^\s*\[([^\]]{2,15})\]", title or "")
-    if bracket:
-        candidate = bracket.group(1).strip()
-        if is_likely_press_label(candidate):
-            return candidate
-    dash = re.search(r"\s[-\u2013]\s([^-\u2013]{2,18})$", title or "")
-    if not dash:
-        return ""
-    candidate = re.sub(r"\s+", " ", dash.group(1)).strip()
-    if candidate in NON_PRESS_TITLE_LABELS or re.search(r"기자|특파원|단독|종합|속보", candidate):
-        return ""
-    candidate = normalize_press_name(candidate)
-    if is_likely_press_label(candidate):
-        return candidate
-    return DOMAIN_PRESS_MAP.get(canonical_host(candidate), "")
-
-
-def is_likely_press_label(value: str) -> bool:
-    candidate = normalize_press_name(value)
-    if not candidate or candidate in NON_PRESS_TITLE_LABELS:
-        return False
-    if candidate in PRESS_ALIAS_MAP:
-        return True
-    if len(candidate) > 14:
-        return False
-    if re.search(r"[<>{}0-9]|시대|명암|기획|브리핑|단독|특징주|투자|판례", candidate):
-        return False
-    return bool(
-        re.search(r"(뉴스|신문|경제|일보|저널|매일|타임스|투데이|데일리|포스트|방송|스포츠|신보|이슈|프레스)$", candidate)
-        or candidate in {"더벨", "EBN", "FETV", "CEO스코어데일리", "CBC뉴스"}
-    )
-
-
-def extract_press_from_url(link: str) -> str:
-    if not link:
-        return ""
-    host = urlparse(link).hostname or ""
-    host = host.removeprefix("www.")
-    if host in PORTAL_HOSTS:
-        return resolve_portal_press_from_page(link)
-    if not host:
-        return ""
-    return publisher_identity.domain_name(host)
-
-
 def resolve_portal_press_from_page(link: str) -> str:
     """Best-effort publisher extraction for portal-hosted article pages."""
     try:
@@ -1608,26 +1546,9 @@ def is_short_incar_collection_keyword(keyword: str) -> bool:
     return normalized in {"인카", "inca", "incar"}
 
 
-def keyword_requires_context(keyword: str) -> bool:
-    normalized = compact_keyword(keyword)
-    if normalized in {compact_keyword(item) for item in AMBIGUOUS_COLLECTION_KEYWORDS}:
-        return True
-    return len(normalized) <= 2
-
-
 def is_broad_reputation_keyword(keyword: str) -> bool:
     normalized = compact_keyword(keyword)
     return normalized in {compact_keyword(item) for item in BROAD_REPUTATION_KEYWORDS}
-
-
-def apply_recency_filter(articles: list[dict], hours_back: int) -> list[dict]:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
-    result = []
-    for article in articles:
-        parsed = parse_pub_date(article.get("pub_date", ""))
-        if not parsed or parsed >= cutoff:
-            result.append(article)
-    return result
 
 
 def _daily_observations(window: dict) -> list[dict]:

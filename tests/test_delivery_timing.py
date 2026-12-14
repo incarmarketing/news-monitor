@@ -17,8 +17,8 @@ import publish_report
 import report_recovery
 import report_window
 import run_once
+import report_link
 import schedule_guard
-import slack_notify
 import supabase_store as store
 
 KST = report_window.KST
@@ -82,19 +82,6 @@ class WatchRecoveryTests(unittest.TestCase):
 
 
 class ReportTimingTests(unittest.TestCase):
-    def test_prepared_edition_always_checks_slack_before_posting(self):
-        report = {"date": "2026-12-10", "timestamp": RELEASE.isoformat(), "window": {"slot": "13"}}
-        with (
-            patch.dict(os.environ, {"VERIFY_DAILY_EDITION": "true"}, clear=True),
-            patch.object(slack_notify, "load_latest_daily", return_value=report),
-            patch.object(slack_notify, "teams_enabled", return_value=False),
-            patch.object(slack_notify, "maybe_send_ai_usage_alert"),
-            patch.object(slack_notify, "notification_already_sent", return_value=True),
-            patch.object(slack_notify, "post_to_slack") as post,
-        ):
-            slack_notify.send_daily()
-            post.assert_not_called()
-
     def test_kst_boundaries_and_stale_inputs(self):
         for slot in ("08", "13", "18"):
             due = RELEASE.replace(hour=int(slot))
@@ -213,11 +200,11 @@ class ReportTimingTests(unittest.TestCase):
             self.assertIn(marker, html.split("</head>")[0])
         with (
             patch.dict(os.environ, {"REQUIRE_REPORT_LINK_OK": "true"}),
-            patch.object(slack_notify.requests, "get", side_effect=[
+            patch.object(report_link.requests, "get", side_effect=[
                 Mock(status_code=404), Mock(status_code=200, text=report_window.edition_marker(previous)),
                 Mock(status_code=200, text=marker),
             ]) as get,
-            patch.object(slack_notify.time, "sleep"),
+            patch.object(report_link.time, "sleep"),
         ):
-            slack_notify.verify_public_report_link("https://reports.invalid/page", expected_marker=marker)
+            report_link.verify_public_report_link("https://reports.invalid/page", expected_marker=marker)
             self.assertEqual(get.call_count, 3)

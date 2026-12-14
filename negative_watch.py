@@ -24,7 +24,6 @@ from dotenv import load_dotenv
 import analyzer
 from article_aliases import article_link_aliases, collapse_portal_article_aliases
 import classification_normalizer
-import config
 import news_collector
 from supabase_store import (
     apply_classification_feedback_to_articles,
@@ -40,7 +39,6 @@ from supabase_store import (
     resolve_stored_article_aliases,
     save_dashboard_articles,
     save_negative_watch_run,
-    save_notification_send,
     save_risk_response_drafts,
 )
 
@@ -1074,24 +1072,6 @@ def filter_unsent_negative_articles(articles: list[dict], sent_keys: set[str]) -
             continue
         result.append(article)
     return result
-
-
-def mark_alerts_sent(state: dict, sent: set[str], articles: list[dict], sent_at: str) -> None:
-    for article in articles:
-        key = article_key(article)
-        sent.add(key)
-        state.setdefault("alerts", []).append(
-            {
-                "sent_at": sent_at,
-                "key": key,
-                "title": article.get("title", ""),
-                "link": article.get("link", ""),
-                "source": article.get("source", ""),
-                "keyword": article.get("keyword", ""),
-            }
-        )
-    state["sent_keys"] = list(sent)
-    state["alerts"] = state.get("alerts", [])[-MAX_SENT_KEYS:]
 
 
 def record_watch_run(

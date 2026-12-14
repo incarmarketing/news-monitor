@@ -68,10 +68,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def normalized_context_value(field: str, context: dict[str, Any]) -> object:
-    return normalize_value(field, context.get(field))
-
-
 def build_repair(
     row: dict[str, Any],
     context: dict[str, Any],

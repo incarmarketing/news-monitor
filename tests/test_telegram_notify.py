@@ -13,7 +13,7 @@ import requests
 import negative_watch as watch
 import period_edition
 import report_window
-import slack_notify
+import report_link
 import supabase_store as store
 import telegram_notify as telegram
 
@@ -173,7 +173,7 @@ class TelegramTests(unittest.TestCase):
         clock = self.enterContext(patch.object(telegram, "datetime", wraps=datetime))
         clock.now.return_value = datetime.fromisoformat(stamp)
         self.enterContext(patch.object(Path, "read_text", return_value=json.dumps(report)))
-        get = self.enterContext(patch.object(slack_notify.requests, "get"))
+        get = self.enterContext(patch.object(report_link.requests, "get"))
         get.return_value = Mock(status_code=200, text=report_window.edition_marker(report))
         self.enterContext(patch.object(telegram.time, "sleep"))
         return get
@@ -228,7 +228,7 @@ class TelegramTests(unittest.TestCase):
         clock = self.enterContext(patch.object(telegram, "datetime", wraps=datetime))
         clock.now.return_value = datetime.fromisoformat(STAMP)
         self.enterContext(patch.object(telegram.time, "sleep"))
-        get = self.enterContext(patch.object(slack_notify.requests, "get"))
+        get = self.enterContext(patch.object(report_link.requests, "get"))
         self.post.return_value.json.return_value["result"]["photo"] = [{}]
         for kind, key, start, end in (("weekly", "2026-11-30", "2026-11-30", "2026-12-06"),
                                       ("monthly", "2026-11", "2026-11-01", "2026-11-30")):
@@ -281,13 +281,15 @@ class TelegramTests(unittest.TestCase):
                 telegram.notify({TITLE: ARTICLE}, STAMP, required=True)
         self.post.assert_not_called()
 
-    def test_retired_channels_never_post_even_if_configured(self):
-        with patch.dict(os.environ, {"SLACK_WEBHOOK_URL": "https://example.invalid",
-                                     "TEAMS_WEBHOOK_URL": "https://example.invalid"}):
-            for sender, error in ((slack_notify.post_to_slack, slack_notify.SlackNotifyError),
-                                  (slack_notify.post_to_teams, slack_notify.TeamsNotifyError)):
-                with self.assertRaises(error):
-                    sender({"text": "test"})
+    def test_retired_channels_have_no_sender(self):
+        # Slack and Teams were retired for Telegram; no module may post to them again.
+        import importlib.util
+        root = Path(__file__).resolve().parents[1]
+        self.assertIsNone(importlib.util.find_spec("slack_notify"))
+        for path in root.glob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("hooks.slack.com", text, path.name)
+            self.assertNotIn("webhook.office.com", text, path.name)
         self.post.assert_not_called()
 
     def test_daily_wrong_slot_stale_link_or_future_must_never_send(self):
@@ -399,7 +401,7 @@ class TelegramHandoffTests(unittest.TestCase):
                     persist_watch_articles=Mock(), persist_negative_articles=Mock(), persist_risk_response_drafts=Mock(),
                     merge_negative_candidates=Mock(return_value=[ARTICLE]), notification_already_sent=lookup,
                     negative_alert_link_already_sent=Mock(return_value=False),
-                    save_notification_send=Mock(), finish_watch_run=Mock()):
+                    finish_watch_run=Mock()):
             watch.main()
         for call in lookup.call_args_list:
             self.assertEqual(call.kwargs["channel"], "telegram")

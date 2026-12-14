@@ -602,34 +602,6 @@ def is_stock_listing_noise(row: dict) -> bool:
     return True
 
 
-def enrich_issue_summaries(rows: list[dict]) -> list[dict]:
-    limit = getattr(config, "AI_MAX_ISSUE_SUMMARIES", 8)
-    if not rows or limit <= 0:
-        return rows
-
-    groups = build_related_article_groups(rows)
-    selected = sorted(groups, key=issue_group_score, reverse=True)[:limit]
-    generated = 0
-    providers: Counter[str] = Counter()
-    summaries = ai_fallback.summarize_issue_groups_with_provider(selected)
-    for group, result in zip(selected, summaries):
-        members = group.get("members", [])
-        if not members:
-            continue
-        summary, provider = result
-        summary = clean_issue_summary(summary, group)
-        if not summary:
-            continue
-        generated += 1
-        providers[provider] += 1
-        for article in members:
-            article["issue_summary"] = summary
-    if generated:
-        provider_text = ", ".join(f"{name} {count}" for name, count in providers.items())
-        print(f"Issue summaries generated: {generated} ({provider_text})")
-    return rows
-
-
 def clean_issue_summary(summary: object, group: dict) -> str:
     text = clean_summary_text(summary)
     members = group.get("members", []) if isinstance(group, dict) else []
@@ -787,24 +759,10 @@ def shared_long_token(a_tokens: list[str], b_tokens: list[str]) -> bool:
     return any(len(token) >= 5 and token in b_set for token in a_tokens)
 
 
-def shared_meaningful_tokens(a_tokens: list[str], b_tokens: list[str], *, minimum: int) -> bool:
-    return shared_meaningful_token_count(a_tokens, b_tokens) >= minimum
-
-
 def shared_meaningful_token_count(a_tokens: list[str], b_tokens: list[str]) -> int:
     b_set = set(b_tokens)
     shared = {token for token in a_tokens if len(token) >= 3 and token in b_set}
     return len(shared)
-
-
-def issue_group_score(group: dict) -> int:
-    members = group.get("members", [])
-    if not members:
-        return 0
-    best = max(article_importance_score(row) for row in members)
-    related = min(len(members), 8) * 25
-    own = 520 if any(row.get("category") == "own" for row in members) else 0
-    return best + related + own
 
 
 def article_importance_score(row: dict) -> int:

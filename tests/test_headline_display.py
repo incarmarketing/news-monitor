@@ -9,7 +9,6 @@ from jinja2 import Environment, FileSystemLoader
 import ai_briefing
 import period_report
 import publisher_identity
-import slack_notify
 
 
 class HeadlineDisplayTests(unittest.TestCase):
@@ -39,14 +38,6 @@ class HeadlineDisplayTests(unittest.TestCase):
         self.assertNotIn(" - 뉴스핌", headlines[0])
         self.assertIn(article["link"], document)
         self.assertEqual(article["title"], "인카금융서비스 영업력 확대 - 뉴스핌")
-
-    def test_slack_text_changes_without_affecting_selection_or_stored_title(self):
-        article = {"title": "보험 전망 Not Rated - iM증권 - 뉴스핌", "source": "뉴스핌"}
-        original = copy.deepcopy(article)
-        self.assertEqual(slack_notify.article_issue_lines({"articles": [article]}, include_summary=False),
-                         ["- *보험 전망 Not Rated - iM증권*"])
-        self.assertEqual(slack_notify.article_title(article), article["title"])
-        self.assertEqual(article, original)
 
     def test_period_report_uses_shared_formatter_and_escapes_headlines(self):
         article = {"title": "보험 <손익> 전망 - 뉴스1", "source": "뉴스1", "_category": "own",
