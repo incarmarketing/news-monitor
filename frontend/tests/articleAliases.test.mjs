@@ -170,6 +170,27 @@ test('image assets cannot become the canonical article URL', () => {
   }
 });
 
+test('one delayed Herald original with two Google URLs, even in a mixed publisher feed', () => {
+  const title = '인카금융서비스, 성동구청에 성금 1000만원 기부…“이웃에게 새 희망되길”';
+  const direct = { source:'헤럴드경제', date:'2026-12-14', title:title.slice(0,-2)+'...', articleHash:'direct',
+    link:'https://biz.heraldcorp.com/article/10968487?ref=naver', pubDate:'2026-12-14T14:44:00+09:00' };
+  const variants = ['desktop','mobile'].map(id => ({ ...direct, articleHash:id, pubDate:'2026-12-14T01:46:25Z',
+    title:title+' - 헤럴드경제', link:'https://news.google.com/rss/articles/'+id }));
+  for (const row of [direct, { ...direct, title }]) {
+    const result = collapsePortalArticleAliases([...variants, row]);
+    assert.equal(result.length, 1);
+    assert.equal(result[0].title, title);
+    assert.equal(result[0].link, direct.link);
+    assert.deepEqual(result[0].articleAliases.map(a => a.articleHash).sort(), ['desktop', 'mobile']);
+  }
+  assert.equal(collapsePortalArticleAliases([{...direct, title:'다른 보험사 소식입니다'}, ...variants]).length, 2);
+  for (const change of [{source:'보험매일'}, {title:title.replace('1000','2000')}, {title:title+' 후속 취재'}, {pubDate:'2026-12-14T06:46:25Z'}]) {
+    assert.equal(collapsePortalArticleAliases([direct, {...variants[0], ...change}]).length, 2);
+  }
+  assert.equal(collapsePortalArticleAliases([direct, variants[0], {...direct, link:direct.link+'2'}]).length, 3);
+  assert.equal(collapsePortalArticleAliases([direct, variants[0], {...variants[1], title:title.slice(0,-2)+'다”'}]).length, 3);
+});
+
 test('regenerated portal URLs collapse only with complete same-minute publisher headlines', () => {
   const second = { ...portal, articleHash:'portal2', link:portal.link+'2' };
   const result = collapsePortalArticleAliases([second, portal]);

@@ -1293,6 +1293,7 @@ async function loadOperationalDataFromSupabaseSession(loadOptions = operationalL
           "news_articles",
           [
             NEWS_ARTICLE_SELECT,
+            "raw->>_duplicate_of=is.null",
             `report_date=gte.${articleLookbackStartDateKey(loadOptions.lookbackDays)}`,
             "order=report_date.desc,score.desc",
           ].join("&"),
@@ -1441,6 +1442,7 @@ async function loadOperationalDataFromSupabasePublic(loadOptions = operationalLo
             "news_articles",
             [
               NEWS_ARTICLE_SELECT,
+              "raw->>_duplicate_of=is.null",
               `report_date=gte.${articleLookbackStartDateKey(loadOptions.lookbackDays)}`,
               "order=report_date.desc,score.desc",
             ].join("&"),

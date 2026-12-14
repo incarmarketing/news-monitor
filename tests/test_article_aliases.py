@@ -18,7 +18,70 @@ ORIGINAL = {"article_hash": "original", "source": "한국금융신문", "report_
 PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국금융신문", "link": "https://news.google.com/rss/articles/portal?oc=5"}
 
 
+HERALD_TITLE = "인카금융서비스, 성동구청에 성금 1000만원 기부…“이웃에게 새 희망되길”"
+HERALD_DIRECT = {"article_hash": "direct", "title": HERALD_TITLE[:-2] + "...",
+                 "link": "https://biz.heraldcorp.com/article/10968487?ref=naver", "source": "헤럴드경제",
+                 "report_date": "2026-12-14", "pub_date": "2026-12-14T14:44:00+09:00"}
+HERALD_RSS = [{**HERALD_DIRECT, "article_hash": name, "title": HERALD_TITLE + " - 헤럴드경제",
+               "link": f"https://news.google.com/rss/articles/{name}?oc=5",
+               "pub_date": "2026-12-14T01:46:25Z"} for name in ("desktop", "mobile")]
+
+
 class ArticleAliasTests(unittest.TestCase):
+    def test_delayed_original_and_two_google_editions_keep_full_title_and_both_ids(self):
+        collapse = article_aliases.collapse_portal_article_aliases
+        for direct in (HERALD_DIRECT, {**HERALD_DIRECT, "title": HERALD_TITLE}):
+            for articles in ([direct, *HERALD_RSS], [*HERALD_RSS, direct], [*collapse(HERALD_RSS), direct]):
+                [one] = collapse(articles)
+                self.assertEqual(one["title"], HERALD_TITLE)
+                self.assertEqual(one["link"], direct["link"])
+                self.assertEqual({a["articleHash"] for a in one["articleAliases"]}, {"desktop", "mobile"})
+                self.assertEqual(collapse([one, *HERALD_RSS]), [one])
+
+    def test_portal_twins_still_collapse_with_other_news_from_that_publisher(self):
+        other = {**HERALD_DIRECT, "title": "금융시장과 보험업계에 대한 새로운 전망"}
+        self.assertEqual(len(article_aliases.collapse_portal_article_aliases([*HERALD_RSS, other])), 2)
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "_watch_rows", return_value=[other, HERALD_RSS[1]]):
+            [row] = supabase_store.resolve_stored_article_aliases([HERALD_RSS[0]])
+        self.assertEqual(row["link"], HERALD_RSS[1]["link"])
+        self.assertEqual(row["articleAliases"][0]["articleHash"], "desktop")
+
+    def test_delayed_match_rejects_other_editions_or_ambiguous_extensions(self):
+        collapse = article_aliases.collapse_portal_article_aliases
+        rss = HERALD_RSS[0]
+        for change in ({"title": HERALD_TITLE.replace("1000", "1100")},
+                       {"title": HERALD_TITLE + " 후속 취재"}, {"source": "보험매일"},
+                       {"pub_date": "2026-12-14T06:46:25Z"}, {"pub_date": "2026-12-13T01:46:25Z"}):
+            self.assertEqual(len(collapse([HERALD_DIRECT, {**rss, **change}])), 2, change)
+        for extra in ({**HERALD_DIRECT, "link": "https://biz.heraldcorp.com/article/10968488"},
+                      {**HERALD_RSS[1], "title": HERALD_TITLE[:-2] + "다”"}):
+            self.assertEqual(len(collapse([rss, HERALD_DIRECT, extra])), 3)
+
+    def test_late_publisher_reconciles_rss_from_previous_watch_in_both_orders(self):
+        for existing, incoming in ((HERALD_RSS, [HERALD_DIRECT]), ([HERALD_DIRECT], HERALD_RSS)):
+            with patch.object(supabase_store, "is_enabled", return_value=True), \
+                    patch.object(supabase_store, "_watch_rows", return_value=existing) as fetch:
+                [row] = supabase_store.resolve_stored_article_aliases(incoming)
+            self.assertEqual((row["link"], row["title"]), (HERALD_DIRECT["link"], HERALD_TITLE))
+            self.assertEqual({a["articleHash"] for a in row["articleAliases"]}, {"desktop", "mobile"})
+            query = fetch.call_args_list[0].args[0]
+            if existing is HERALD_RSS:
+                self.assertIn("pub_date.gte.2026-12-13T23:44", query)
+            else:
+                self.assertIn("pub_date.lt.2026-12-14T07:47", query)
+
+    def test_refetch_cannot_revert_corrected_original_to_search_time_and_short_title(self):
+        stamp = "2026-12-14T01:46:25Z"
+        stored = {**HERALD_DIRECT, "title": HERALD_TITLE, "pub_date": stamp,
+                  "source_published_at": stamp, "stored_aliases": [{"articleHash": "desktop", "link": HERALD_RSS[0]["link"]}]}
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "_watch_rows", return_value=[stored]):
+            [row] = supabase_store.resolve_stored_article_aliases([HERALD_DIRECT])
+        self.assertEqual(row["pub_date"], stamp)
+        self.assertEqual(row["title"], HERALD_TITLE)
+        self.assertEqual(row["articleAliases"], stored["stored_aliases"])
+
     def test_portal_first_and_late_publisher_attach_all_links_without_losing_manual_feedback(self):
         second = {**PORTAL, "link": PORTAL["link"] + "2", "article_hash": "portal2"}
         response = SimpleNamespace(json=lambda: [PORTAL, second])

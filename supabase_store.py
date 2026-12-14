@@ -19,7 +19,7 @@ import analyzer
 import article_body
 import publisher_identity
 from article_quality import is_fragment_title
-from article_aliases import (article_link_aliases, cached_full_headline, canonical_article_link,
+from article_aliases import (alias_lookup_bounds, article_link_aliases, cached_full_headline, canonical_article_link,
                              canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies,
                              portal_alias_targets, publication_minute, TRUNCATED)
 
@@ -1512,7 +1512,7 @@ def safe_float(value: object, default: float = 0) -> float:
 
 
 _ALIAS_FIELDS = (
-    "article_hash,title,link,source,pub_date,report_date,discovered_at,stored_aliases:raw->articleAliases,"
+    "article_hash,title,link,source,pub_date,source_published_at,report_date,discovered_at,stored_aliases:raw->articleAliases,"
     "category,tone,own_mentioned,negative_target,classification_evidence,classification_reason,classification_provider,"
     "classification_confidence,classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
     "classification_decision_path,clipping_recommended,clipping_reason,risk_level,"
@@ -1549,8 +1549,9 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         source = publisher_identity.resolve_publisher(row)["name"]
         if stamp and row.get("link") and source != publisher_identity.UNKNOWN:
             key = source, stamp.astimezone(KST).date()
-            start, end = slots.get(key, (stamp, stamp))
-            slots[key] = min(start, stamp), max(end, stamp)
+            before, after = alias_lookup_bounds(row, stamp)
+            start, end = slots.get(key, (before, after))
+            slots[key] = min(start, before), max(end, after)
     if not slots and not any(publisher_identity.is_portal(row.get("link")) for row in rows):
         return rows
     try:
@@ -1560,8 +1561,8 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         for offset in range(0, len(ranges), 12):
             filters = [
                 (f"and(source.eq.{json.dumps(source, ensure_ascii=False)}"
-                 f",pub_date.gte.{(start - timedelta(hours=3)).isoformat()}"
-                 f",pub_date.lt.{(end + timedelta(hours=3, minutes=1)).isoformat()})")
+                 f",pub_date.gte.{start.isoformat()}"
+                 f",pub_date.lt.{(end + timedelta(minutes=1)).isoformat()})")
                 for (source, _), (start, end) in ranges[offset:offset + 12]
             ]
             payload = _watch_rows(f"news_articles?select={_ALIAS_FIELDS}&report_date=gte.{earliest.isoformat()}"
@@ -1569,7 +1570,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             if len(payload) >= 400:
                 raise ValueError("article_alias_lookup_limit_reached")
             existing.extend(payload)
-        initial = portal_alias_targets([*existing, *rows])
+        initial = portal_alias_targets([*existing, *rows], stored_count=len(existing))
         unresolved = [row for i, row in enumerate(rows, len(existing)) if i not in initial]
         existing.extend(_registered_portal_parents(unresolved))
         existing = collapse_publisher_copies(existing)
@@ -1579,12 +1580,17 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         combined = list(existing)
         for row in rows:
             stored = by_link.get(row.get("link"), {})
+            if stored.get("source_published_at"):
+                stamp = stored["source_published_at"]
+                row = {**row, "pub_date": stamp, "_original_pub_date": stamp, "source_published_at": stamp}
+            if headline := cached_full_headline(row, stored):
+                row = {**row, "title": headline}
             aliases = article_link_aliases(stored)
             if aliases:
                 aliases.extend(a for a in article_link_aliases(row) if a not in aliases)
                 row = {**row, "articleAliases": aliases}
             combined.append(row)
-        targets = portal_alias_targets(combined)
+        targets = portal_alias_targets(combined, stored_count=len(existing))
         for copy, target in targets.items():
             if copy >= len(existing) or target < len(existing):
                 continue
@@ -1593,6 +1599,10 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             for alias in [*article_link_aliases(old), {"articleHash": old["article_hash"], "link": old["link"]}]:
                 if alias not in aliases and alias["link"] != original["link"]:
                     aliases.append(alias)
+            title = publisher_identity.display_headline(original)
+            full = publisher_identity.display_headline(old)
+            if TRUNCATED.search(title) and full.startswith(TRUNCATED.sub("", title).rstrip()) and not TRUNCATED.search(full):
+                original = {**original, "title": full}
             combined[target] = {**original, "articleAliases": aliases}
         resolved = []
         for index in range(len(existing), len(combined)):
@@ -1617,6 +1627,8 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             updated = {**row, "link": original["link"], "title": title, "articleAliases": aliases, "_portal_link": row["link"]}
             if original.get("pub_date"):
                 updated["pub_date"] = original["pub_date"]
+            if original.get("source_published_at"):
+                updated["_original_pub_date"] = updated["source_published_at"] = original["source_published_at"]
             if (original.get("stored_feedback") is True
                     or original.get("classification_ruleset_version") == analyzer.classification_ruleset_version()):
                 # A short RSS copy cannot replace a reviewed publisher classification.

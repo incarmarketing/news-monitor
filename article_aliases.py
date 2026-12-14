@@ -15,6 +15,10 @@ import publisher_identity
 from article_quality import is_non_article_result
 
 MIN_PREFIX_LENGTH = 24
+LATE_PREFIX_LENGTH = 30
+LATE_WINDOW = timedelta(hours=6)
+EDITION_MARKER = re.compile(r"[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]")
+MONTHLY_TABLE = re.compile(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\]", re.I)
 TITLE_QUOTES = str.maketrans("‘’“”", "''\"\"")
 TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
@@ -188,6 +192,20 @@ def publication_minute(row: dict) -> datetime | None:
     return stamp.replace(second=0, microsecond=0) if stamp else None
 
 
+def alias_lookup_bounds(row: dict, stamp: datetime) -> tuple[datetime, datetime]:
+    # Only publisher timestamps can move later. Keep the normal window for
+    # series, short headlines and monthly tables, which have stricter rules.
+    title = publisher_identity.display_headline(row)
+    margin = timedelta(hours=3)
+    start, end = stamp - margin, stamp + margin
+    if not EDITION_MARKER.search(title) and not MONTHLY_TABLE.match(title) and sum(c.isalnum() for c in title) >= LATE_PREFIX_LENGTH:
+        if publisher_identity.is_portal(row["link"]):
+            end = stamp + LATE_WINDOW
+        else:
+            start = stamp - LATE_WINDOW
+    return start, end
+
+
 def _same_edition(a: dict, b: dict) -> bool:
     if a["stamp"] is None or b["stamp"] is None:
         return len(a["normalized"]) >= 20
@@ -195,12 +213,26 @@ def _same_edition(a: dict, b: dict) -> bool:
     if len(a["normalized"]) < 20:
         return seconds <= 5 and len(a["prefix"]) >= 8
     # Series and updates with the same headline can be separate editions.
-    if re.search(r"[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]", a["title"] + b["title"]):
+    if EDITION_MARKER.search(a["title"] + b["title"]):
         return seconds < 1800
     # Some publishers timestamp an edit after the first portal appearance.
     # A later portal publication is weaker evidence except for a dated M/S table.
-    monthly = re.match(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\]", a["normalized"])
+    monthly = MONTHLY_TABLE.match(a["normalized"])
+    if a["stamp"] < b["stamp"] and not monthly and len(a["prefix"]) >= LATE_PREFIX_LENGTH:
+        return b["stamp"] - a["stamp"] < LATE_WINDOW
     return seconds < (10800 if a["stamp"] < b["stamp"] or monthly else 1800)
+
+
+def _late_extension(portal: dict, original: dict) -> bool:
+    # A publisher feed may use the edit time. Require a literal near-complete
+    # headline including numbers and punctuation, not just a common topic.
+    if not (portal["stamp"] < original["stamp"] < portal["stamp"] + LATE_WINDOW):
+        return False
+    if EDITION_MARKER.search(portal["title"]) or MONTHLY_TABLE.match(portal["normalized"]):
+        return False
+    stem = TRUNCATED.sub("", original["normalized"]).rstrip()
+    return portal["normalized"].startswith(stem) and bool(
+        re.fullmatch(r"""[가-힣]{1,3}['"]?""", portal["normalized"][len(stem):]))
 
 
 def _entry(row: dict, index: int) -> dict | None:
@@ -228,7 +260,7 @@ def portal_duplicate_key(row: dict) -> tuple | None:
     return entry["source"], entry["minute"], entry["normalized"]
 
 
-def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
+def portal_alias_targets(rows: list[dict], *, stored_count: int = 0) -> dict[int, int]:
     # Explicit URL associations survive headline edits, publication-date corrections
     # and archived rows with no usable timestamp. Never choose between two originals.
     registered = defaultdict(dict)
@@ -253,16 +285,11 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
     for entries in groups.values():
         # A DB row and a newly collected copy of the same original URL are one candidate.
         originals = {entry["link"]: entry for entry in entries if not publisher_identity.is_portal(entry["link"])}
-        if not originals:
-            portal_groups = defaultdict(list)
-            for entry in entries:
-                if not entry["truncated"] and entry["minute"] is not None and len(entry["normalized"]) >= 20:
-                    portal_groups[(entry["minute"], entry["normalized"])].append(entry)
-            for variants in portal_groups.values():
-                canonical = min(variants, key=lambda item: item["link"])
-                targets.update({item["index"]: canonical["index"] for item in variants if item["link"] != canonical["link"]})
+        portals_in_feed = [entry for entry in entries if publisher_identity.is_portal(entry["link"])]
+        if not portals_in_feed:
             continue
         exact, timed, quoted = defaultdict(set), defaultdict(set), defaultdict(set)
+        delayed = defaultdict(set)
         for link, entry in originals.items():
             if not entry["truncated"]:
                 exact[entry["normalized"]].add(link)
@@ -270,8 +297,10 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
                 quoted[entry["stamp"], entry["normalized"]].add(link)
             if entry["minute"] is not None and len(entry["prefix"]) >= MIN_PREFIX_LENGTH:
                 timed[(entry["minute"], entry["truncated"], entry["prefix"][:MIN_PREFIX_LENGTH])].add(link)
+                if entry["truncated"] and len(entry["prefix"]) >= LATE_PREFIX_LENGTH:
+                    delayed[entry["prefix"][:LATE_PREFIX_LENGTH]].add(link)
         matches = defaultdict(list)
-        for portal in (entry for entry in entries if publisher_identity.is_portal(entry["link"])):
+        for portal in portals_in_feed:
             complete = set() if portal["truncated"] else exact[portal["normalized"]]
             if len(complete) > 1:
                 continue
@@ -279,6 +308,9 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
             # Some publisher feeds end exactly at an apostrophe in an HTML attribute.
             # Only accept a literal prefix up to that quote, with identical timestamps.
             if not portal["truncated"] and portal["stamp"]:
+                for link in delayed.get(portal["prefix"][:LATE_PREFIX_LENGTH], ()):
+                    if _late_extension(portal, originals[link]):
+                        candidates.add(link)
                 for quote in re.finditer(r"""['"]""", portal["normalized"]):
                     short = portal["normalized"][:quote.start()].rstrip()
                     candidates.update(quoted.get((portal["stamp"], short), ()))
@@ -301,6 +333,16 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
             if len(full_titles) > 1 or (original["truncated"] and not full_titles):
                 continue
             targets.update({portal["index"]: original["index"] for portal in portals})
+        # Unmatched desktop/mobile feed URLs remain aliases even on a day
+        # with unrelated publisher articles. Prefer an already stored ID.
+        variants = defaultdict(list)
+        for entry in portals_in_feed:
+            if (entry["index"] not in targets and not entry["truncated"]
+                    and entry["minute"] is not None and len(entry["normalized"]) >= 20):
+                variants[entry["minute"], entry["normalized"]].append(entry)
+        for group in variants.values():
+            canonical = min(group, key=lambda item: (item["index"] >= stored_count, item["link"]))
+            targets.update({item["index"]: canonical["index"] for item in group if item["link"] != canonical["link"]})
     return targets
 
 

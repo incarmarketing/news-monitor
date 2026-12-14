@@ -2,6 +2,10 @@ import { displayHeadline, isPublisherPortal, UNKNOWN_PUBLISHER } from "./publish
 
 const TRUNCATED = /(?:\.{3}|…)\s*$/;
 const MIN_PREFIX_LENGTH = 24;
+const LATE_PREFIX_LENGTH = 30;
+const LATE_WINDOW = 6 * 60 * 60000;
+const EDITION_MARKER = /[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]/;
+const MONTHLY = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\]/;
 const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -26,9 +30,17 @@ function sameEdition(a, b) {
   if (a.stamp === null || b.stamp === null) return a.normalized.length >= 20;
   const delta = Math.abs(a.stamp - b.stamp);
   if (a.normalized.length < 20) return a.prefix.length >= 8 && delta <= 5000;
-  const series = /[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]/.test(a.title + b.title);
-  const monthly = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\]/.test(a.normalized);
+  const series = EDITION_MARKER.test(a.title + b.title);
+  const monthly = MONTHLY.test(a.normalized);
+  if (!series && !monthly && a.stamp < b.stamp && a.prefix.length >= LATE_PREFIX_LENGTH) return delta < LATE_WINDOW;
   return delta < (!series && (a.stamp < b.stamp || monthly) ? 180 : 30) * 60000;
+}
+
+function lateExtension(portal, original) {
+  const elapsed = original.stamp - portal.stamp;
+  if (elapsed <= 0 || elapsed >= LATE_WINDOW || EDITION_MARKER.test(portal.title) || MONTHLY.test(portal.normalized)) return false;
+  const stem = original.normalized.replace(TRUNCATED, "").trimEnd();
+  return portal.normalized.startsWith(stem) && /^[가-힣]{1,3}['"]?$/.test(portal.normalized.slice(stem.length));
 }
 
 // Match a publication number only on its publisher's exact article path.
@@ -99,27 +111,9 @@ export function collapsePortalArticleAliases(rows) {
   }
   const replacements = new Map();
   for (const entries of groups.values()) {
-    if (entries.every(entry => isPublisherPortal(entry.row.link))) {
-      const variants = new Map();
-      for (const entry of entries) {
-        if (entry.truncated || entry.minute === null || entry.normalized.length < 20) continue;
-        const key = JSON.stringify([entry.minute, entry.normalized]);
-        if (!variants.has(key)) variants.set(key, []);
-        variants.get(key).push(entry);
-      }
-      for (const group of variants.values()) {
-        const canonical = [...group].sort((a, b) => a.row.link < b.row.link ? -1 : a.row.link > b.row.link ? 1 : 0)[0];
-        const aliases = new Map();
-        for (const { row } of group) {
-          for (const alias of [...(row.articleAliases || []), ...(row.link === canonical.row.link ? [] : [{ articleHash: row.articleHash || row.id || '', link: row.link }])]) {
-            aliases.set(`${alias.articleHash || ''}:${alias.link || ''}`, alias);
-          }
-          if (row.link !== canonical.row.link) removed.add(row);
-        }
-        if (group.length > 1) replacements.set(canonical.row, { ...canonical.row, articleAliases: [...aliases.values()] });
-      }
-      continue;
-    }
+    const feeds = entries.filter(entry => isPublisherPortal(entry.row.link));
+    if (!feeds.length) continue;
+    const delayed = new Map();
     const exact = new Map();
     const timed = new Map();
     const quoted = new Map();
@@ -137,15 +131,23 @@ export function collapsePortalArticleAliases(rows) {
         const key = `${entry.minute}:${Number(entry.truncated)}:${entry.prefix.slice(0, MIN_PREFIX_LENGTH)}`;
         if (!timed.has(key)) timed.set(key, []);
         timed.get(key).push(entry);
+        if (entry.truncated && entry.prefix.length >= LATE_PREFIX_LENGTH) {
+          const stem = entry.prefix.slice(0, LATE_PREFIX_LENGTH);
+          if (!delayed.has(stem)) delayed.set(stem, []);
+          delayed.get(stem).push(entry);
+        }
       }
     }
     const matches = new Map();
-    for (const portal of entries.filter(item => isPublisherPortal(item.row.link))) {
+    for (const portal of feeds) {
       // Complete, long headlines plus one unique publisher original can survive delayed RSS indexing.
       const complete = portal.truncated ? [] : (exact.get(portal.normalized) || []);
       if (complete.length > 1) continue;
       const candidates = new Set(complete.filter(original => sameEdition(portal, original)));
       if (!portal.truncated && portal.stamp !== null) {
+        for (const original of delayed.get(portal.prefix.slice(0, LATE_PREFIX_LENGTH)) || []) {
+          if (lateExtension(portal, original)) candidates.add(original);
+        }
         for (const quote of portal.normalized.matchAll(/['"]/g)) {
           const key = portal.stamp + ":" + portal.normalized.slice(0, quote.index).trimEnd();
           for (const original of quoted.get(key) || []) candidates.add(original);
@@ -181,6 +183,24 @@ export function collapsePortalArticleAliases(rows) {
       const title = original.truncated ? portals.find(item => !item.truncated).title : original.row.title;
       replacements.set(original.row, { ...original.row, title, articleAliases: [...aliases.values()] });
       portals.forEach(item => removed.add(item.row));
+    }
+    const variants = new Map();
+    for (const entry of feeds) {
+      if (removed.has(entry.row) || entry.truncated || entry.minute === null || entry.normalized.length < 20) continue;
+      const key = JSON.stringify([entry.minute, entry.normalized]);
+      if (!variants.has(key)) variants.set(key, []);
+      variants.get(key).push(entry);
+    }
+    for (const group of variants.values()) {
+      const canonical = [...group].sort((a, b) => a.row.link < b.row.link ? -1 : a.row.link > b.row.link ? 1 : 0)[0];
+      const aliases = new Map();
+      for (const { row } of group) {
+        for (const alias of [...(row.articleAliases || []), ...(row.link === canonical.row.link ? [] : [{ articleHash: row.articleHash || row.article_hash || row.id || '', link: row.link }])]) {
+          aliases.set(`${alias.articleHash || ''}:${alias.link || ''}`, alias);
+        }
+        if (row.link !== canonical.row.link) removed.add(row);
+      }
+      if (group.length > 1) replacements.set(canonical.row, { ...canonical.row, articleAliases: [...aliases.values()] });
     }
   }
   return rows.filter(row => !removed.has(row)).map(row => replacements.get(row) || row);
