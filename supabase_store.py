@@ -1856,7 +1856,8 @@ def load_dashboard_articles(
     base_fields = (
         "article_hash,report_date,report_slot,window_label,risk_level,title,link,source,"
         "keyword,summary,pub_date,pub_date_raw,score,category,tone,own_mentioned,"
-        "negative_target,classification_evidence,classification_reason,cluster_size,status"
+        "negative_target,classification_evidence,classification_reason,cluster_size,status,"
+        "review_decision:classification_decision_path->>decision"
     )
     try:
         rows = load_pages(f"{base_fields},discovered_at,articleAliases:raw->articleAliases")
@@ -1893,6 +1894,7 @@ def load_article_consistency_overrides() -> list[dict]:
         "article_hash,title,link,source,category,tone,own_mentioned,negative_target,"
         "classification_evidence,classification_reason,classification_provider,"
         "classification_ruleset_version,document_type,own_role,risk_event_type,alert_eligible,"
+        "review_decision:classification_decision_path->>decision,"
         "articleAliases:raw->articleAliases,_source_evidence_scope:raw->_source_evidence_scope,"
         "_feedback_applied:raw->_feedback_applied"
     )

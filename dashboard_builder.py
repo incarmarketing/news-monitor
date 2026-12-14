@@ -529,11 +529,20 @@ def load_supabase_articles(start_date: str = "", limit: int = 50000) -> list[dic
     return _sort_dashboard_rows(_dashboard_rows(rows))
 
 
+def _public_headline_evidence(row: dict) -> dict:
+    # Never expose private analyst notes or body excerpts in the public feed.
+    evidence = str(row.get("classification_evidence") or "").strip()
+    if (row.get("category") == "own" and row.get("tone") == "negative"
+            and row.get("negative_target") == "own" and evidence and evidence in str(row.get("title") or "")):
+        return {"classification_evidence": evidence}
+    return {}
+
+
 def _dashboard_rows(rows: list[dict]) -> list[dict]:
     rows = classification_normalizer.normalize_articles(rows)
     articles = []
     for row in rows:
-        if analyzer.is_non_business_noise(row):
+        if not classification_normalizer.is_reviewed_classification(row) and analyzer.is_non_business_noise(row):
             continue
         if is_stock_listing_noise(row):
             continue
@@ -553,6 +562,7 @@ def _dashboard_rows(rows: list[dict]) -> list[dict]:
                 "title": row.get("title", ""),
                 "link": row.get("link", ""),
                 **_publisher_alias_fields(row),
+                **_public_headline_evidence(row),
                 "source": publisher_identity.resolve_publisher(row)["name"],
                 "keyword": row.get("keyword", ""),
                 "summary": article_summary(row, category, tone),
@@ -1122,6 +1132,7 @@ def build_public_core_article_snapshot(
     public_articles = [
         {field: row[field] for field in PUBLIC_ARTICLE_FIELDS if row.get(field) is not None}
         | _publisher_alias_fields(row)
+        | _public_headline_evidence(row)
         for row in articles[:PUBLIC_CORE_ARTICLE_LIMIT]
         if isinstance(row, dict) and row.get("title")
     ]

@@ -8,6 +8,33 @@ import dashboard_builder
 
 
 class DashboardOperationsSnapshotTests(unittest.TestCase):
+    def test_reviewed_issuer_classifications_survive_static_rebuild(self):
+        source = dict(source="보험저널", report_date="2026-11-25", category="industry",
+                      tone="neutral", review_decision="source_review")
+        articles = [
+            dict(source, article_hash="stocks", title="[25일 보험주 마감시황] 코스피 폭락에도 보험 관련 14종목 중 8개 상승"),
+            dict(source, article_hash="comparison", title="초대형 GA 설계사 규모 톱5, 인당 수수료 순위는 딴판"),
+            dict(source, article_hash="breach", title="한화생명·삼성화재 정보유출…교보생명 과태료", tone="caution"),
+        ]
+        built = dashboard_builder._dashboard_rows(articles)
+        self.assertEqual([(r["id"], r["category"], r["tone"]) for r in built],
+                         [(r["article_hash"], r["category"], r["tone"]) for r in articles])
+        self.assertTrue(all("review_decision" not in row for row in built))
+        with patch("dashboard_builder.analyzer.is_non_business_noise", return_value=True):
+            self.assertFalse(dashboard_builder._dashboard_rows([dict(articles[0], review_decision="unreviewed")]))
+
+    def test_only_verified_headline_evidence_survives_both_public_snapshots(self):
+        row = dict(article_hash="archived", source="보험저널", title="인카금융서비스, 법위반 지적",
+                   category="own", tone="negative", own_mentioned=True, negative_target="own",
+                   review_decision="archived_direct_negative", alert_eligible=False)
+        for evidence in ("인카금융서비스, 법위반 지적", "private note", ""):
+            article = dict(row, classification_evidence=evidence)
+            [built] = dashboard_builder._dashboard_rows([article])
+            [core] = dashboard_builder.build_public_core_article_snapshot({}, [article])["articles"]
+            for published in (built, core):
+                self.assertEqual(published.get("classification_evidence"), evidence if evidence == row["title"] else None)
+                self.assertNotIn("private note", json.dumps(published))
+
     def test_export_verified_google_link_but_not_arbitrary_alias_data(self):
         import hashlib
         url = "https://news.google.com/rss/articles/example?oc=5"

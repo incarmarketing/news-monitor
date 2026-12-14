@@ -117,10 +117,20 @@ def is_non_insurance_financial_legal_noise(article: dict) -> bool:
     )
 
 
+def is_reviewed_classification(row: dict) -> bool:
+    # Projected from the DB decision, not inferred from the publisher's text.
+    return (
+        row.get("review_decision") in {"source_review", "archived_direct_negative", "feedback_suppressed"}
+        and bool(row.get("article_hash"))
+        and row.get("category") in {"own", "competitor", "industry", "regulation", "sponsorship"}
+        and row.get("tone") in {"positive", "neutral", "caution", "negative"}
+    )
+
+
 def normalize_article(article: dict, *, inplace: bool = False) -> dict:
     row = article if inplace else dict(article)
     raw = row.get("raw") if isinstance(row.get("raw"), dict) else {}
-    if row.get("_feedback_applied") or raw.get("_feedback_applied") is True:
+    if row.get("_feedback_applied") or raw.get("_feedback_applied") is True or is_reviewed_classification(row):
         return row
     if (row.get("_classification_from_canonical_db") is True
             and str(row.get("classification_ruleset_version") or "").startswith(analyzer.CLASSIFICATION_RULESET_BASE_VERSION + ":")
