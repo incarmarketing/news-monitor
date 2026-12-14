@@ -1040,16 +1040,57 @@ def claim_telegram_alert(key: str, title: str, body: str, link: str, *, retry: b
     return any(item.get("dedupe_key") == key for item in claimed)
 
 
+TELEGRAM_ATTEMPT_HISTORY = 20
+
+
+def _telegram_attempts(key: str) -> list[dict]:
+    """Earlier attempts for one reservation. History is best effort and never blocks delivery."""
+    try:
+        rows = request("GET", "notification_sends?channel=eq.telegram"
+                       f"&dedupe_key=eq.{quote(key, safe='')}&select=provider_response&limit=1").json()
+        history = ((rows[0].get("provider_response") or {}) if rows else {}).get("attempts") or []
+        return [item for item in history if isinstance(item, dict)][-TELEGRAM_ATTEMPT_HISTORY:]
+    except Exception:
+        return []
+
+
 def complete_telegram_alert(key: str, status: str, error: str = "") -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    # Keep every outcome: a later success must not erase why the first attempt failed.
+    attempts = [*_telegram_attempts(key), {"at": now, "status": status, "error": error}][-TELEGRAM_ATTEMPT_HISTORY:]
     updated = request(
         "PATCH",
         "notification_sends?channel=eq.telegram&status=eq.pending"
         f"&dedupe_key=eq.{quote(key, safe='')}&select=dedupe_key",
-        data=json.dumps({"status": status, "error": error, "sent_at": datetime.now(timezone.utc).isoformat()}),
+        data=json.dumps({"status": status, "error": error, "sent_at": now,
+                         "provider_response": {"attempts": attempts}}, ensure_ascii=False),
         headers={"Prefer": "return=representation"},
     ).json()
     if not updated:
         raise RuntimeError("Telegram alert reservation not found")
+
+
+def release_held_telegram_alert(key: str, *, operator: str, stale_minutes: int = 10) -> bool:
+    """After an operator confirms the message never arrived, allow exactly one new delivery attempt.
+
+    Only an unconfirmed result, or a reservation left pending by a crashed run, is released.
+    A confirmed success is never touched, and the operator and time are kept in the history.
+    """
+    now = datetime.now(timezone.utc)
+    stale = (now - timedelta(minutes=stale_minutes)).isoformat()
+    released = False
+    for condition in ("status=eq.unknown", f"status=eq.pending&sent_at=lt.{quote(stale, safe='')}"):
+        attempts = [*_telegram_attempts(key), {"at": now.isoformat(), "status": "released",
+                                               "error": "operator_confirmed_missing", "operator": operator[:80]}]
+        rows = request(
+            "PATCH",
+            f"notification_sends?channel=eq.telegram&{condition}&dedupe_key=eq.{quote(key, safe='')}&select=dedupe_key",
+            data=json.dumps({"status": "failed", "error": "retry:operator_confirmed_missing",
+                             "provider_response": {"attempts": attempts[-TELEGRAM_ATTEMPT_HISTORY:]}}, ensure_ascii=False),
+            headers={"Prefer": "return=representation"},
+        ).json()
+        released = released or bool(rows)
+    return released
 
 
 def repair_daily_notification_links(base_url: str = "https://incarmarketing.github.io/news-monitor/") -> int:

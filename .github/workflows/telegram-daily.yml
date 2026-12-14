@@ -21,6 +21,11 @@ on:
         description: "Unsent published edition from today (YYYY-MM-DD-08, -13 or -18)"
         required: true
         type: string
+      confirmed_missing:
+        description: "I checked the group and this edition never arrived (releases one held delivery)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -82,6 +87,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           REQUIRE_REPORT_LINK_OK: "true"
+          # Only a person running this workflow by hand can release a held delivery.
+          TELEGRAM_OPERATOR_CONFIRMED_MISSING: ${{ github.event_name == 'workflow_dispatch' && inputs.confirmed_missing && 'true' || 'false' }}
         run: |
           python - <<'PY'
           import os

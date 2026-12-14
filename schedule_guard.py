@@ -64,10 +64,14 @@ def begin_daily_schedule(now: datetime, cron: str) -> None:
         )
         return
 
+    held = []
     for slot in candidates:
         marker_path = STATE_DIR / f"{today}-{slot}.txt"
         if slot_is_complete(today, slot, marker_path):
             print(f"Already completed scheduled slot: {marker_path}")
+            continue
+        if daily_delivery_held(today, slot):
+            held.append(slot)
             continue
         if slot_recently_failed(today, slot, now):
             print(f"Recent report run cooldown is active for {today} {slot}.")
@@ -84,7 +88,9 @@ def begin_daily_schedule(now: datetime, cron: str) -> None:
         )
         return
 
-    skip_schedule(f"All due daily report slots already completed for {today}: {', '.join(candidates)}")
+    skip_schedule(f"No open daily report slot for {today}: {', '.join(candidates)}")
+    if held:
+        report_held(today, held[-1])
 
 
 def begin_period_schedule(now: datetime) -> None:
@@ -135,6 +141,7 @@ def begin_manual_or_push(event_name: str) -> None:
     marker_path = ""
     should_mark = "false"
     should_run = "true"
+    held = False
 
     if event_name == "workflow_dispatch" and is_slot_dispatch:
         now = datetime.now(KST)
@@ -153,6 +160,9 @@ def begin_manual_or_push(event_name: str) -> None:
         elif not is_period_dispatch and not backfill_only and not force_send and slot_is_complete(today, manual_slot, marker):
             should_run = "false"
             print(f"Already completed manually dispatched slot: {marker}")
+        elif not is_period_dispatch and not backfill_only and daily_delivery_held(today, manual_slot):
+            should_run = "false"
+            held = True
         elif not backfill_only and not force_send and slot_recently_failed(today, manual_slot, now):
             should_run = "false"
             print(f"Manual dispatch skipped during failure cooldown: {marker}")
@@ -164,6 +174,8 @@ def begin_manual_or_push(event_name: str) -> None:
     github_output("should_period", "true" if is_period_dispatch else "false")
     github_output("kst_hour", manual_slot)
     github_output("marker_path", marker_path)
+    if held:
+        report_held(datetime.now(KST).strftime("%Y-%m-%d"), manual_slot)
 
 
 def preparation_cutoff(day: str, slot: str, now: datetime) -> datetime | None:
@@ -294,6 +306,38 @@ def daily_report_succeeded(report_date: str, slot: str) -> bool | None:
     if report_complete and not notification_sent:
         print(f"Report exists but Telegram delivery is not confirmed for {report_date} {slot}.")
     return notification_sent
+
+
+HELD_MESSAGE = ("Telegram delivery for {date} {slot} is held: the last attempt has no confirmed receipt, "
+                "so it is not resent automatically. Check the group; if the report is missing, run "
+                "Telegram Daily Report with edition {date}-{slot} and confirmed_missing.")
+
+
+def daily_delivery_held(report_date: str, slot: str, stale_minutes: int = 10) -> bool:
+    """An unconfirmed send (or a reservation left pending by a crashed run) waits for an operator."""
+    try:
+        rows = supabase_select(
+            "notification_sends",
+            "select=status,sent_at&channel=eq.telegram"
+            "&message_type=in.(daily_report,daily_report_manual)"
+            f"&title=eq.{quote(daily_notification_title(report_date, slot))}"
+            "&status=in.(unknown,pending)&limit=5",
+        )
+    except RuntimeError as error:
+        print(f"Supabase delivery hold check unavailable: {error}")
+        return False
+    stale = datetime.now(timezone.utc) - timedelta(minutes=stale_minutes)
+    for row in rows:
+        sent_at = parse_supabase_time(row.get("sent_at"))
+        if row.get("status") == "unknown" or (sent_at and sent_at < stale):
+            return True
+    return False
+
+
+def report_held(report_date: str, slot: str) -> None:
+    """Skipping a held slot is not a success: fail this run with the operator's next step."""
+    print("::error::" + HELD_MESSAGE.format(date=report_date, slot=slot))
+    raise SystemExit(1)
 
 
 def daily_notification_title(report_date: str, slot: str) -> str:

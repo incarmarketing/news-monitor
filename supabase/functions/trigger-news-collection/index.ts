@@ -124,6 +124,10 @@ async function ensureDailyReport(slot: string, source: string) {
   if (await dailyReportSucceeded(date, slot)) {
     return { job: "daily_report", slot, date, dispatched: false, reason: "already_success" };
   }
+  if (await dailyDeliveryHeld(date, slot)) {
+    // An unconfirmed send waits for an operator; another run would only be skipped and look successful.
+    return { job: "daily_report", slot, date, dispatched: false, reason: "delivery_held_for_operator" };
+  }
   if (await hasFreshDispatch(runKey, dispatchCooldownMinutes)) {
     return { job: "daily_report", slot, date, dispatched: false, reason: "report_run_in_flight" };
   }
@@ -197,6 +201,9 @@ async function ensurePeriodReport(period: PeriodReportKind, source: string) {
   const dispatchCooldownMinutes = reportDispatchCooldownMinutes();
   if (await periodReportSucceeded(period)) {
     return { job: "period_report", period, date, dispatched: false, reason: "already_success" };
+  }
+  if (await periodDeliveryHeld(period)) {
+    return { job: "period_report", period, date, dispatched: false, reason: "delivery_held_for_operator" };
   }
   if (
     await hasFreshDispatch(runKey, dispatchCooldownMinutes) ||
@@ -450,9 +457,24 @@ async function schedulerHealth() {
     else if (tick?.status === "failed") problems.push("scheduler_tick_failed");
     else if (tick?.status !== "success" && now - expected > 5 * 60_000) problems.push("scheduler_tick_unfinished");
   }
+  // A report not confirmed by 20 minutes after its slot is an incident, whatever the scheduler did.
+  const deliveryGrace = configuredMinutes("HEALTH_REPORT_GRACE_MINUTES", 20, 10) * 60_000;
+  const today = kstDate();
+  const { weekday, day } = kstNowParts();
+  const undelivered: string[] = [];
+  for (const slot of ["08", "13", "18"]) {
+    if (now < Date.parse(expectedAtIso(slot)) + deliveryGrace) continue;
+    if (!(await dailyNotificationSucceeded(today, slot))) undelivered.push(slot);
+  }
+  if (now >= Date.parse(expectedAtIso("07")) + deliveryGrace) {
+    if (weekday === 1 && !(await periodReportSucceeded("weekly"))) undelivered.push("weekly");
+    if (day === 1 && !(await periodReportSucceeded("monthly"))) undelivered.push("monthly");
+  }
+  if (undelivered.length) problems.push("report_undelivered:" + undelivered.join(","));
   return {
     ok: problems.length === 0,
     owner: primary ? "supabase" : "external",
+    undelivered_reports: undelivered,
     last_scan_at: Number.isFinite(lastScan) ? new Date(lastScan).toISOString() : null,
     scan_age_minutes: scanAge,
     last_tick: tick ? { expected_at: tick.expected_at, status: tick.status } : null,
@@ -482,6 +504,14 @@ function duePeriodReports(): PeriodReportKind[] {
   return result;
 }
 
+async function dailyNotificationSucceeded(date: string, slot: string) {
+  const rows = await selectRows(
+    "notification_sends",
+    `select=id&channel=eq.telegram&message_type=in.(daily_report,daily_report_manual)&title=eq.${encodeURIComponent(dailyNotificationTitle(date, slot))}&status=eq.success&limit=1`,
+  );
+  return rows.length > 0;
+}
+
 async function dailyReportSucceeded(date: string, slot: string) {
   const reportRows = await selectRows(
     "report_runs",
@@ -506,6 +536,29 @@ async function periodReportSucceeded(period: PeriodReportKind) {
     `select=id&channel=eq.telegram&message_type=in.(${config.messageType},${config.messageType}_manual)&status=eq.success&sent_at=gte.${encodeURIComponent(bounds.start)}&sent_at=lt.${encodeURIComponent(bounds.end)}&limit=1`,
   );
   return sendRows.length > 0;
+}
+
+function isHeldDelivery(rows: Record<string, unknown>[]) {
+  // Unconfirmed, or reserved by a run that never finished: Telegram may already have shown it.
+  const stale = Date.now() - 10 * 60_000;
+  return rows.some((row) => row.status === "unknown"
+    || (row.status === "pending" && Date.parse(String(row.sent_at || "")) < stale));
+}
+
+async function dailyDeliveryHeld(date: string, slot: string) {
+  return isHeldDelivery(await selectRows(
+    "notification_sends",
+    `select=status,sent_at&channel=eq.telegram&message_type=in.(daily_report,daily_report_manual)&title=eq.${encodeURIComponent(dailyNotificationTitle(date, slot))}&status=in.(unknown,pending)&limit=5`,
+  ));
+}
+
+async function periodDeliveryHeld(period: PeriodReportKind) {
+  const config = periodReports[period];
+  const bounds = kstDayBoundsIso();
+  return isHeldDelivery(await selectRows(
+    "notification_sends",
+    `select=status,sent_at&channel=eq.telegram&message_type=in.(${config.messageType},${config.messageType}_manual)&status=in.(unknown,pending)&sent_at=gte.${encodeURIComponent(bounds.start)}&sent_at=lt.${encodeURIComponent(bounds.end)}&limit=5`,
+  ));
 }
 
 function dailyNotificationTitle(reportDate: string, slot: string) {

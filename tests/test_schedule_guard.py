@@ -112,3 +112,67 @@ class ScheduleGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeldDeliveryTests(unittest.TestCase):
+    """2026-12-14 18:00: three recovery runs skipped a held slot and all showed success."""
+
+    def test_unconfirmed_or_stale_pending_delivery_is_held(self) -> None:
+        old = "2026-12-14T09:02:40+00:00"
+        with patch.object(schedule_guard, "supabase_select", return_value=[{"status": "unknown", "sent_at": old}]):
+            self.assertTrue(schedule_guard.daily_delivery_held("2026-12-14", "18"))
+        with patch.object(schedule_guard, "supabase_select", return_value=[{"status": "pending", "sent_at": old}]):
+            self.assertTrue(schedule_guard.daily_delivery_held("2026-12-14", "18"))
+        fresh = datetime.now(schedule_guard.timezone.utc).isoformat()
+        with patch.object(schedule_guard, "supabase_select", return_value=[{"status": "pending", "sent_at": fresh}]):
+            self.assertFalse(schedule_guard.daily_delivery_held("2026-12-14", "18"))
+        with patch.object(schedule_guard, "supabase_select", side_effect=RuntimeError("db down")):
+            self.assertFalse(schedule_guard.daily_delivery_held("2026-12-14", "18"))
+
+    def test_a_held_slot_fails_the_recovery_run_instead_of_reporting_success(self) -> None:
+        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "MANUAL_REPORT_SLOT": "18", "MANUAL_PERIOD_REPORTS": "none"}
+        with (
+            patch.dict(schedule_guard.os.environ, env, clear=True),
+            patch.object(schedule_guard, "slot_is_complete", return_value=False),
+            patch.object(schedule_guard, "daily_delivery_held", return_value=True),
+            patch.object(schedule_guard, "slot_recently_failed", return_value=True) as cooldown,
+            patch.object(schedule_guard, "github_output") as output,
+            patch("builtins.print") as printed,
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            schedule_guard.begin()
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn(("should_run", "false"), [call.args for call in output.call_args_list])
+        self.assertIn("confirmed_missing", str(printed.call_args_list))
+        cooldown.assert_not_called()
+
+    def test_a_delivered_or_open_slot_is_unchanged(self) -> None:
+        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "MANUAL_REPORT_SLOT": "18", "MANUAL_PERIOD_REPORTS": "none"}
+        for complete, held, expected in ((True, False, "false"), (False, False, "true")):
+            with (
+                patch.dict(schedule_guard.os.environ, env, clear=True),
+                patch.object(schedule_guard, "slot_is_complete", return_value=complete),
+                patch.object(schedule_guard, "daily_delivery_held", return_value=held),
+                patch.object(schedule_guard, "slot_recently_failed", return_value=False),
+                patch.object(schedule_guard, "github_output") as output,
+            ):
+                schedule_guard.begin()
+            self.assertIn(("should_run", expected), [call.args for call in output.call_args_list])
+
+    def test_scheduled_fallback_still_runs_another_open_slot_before_reporting_a_hold(self) -> None:
+        now = kst_datetime(2026, 12, 14, 18, 15)
+        with (
+            patch.object(schedule_guard, "slot_is_complete", return_value=False),
+            patch.object(schedule_guard, "daily_delivery_held", side_effect=lambda day, slot: slot == "18"),
+            patch.object(schedule_guard, "slot_recently_failed", return_value=False),
+            patch.object(schedule_guard, "github_output") as output,
+        ):
+            schedule_guard.begin_daily_schedule(now, "15 9 * * *")
+        self.assertIn(("kst_hour", "08"), [call.args for call in output.call_args_list])
+        with (
+            patch.object(schedule_guard, "slot_is_complete", side_effect=lambda day, slot, marker: slot != "18"),
+            patch.object(schedule_guard, "daily_delivery_held", return_value=True),
+            patch.object(schedule_guard, "github_output"),
+            self.assertRaises(SystemExit),
+        ):
+            schedule_guard.begin_daily_schedule(now, "15 9 * * *")

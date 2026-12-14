@@ -12,7 +12,7 @@ globalThis.Deno = {
 };
 await import("../supabase/functions/trigger-news-collection/index.ts");
 
-function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = false, failClaims = false, missing, reportStart, ticketMode } = {}) {
+function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = false, failClaims = false, missing, reportStart, ticketMode, held } = {}) {
   const claims = new Map();
   const requests = [];
   let now = Date.parse(kst + "+09:00");
@@ -55,6 +55,9 @@ function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = 
     }
     if (table === "notification_sends") {
       const title = searchParams.get("title") || "";
+      if (searchParams.get("status") === "in.(unknown,pending)") {
+        return Response.json(held && title.endsWith(held) ? [{ status: "unknown", sent_at: "2026-12-10T09:02:40Z" }] : []);
+      }
       const currentHour = new Date(now + 9 * 3600000).getUTCHours();
       return Response.json(title && title.slice(-2) !== missing && Number(title.slice(-2)) <= currentHour ? [{ id: 1 }] : []);
     }
@@ -160,7 +163,7 @@ test("Monday on day one schedules both period reports without a forced send", as
   ]);
 });
 
-function health(t, kst, { scanAt, owner, tick, down = false } = {}) {
+function health(t, kst, { scanAt, owner, tick, down = false, undelivered = [] } = {}) {
   const now = Date.parse(kst + "+09:00");
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -169,6 +172,12 @@ function health(t, kst, { scanAt, owner, tick, down = false } = {}) {
     assert.equal(init.method, "GET");
     if (down) return new Response(null, { status: 503 });
     const table = pathname.split("/").at(-1);
+    if (table === "notification_sends") {
+      assert.equal(searchParams.get("status"), "eq.success");
+      const title = searchParams.get("title") || "";
+      const kind = title ? title.slice(-2) : searchParams.get("message_type").startsWith("in.(weekly") ? "weekly" : "monthly";
+      return Response.json(undelivered.includes(kind) ? [] : [{ id: 1 }]);
+    }
     if (table === "negative_watch_runs") {
       assert.equal(searchParams.get("status"), "in.(success,alert_sent,partial,failed)");
       return Response.json(scanAt ? [{ scanned_at: scanAt }] : []);
@@ -290,4 +299,28 @@ test("ongoing prebuild or finalization prevents an extra report at +5", async t 
   });
   await job.check();
   assert.equal(job.requests.length, 0);
+});
+
+test("a report not delivered 20 minutes after its slot makes health fail until it is delivered", async t => {
+  const scanAt = "2026-12-14T18:17:00+09:00";
+  assert.equal((await health(t, "2026-12-14T18:19:00", { scanAt, undelivered: ["18"] })).status, 200);
+  t.mock.restoreAll();
+  const late = await health(t, "2026-12-14T18:21:00", { scanAt, undelivered: ["18"] });
+  assert.equal(late.status, 503);
+  const body = await late.json();
+  assert.deepEqual(body.problems, ["report_undelivered:18"]);
+  assert.deepEqual(body.undelivered_reports, ["18"]);
+  t.mock.restoreAll();
+  assert.equal((await health(t, "2026-12-14T18:21:00", { scanAt })).status, 200);
+  t.mock.restoreAll();
+  // Monday: the weekly edition is checked as well.
+  const monday = await health(t, "2026-12-14T07:21:00", { scanAt: "2026-12-14T07:17:00+09:00", undelivered: ["weekly"] });
+  assert.deepEqual((await monday.json()).problems, ["report_undelivered:weekly"]);
+});
+
+test("the +5 recovery does not keep requesting a slot whose delivery is held for an operator", async t => {
+  const job = simulate(t, "2026-12-10T18:05:00", { missing: "18", scan: "2026-12-10T18:02:00+09:00", held: "18" });
+  const result = await job.check();
+  assert.equal(job.requests.length, 0);
+  assert.ok(result.skipped.some(item => item.reason === "delivery_held_for_operator"));
 });

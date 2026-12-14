@@ -81,24 +81,62 @@ def send_message(token: str, chat_id: str, text: str, link: str, *, button_text:
     return _deliver(token, chat_id, "sendMessage", json=payload)
 
 
+UNCONFIRMED = "delivery_unconfirmed"
+
+
+def _never_sent(error: BaseException) -> bool:
+    """True only when the connection itself failed, so Telegram cannot have received the request."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        name = type(error).__name__
+        if name in {"NewConnectionError", "NameResolutionError", "ConnectTimeoutError"}:
+            return True
+        reason = getattr(error, "reason", None)
+        error = reason if isinstance(reason, BaseException) else (error.args[0] if error.args
+                                                                  and isinstance(error.args[0], BaseException)
+                                                                  else error.__cause__ or error.__context__)
+    return False
+
+
 def _deliver(token: str, chat_id: str, method: str, **params) -> tuple[str, str]:
-    # The token is in the API path. Neither exceptions nor raw responses are safe to log.
+    # The token is in the API path. Neither exceptions nor raw responses are safe to log;
+    # only the failure kind and HTTP status are recorded.
     try:
         response = requests.post(f"https://api.telegram.org/bot{token}/{method}",
                                  **params, timeout=(3, 20 if method == "sendPhoto" else 8), allow_redirects=False)
-        data = response.json()
-        if (response.status_code == 200 and data.get("ok") is True
-                and data["result"]["message_id"] and str(data["result"]["chat"]["id"]) == chat_id
-                and (method != "sendPhoto" or data["result"].get("photo"))):
-            return "success", ""
-        if data.get("ok") is False and isinstance(data.get("error_code"), int):
-            code = data["error_code"]
-            return "failed", f"api_{code}"
     except requests.ConnectTimeout:
         return "failed", "connect_timeout"
-    except (requests.RequestException, ValueError, AttributeError, KeyError, TypeError):
-        pass
-    return "unknown", "delivery_unconfirmed"
+    except requests.ReadTimeout:
+        return "unknown", f"{UNCONFIRMED}:read_timeout"
+    except requests.ConnectionError as error:
+        return ("failed", "connect_failed") if _never_sent(error) else ("unknown", f"{UNCONFIRMED}:connection_lost")
+    except requests.RequestException as error:
+        return "unknown", f"{UNCONFIRMED}:{type(error).__name__}"[:80]
+    status = response.status_code
+    try:
+        data = response.json()
+    except ValueError:
+        return "unknown", f"{UNCONFIRMED}:http_{status}_not_json"
+    if not isinstance(data, dict):
+        return "unknown", f"{UNCONFIRMED}:http_{status}_unexpected_body"
+    if data.get("ok") is True:
+        try:
+            result = data["result"]
+            if (status == 200 and result["message_id"] and str(result["chat"]["id"]) == chat_id
+                    and (method != "sendPhoto" or result.get("photo"))):
+                return "success", ""
+        except (KeyError, TypeError, AttributeError):
+            pass
+        return "unknown", f"{UNCONFIRMED}:http_{status}_unexpected_result"
+    if data.get("ok") is False and isinstance(data.get("error_code"), int):
+        return "failed", f"api_{data['error_code']}"
+    return "unknown", f"{UNCONFIRMED}:http_{status}_unexpected_body"
+
+
+def retryable(error: str) -> bool:
+    """Clear temporary failures where Telegram did not accept the message."""
+    return error in {"connect_timeout", "connect_failed", "api_429"} or error.startswith("api_5")
 
 
 def _configured_group() -> tuple[str, str]:
@@ -185,30 +223,51 @@ def send_daily(report_id: str, card: Path | None = None) -> None:
               f"Telegram accepted +{elapsed.total_seconds():.1f}s (target 300s).")
 
 
+REPORT_RETRY_WAITS = (10, 30)  # seconds before each automatic retry of a clear temporary failure
+HELD = ("Telegram delivery held: an earlier attempt has no confirmed receipt, so it is not resent "
+        "automatically. Check the group; if the report is missing, run Telegram Daily Report with confirmed_missing.")
+
+
+def operator_confirmed_missing() -> bool:
+    return os.getenv("TELEGRAM_OPERATOR_CONFIRMED_MISSING", "").strip().lower() in {"1", "true", "yes"}
+
+
 def _send_report_once(message_type: str, token: str, chat_id: str, title: str, caption: str,
                       link: str, photo: bytes | None = None) -> datetime | None:
     import supabase_store as store
     key = store.notification_dedupe_key(message_type, title, channel="telegram")
-    for retry in (False, True):
-        if not store.claim_telegram_alert(key, title, caption, link, retry=retry, message_type=message_type):
+    if operator_confirmed_missing():
+        operator = os.getenv("GITHUB_ACTOR") or "operator"
+        released = store.release_held_telegram_alert(key, operator=operator)
+        print(f"Operator-confirmed missing delivery: {'released one new attempt' if released else 'nothing held'}.")
+    sends, reclaim = 0, False
+    while True:
+        if not store.claim_telegram_alert(key, title, caption, link, retry=reclaim, message_type=message_type):
             if store.notification_already_sent(message_type, title, channel="telegram", strict=True):
-                return
-            if not retry:
+                print(f"Telegram {message_type} already confirmed; not sending again.")
+                return None
+            if not reclaim:
+                reclaim = True  # an earlier run may have left a clear temporary failure to retry
                 continue
-            raise RuntimeError("Telegram reservation has no confirmed receipt; not resending")
+            raise RuntimeError(HELD)
         status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
                                    MONITOR_URL.split("&tone=")[0], filename=REPORT_PHOTO_NAME)
-        accepted = datetime.now(timezone.utc) if status == "success" else None
-        # A lost response is not proof of rejection. Never send a second card in that case.
-        retryable = (not retry and status == "failed"
-                     and (error in {"api_429", "connect_timeout"} or error.startswith("api_5")))
-        store.complete_telegram_alert(key, status, f"retry:{error}" if retryable else error)
+        sends += 1
+        # A lost response is not proof of rejection: only clear temporary failures are retried,
+        # and they stay reclaimable for the next scheduled recovery run as well.
+        clear_retry = status == "failed" and retryable(error)
+        store.complete_telegram_alert(key, status, f"retry:{error}" if clear_retry else error)
         if status == "success":
             print(f"Telegram accepted {message_type} ({'image' if photo else 'text'}).")
-            return accepted
-        if not retryable:
+            return datetime.now(timezone.utc)
+        if status == "unknown":
+            print(f"::error::Telegram {message_type}: {error}. {HELD}")
             raise RuntimeError(f"Telegram report: {error}")
-        time.sleep(10)
+        if not clear_retry or sends > len(REPORT_RETRY_WAITS):
+            raise RuntimeError(f"Telegram report: {error}")
+        print(f"::warning::Telegram {message_type}: {error}; retrying in {REPORT_RETRY_WAITS[sends - 1]}s.")
+        time.sleep(REPORT_RETRY_WAITS[sends - 1])
+        reclaim = True
 
 
 def send_period(period: str, month: str = "") -> None:
@@ -323,7 +382,7 @@ def notify(candidates: dict[str, dict], scanned_at: str, *, required: bool = Fal
         if status != "success":
             failures += 1
             print(f"::warning::Telegram negative alert: {error}")
-            if not retry and (error in {"connect_timeout", "api_429"} or error.startswith("api_5")):
+            if not retry and retryable(error):
                 error = f"retry:{error}"
         else:
             print("Telegram negative alert sent.")

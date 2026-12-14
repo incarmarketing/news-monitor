@@ -24,6 +24,7 @@ ARTICLE = {"title": "테스트 제목", "source": "테스트신문", "link": "ht
 TITLE = watch.alert_title_for_article(ARTICLE)
 KEY = store.notification_dedupe_key("negative_alert", TITLE, channel="telegram")
 ENV = {"TELEGRAM_BOT_TOKEN": "123:mock_only", "TELEGRAM_CHAT_ID": "-123"}
+KEY_DAILY = store.notification_dedupe_key("daily_report", "언론 동향 2026-12-10 08", channel="telegram")
 
 
 class TelegramTests(unittest.TestCase):
@@ -310,7 +311,38 @@ class TelegramTests(unittest.TestCase):
             telegram.send_daily("2026-12-10-08")
         self.post.assert_called_once()
         self.assertIn("reply_markup", self.post.call_args.kwargs["json"])
-        self.assertEqual(self.finish.call_args.args[1:], ("unknown", "delivery_unconfirmed"))
+        self.assertEqual(self.finish.call_args.args[1:], ("unknown", "delivery_unconfirmed:read_timeout"))
+
+    def test_clear_temporary_failures_are_retried_within_the_run_then_left_reclaimable(self):
+        self.published_daily()
+        busy = Mock(status_code=502, **{"json.return_value": {"ok": False, "error_code": 502}})
+        self.post.side_effect = [busy, busy, busy]
+        with patch.object(telegram.time, "sleep") as sleep, self.assertRaisesRegex(RuntimeError, "api_502"):
+            telegram.send_daily("2026-12-10-08")
+        self.assertEqual(self.post.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [10, 30])
+        # Still reclaimable: the next scheduled recovery run may try again.
+        self.assertEqual([call.args[2] for call in self.finish.call_args_list], ["retry:api_502"] * 3)
+
+    def test_unconfirmed_delivery_is_held_and_never_resent_automatically(self):
+        self.published_daily()
+        self.claim.return_value = False
+        with patch.object(store, "notification_already_sent", return_value=False), \
+                self.assertRaisesRegex(RuntimeError, "held"):
+            telegram.send_daily("2026-12-10-08")
+        self.post.assert_not_called()
+
+    def test_operator_confirmation_releases_one_held_delivery(self):
+        self.published_daily()
+        with patch.dict(os.environ, {"TELEGRAM_OPERATOR_CONFIRMED_MISSING": "true", "GITHUB_ACTOR": "jinwoo"}), \
+                patch.object(store, "release_held_telegram_alert", return_value=True) as release:
+            telegram.send_daily("2026-12-10-08")
+        release.assert_called_once_with(KEY_DAILY, operator="jinwoo")
+        self.assertEqual(self.post.call_count, 1)
+        with patch.dict(os.environ, {"TELEGRAM_OPERATOR_CONFIRMED_MISSING": ""}), \
+                patch.object(store, "release_held_telegram_alert") as release:
+            telegram.send_daily("2026-12-10-08")
+        release.assert_not_called()
 
     def test_daily_explicit_rejection_requires_reclaim_before_retry(self):
         self.published_daily()
@@ -347,10 +379,25 @@ class TelegramTests(unittest.TestCase):
         self.post.side_effect = [requests.ReadTimeout("https://api.telegram.org/bot123:mock_only/..."),
                                  Mock(status_code=200, **{"json.return_value": {"ok": True}})]
         with patch("builtins.print") as output:
-            for _ in range(2):
+            for kind in ("read_timeout", "http_200_unexpected_result"):
                 telegram.notify({TITLE: ARTICLE}, STAMP)
-                self.finish.assert_called_with(KEY, "unknown", "delivery_unconfirmed")
+                # The kind of uncertainty is recorded; the request URL (with the token) never is.
+                self.finish.assert_called_with(KEY, "unknown", f"delivery_unconfirmed:{kind}")
             self.assertNotIn("mock_only", str(output.call_args_list) + str(self.finish.call_args_list))
+
+    def test_each_uncertain_outcome_is_recorded_by_kind(self):
+        reset = requests.ConnectionError("Connection aborted while reading")
+        refused = requests.ConnectionError(
+            requests.urllib3.exceptions.MaxRetryError(None, "/", requests.urllib3.exceptions.NewConnectionError(None, "refused")))
+        html = Mock(status_code=502, **{"json.side_effect": ValueError("<html>")})
+        rejected = Mock(status_code=200, **{"json.return_value": {"ok": False, "error_code": 400}})
+        self.assertEqual(telegram.retryable("connect_failed"), True)
+        for outcome, expected in ((reset, ("unknown", "delivery_unconfirmed:connection_lost")),
+                                  (refused, ("failed", "connect_failed")),
+                                  (html, ("unknown", "delivery_unconfirmed:http_502_not_json")),
+                                  (rejected, ("failed", "api_400"))):
+            self.post.side_effect = [outcome]
+            self.assertEqual(telegram._deliver("1:t", "-1", "sendMessage", json={}), expected)
 
     def test_distinct_articles_and_repeated_url(self):
         second = {**ARTICLE, "link": "javascript:bad()", "title": "another"}
@@ -361,6 +408,40 @@ class TelegramTests(unittest.TestCase):
 
 
 class TelegramStoreTests(unittest.TestCase):
+    @patch.object(store, "request")
+    def test_a_later_success_keeps_the_earlier_failure_in_history(self, request):
+        earlier = {"at": "2026-12-14T09:02:44Z", "status": "unknown", "error": "delivery_unconfirmed:http_502_not_json"}
+        request.return_value.json.side_effect = [[{"provider_response": {"attempts": [earlier]}}], [{"dedupe_key": KEY}]]
+        store.complete_telegram_alert(KEY, "success", "")
+        patch_call = request.call_args_list[-1]
+        self.assertEqual(patch_call.args[0], "PATCH")
+        self.assertIn("status=eq.pending", patch_call.args[1])
+        attempts = json.loads(patch_call.kwargs["data"])["provider_response"]["attempts"]
+        self.assertEqual([item["status"] for item in attempts], ["unknown", "success"])
+        self.assertEqual(attempts[0]["error"], "delivery_unconfirmed:http_502_not_json")
+
+    @patch.object(store, "request")
+    def test_history_lookup_failure_never_blocks_recording_the_result(self, request):
+        request.side_effect = [RuntimeError("read failed"), Mock(**{"json.return_value": [{"dedupe_key": KEY}]})]
+        store.complete_telegram_alert(KEY, "failed", "retry:api_502")
+        self.assertEqual(request.call_args.args[0], "PATCH")
+
+    @patch.object(store, "request")
+    def test_operator_release_only_touches_unconfirmed_or_stale_reservations(self, request):
+        request.return_value.json.side_effect = [[], [{"dedupe_key": KEY}], [], []]
+        self.assertTrue(store.release_held_telegram_alert(KEY, operator="jinwoo"))
+        patches = [call for call in request.call_args_list if call.args[0] == "PATCH"]
+        self.assertEqual(len(patches), 2)
+        self.assertIn("status=eq.unknown", patches[0].args[1])
+        self.assertIn("status=eq.pending&sent_at=lt.", patches[1].args[1])
+        for call in patches:
+            self.assertNotIn("success", call.args[1])
+            body = json.loads(call.kwargs["data"])
+            self.assertEqual((body["status"], body["error"]), ("failed", "retry:operator_confirmed_missing"))
+            self.assertEqual(body["provider_response"]["attempts"][-1]["operator"], "jinwoo")
+        request.return_value.json.side_effect = [[], [], [], []]
+        self.assertFalse(store.release_held_telegram_alert(KEY, operator="jinwoo"))
+
     @patch.object(store, "request")
     def test_isolated_claim_and_guarded_updates(self, request):
         request.return_value.json.return_value = []
