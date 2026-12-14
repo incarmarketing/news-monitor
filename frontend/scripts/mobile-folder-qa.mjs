@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { navigateSection, sections } from "./qa-sections.mjs";
+import { openDashboard } from "./qa-pages.mjs";
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
 const base = new URL(process.env.DESIGN_QA_URL || "http://127.0.0.1:4196/");
@@ -65,7 +66,7 @@ try {
     page.setDefaultTimeout(12000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(base.href);
+    await openDashboard(page, base, { waitUntil: "load", onRetry: () => { errors.length = 0; } });
     await page.locator(".newsroom-masthead").waitFor();
     const menu = page.getByRole("button", { name: "더보기", exact: true });
     await menu.click();

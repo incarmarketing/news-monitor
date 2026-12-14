@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { sections, expectedSection, validateSectionState } from "./qa-sections.mjs";
+import { openDashboard } from "./qa-pages.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
@@ -136,7 +137,7 @@ async function run() {
       for (const section of sections) {
         pageErrors = [];
         const url = sectionUrl(section.id);
-        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
+        await openDashboard(page, url, { timeout: 60_000, onRetry: () => { pageErrors = []; } });
         await page.locator(`.app-shell[data-active-section="${expectedSection(section.id, viewport.width)}"]`).waitFor();
         await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
         await sleep(1200);

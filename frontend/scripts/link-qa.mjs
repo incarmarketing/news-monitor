@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { documentProblem } from "./qa-pages.mjs";
 
 const DEFAULT_BASE_URL = "https://incarmarketing.github.io/news-monitor/";
 const rawBaseUrl = process.env.LINK_QA_BASE_URL || DEFAULT_BASE_URL;
@@ -67,13 +68,13 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function fetchText(url, label, retryDelays = fetchRetryDelays) {
+export async function fetchText(url, label, retryDelays = fetchRetryDelays, decode = body => body) {
   let lastError = null;
   for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
     const check = { label, url, attempt: attempt + 1, status: "network_error" };
     checks.push(check);
     try {
-      const response = await fetch(cacheBust(url), { redirect: "follow" });
+      const response = await fetch(cacheBust(url), { redirect: "follow", signal: AbortSignal.timeout(15_000) });
       check.status = response.status;
       if (!response.ok) throw new Error(`${label} returned ${response.status}`);
       // Pages can briefly serve an empty or zero-filled file with status 200.
@@ -81,7 +82,7 @@ export async function fetchText(url, label, retryDelays = fetchRetryDelays) {
       if (!body.trim() || body.includes("\0")) {
         throw new Error(`${label} returned empty or NUL-filled content (HTTP ${response.status})`);
       }
-      return body;
+      return decode(body);
     } catch (error) {
       lastError = error;
       check.error = error?.message || String(error);
@@ -93,9 +94,17 @@ export async function fetchText(url, label, retryDelays = fetchRetryDelays) {
   throw lastError || new Error(`${label} fetch failed`);
 }
 
-async function fetchJson(url, label) {
-  const text = await fetchText(url, label);
-  return JSON.parse(text);
+export function fetchJson(url, label, retryDelays) {
+  return fetchText(url, label, retryDelays, JSON.parse);
+}
+
+export function fetchDocument(url, label, retryDelays) {
+  const dashboard = new URL(url).pathname === rootPath + "dashboard.html";
+  return fetchText(url, label, retryDelays, html => {
+    const problem = documentProblem(html, dashboard);
+    if (problem) throw new Error(label + " returned " + problem);
+    return html;
+  });
 }
 
 function notificationDateSlot(row) {
@@ -205,18 +214,18 @@ export function collectReportUrls(data, notifications) {
   return Array.from(urls.entries()).slice(0, 16);
 }
 
-function validateReportDashboardLinks(html, reportUrl, key) {
+export function validateReportDashboardLinks(html, reportUrl, key, reject = pushFailure) {
   if (html.includes('href="./dashboard.html"')) {
-    pushFailure("report_uses_relative_dashboard_link", { key, reportUrl });
+    reject("report_uses_relative_dashboard_link", { key, reportUrl });
   }
   if (html.includes("/reports/daily/dashboard.html")) {
-    pushFailure("report_uses_nested_dashboard_link", { key, reportUrl });
+    reject("report_uses_nested_dashboard_link", { key, reportUrl });
   }
 
   const hrefs = Array.from(html.matchAll(/href=(["'])(.*?)\1/gi)).map((match) => match[2]);
   const dashboardHrefs = hrefs.filter((href) => href.includes("dashboard.html"));
   if (!dashboardHrefs.length) {
-    pushFailure("report_dashboard_link_missing", { key, reportUrl });
+    reject("report_dashboard_link_missing", { key, reportUrl });
     return;
   }
 
@@ -224,7 +233,7 @@ function validateReportDashboardLinks(html, reportUrl, key) {
     const resolved = normalizeLink(href, reportUrl);
     const parsed = new URL(resolved);
     if (parsed.host !== rootHost || parsed.pathname !== `${rootPath}dashboard.html`) {
-      pushFailure("report_dashboard_link_wrong_target", { key, reportUrl, href, resolved });
+      reject("report_dashboard_link_wrong_target", { key, reportUrl, href, resolved });
     }
   }
 }
@@ -233,10 +242,10 @@ async function main() {
   await fs.mkdir(outDir, { recursive: true });
 
   const dashboardUrl = siteUrl("dashboard.html");
-  await fetchText(dashboardUrl, "dashboard");
-  await fetchText(siteUrl("dashboard.html?section=monitoring&query=link-qa"), "dashboard-monitoring-query");
-  await fetchText(siteUrl("weekly.html"), "weekly-report");
-  await fetchText(siteUrl("monthly.html"), "monthly-report");
+  await fetchDocument(dashboardUrl, "dashboard");
+  await fetchDocument(siteUrl("dashboard.html?section=monitoring&query=link-qa"), "dashboard-monitoring-query");
+  await fetchDocument(siteUrl("weekly.html"), "weekly-report");
+  await fetchDocument(siteUrl("monthly.html"), "monthly-report");
 
   const data = await fetchJson(siteUrl("data/articles.json"), "dashboard-data");
   const notifications = (Array.isArray(data.notifications) ? data.notifications : []).slice(0, 50);
@@ -248,13 +257,14 @@ async function main() {
     validateNotification(row, pushFailure);
     const link = String(row.link_url || row.link || "").trim();
     if (link && isInternalUrl(link)) {
-      await fetchText(link, `notification-${row.id || row.title || "link"}`);
+      const read = new URL(link).pathname.endsWith(".html") ? fetchDocument : fetchText;
+      await read(link, `notification-${row.id || row.title || "link"}`);
     }
   }
 
   const reports = collectReportUrls(data, notifications);
   for (const [key, url] of reports) {
-    const html = await fetchText(url, `daily-report-${key}`);
+    const html = await fetchDocument(url, `daily-report-${key}`);
     validateReportDashboardLinks(html, url, key);
   }
 

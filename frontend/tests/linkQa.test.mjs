@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectReportUrls, fetchText, validateNotification } from "../scripts/link-qa.mjs";
+import { collectReportUrls, fetchDocument, fetchJson, fetchText, validateNotification, validateReportDashboardLinks } from "../scripts/link-qa.mjs";
 
 const base = "https://incarmarketing.github.io/news-monitor/";
 const monitor = base + "dashboard.html?section=monitoring&tone=negative";
@@ -21,6 +21,27 @@ function errors(link_url, overrides = {}) {
   validateNotification({ ...telegram, link_url, ...overrides }, (kind) => kinds.push(kind));
   return kinds;
 }
+
+test("retry a partial report or JSON before checking its contents", async t => {
+  const full = '<html><body><a href="' + monitor + '">모니터링</a></body></html>';
+  const bodies = ["<html><body>report", full, '{"notifications":', '{"notifications":[]}'];
+  const request = t.mock.method(globalThis, "fetch", async () => new Response(bodies.shift()));
+  const report = base + "reports/daily/2026-12-14-08.html";
+  const errors = [];
+  validateReportDashboardLinks(await fetchDocument(report, "daily", [0]), report, "08", k => errors.push(k));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await fetchJson(base + "data/articles.json", "data", [0]), { notifications: [] });
+  assert.equal(request.mock.callCount(), 4);
+});
+
+test("a complete report with no dashboard link is a real error, not a network retry", async t => {
+  const request = t.mock.method(globalThis, "fetch", async () => new Response("<html><body>report</body></html>"));
+  const report = base + "reports/daily/2026-12-14-08.html";
+  const errors = [];
+  validateReportDashboardLinks(await fetchDocument(report, "daily", [0]), report, "08", k => errors.push(k));
+  assert.deepEqual(errors, ["report_dashboard_link_missing"]);
+  assert.equal(request.mock.callCount(), 1);
+});
 
 test("Telegram negative alerts can store an HTTP or HTTPS article URL", () => {
   assert.deepEqual(errors(article), []);

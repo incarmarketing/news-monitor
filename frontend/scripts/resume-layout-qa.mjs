@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { openDashboard } from "./qa-pages.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
@@ -71,7 +72,8 @@ try {
       request.postDataJSON()?.action === action);
     page.on("pageerror", error => result.errors.push(error.message));
     const url = new URL(base); url.searchParams.set("section", "media");
-    await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
+    const priorErrors = result.errors.length;
+    await openDashboard(page, url, { onRetry: () => { result.errors.length = priorErrors; } });
     const ready = async () => {
       await page.locator('.app-shell[data-active-section="media"]').waitFor();
       await page.locator('.media-intel-board[aria-busy="false"]').waitFor({ timeout: 90000 });
