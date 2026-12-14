@@ -3378,6 +3378,7 @@ function articleIdentityCandidates(article = {}) {
     article.article_hash,
     article.id,
     article.link && `link:${article.link}`,
+    ...(article.articleAliases || []).flatMap(alias => [alias.articleHash, alias.link && `link:${alias.link}`]),
     article.title && `${article.source || ""}:${article.title}`,
   ].map((value) => String(value || "").trim()).filter(Boolean);
 }

@@ -19,7 +19,9 @@ import analyzer
 import article_body
 import publisher_identity
 from article_quality import is_fragment_title
-from article_aliases import article_link_aliases, cached_full_headline, collapse_portal_article_aliases, portal_alias_targets, publication_minute, TRUNCATED
+from article_aliases import (article_link_aliases, cached_full_headline, canonical_article_link,
+                             canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies,
+                             portal_alias_targets, publication_minute, TRUNCATED)
 
 load_dotenv()
 KST = timezone(timedelta(hours=9))
@@ -287,7 +289,7 @@ def request(method: str, path: str, **kwargs: Any) -> requests.Response:
 
 
 def article_hash(article: dict) -> str:
-    seed = article.get("link") or f"{article.get('title', '')}|{article.get('pub_date', '')}"
+    seed = canonical_article_link(article.get("link")) or f"{article.get('title', '')}|{article.get('pub_date', '')}"
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 
@@ -318,8 +320,8 @@ def normalize_feedback_link(value: object) -> str:
         ]
     except ValueError:
         return ""
-    return url._replace(netloc=url.netloc.lower(), path=url.path.rstrip("/"),
-                        query=urlencode(sorted(query, key=lambda pair: pair[0])), fragment="").geturl()
+    return canonical_article_link(url._replace(netloc=url.netloc.lower(), path=url.path.rstrip("/"),
+                                              query=urlencode(sorted(query, key=lambda pair: pair[0])), fragment="").geturl())
 
 
 def normalize_feedback_title(value: object) -> str:
@@ -1478,7 +1480,7 @@ def safe_float(value: object, default: float = 0) -> float:
 
 def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
     """Reuse a verified publisher URL when its portal copy arrives in a later run."""
-    rows = collapse_portal_article_aliases(rows)
+    rows = [canonicalize_collected_article(row) for row in collapse_portal_article_aliases(rows)]
     if not is_enabled():
         return rows
     slots = set()
@@ -1524,6 +1526,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
             if len(payload) >= 400:
                 raise ValueError("article_alias_lookup_limit_reached")
             existing.extend(payload)
+        existing = collapse_publisher_copies(existing)
         combined = [*existing, *rows]
         targets = portal_alias_targets(combined)
         resolved = []

@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import unittest
 from types import SimpleNamespace
@@ -18,6 +19,48 @@ PORTAL = {**ORIGINAL, "article_hash": "portal", "title": FULL_TITLE + " - 한국
 
 
 class ArticleAliasTests(unittest.TestCase):
+    def test_fins_watch_and_daily_use_one_identity_and_keep_old_link(self):
+        daily = {"source": "보험매일", "title": "피델리티는 현대해상, 머스트는 인카금융…보험株 주목하는 기관들",
+                 "link": "https://www.fins.co.kr/news/articleView.html?idxno=110948",
+                 "pub_date": "2026-12-14T00:29:22Z", "report_slot": "13"}
+        watch = {**daily, "link": daily["link"].replace("https:", "http:"),
+                 "pub_date": "2026-12-14T00:30:00Z", "report_slot": "watch"}
+        old_hash = hashlib.sha256(watch["link"].encode()).hexdigest()
+        expected = hashlib.sha256(daily["link"].encode()).hexdigest()
+        self.assertEqual(supabase_store.article_hash(watch), expected)
+        self.assertEqual(supabase_store.article_hash(daily), expected)
+        self.assertEqual(supabase_store.normalize_feedback_link(watch["link"]), daily["link"])
+        self.assertEqual(news_collector.normalize_url_for_tracking(watch["link"]), daily["link"])
+        portal = {**daily, "link": "https://news.google.com/rss/articles/fins", "article_hash": "portal"}
+        stored = [{**daily, "article_hash": expected}, {**watch, "article_hash": old_hash}]
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: stored)):
+            [resolved] = supabase_store.resolve_stored_article_aliases([portal])
+            self.assertEqual(resolved["article_hash"], expected)
+            self.assertEqual({alias["articleHash"] for alias in resolved["articleAliases"]}, {old_hash, "portal"})
+        for articles in ([watch, daily], [daily, watch], [watch]):
+            [item] = news_collector.deduplicate(articles)
+            self.assertEqual(item["link"], daily["link"])
+            self.assertIn({"link": watch["link"], "articleHash": old_hash}, item["articleAliases"])
+        with patch.object(supabase_store, "is_enabled", return_value=True), \
+                patch.object(supabase_store, "_save_news_article_batch") as save:
+            supabase_store.save_news_article_rows([{**watch, "article_hash": old_hash}])
+            supabase_store.save_news_article_rows([{**daily, "article_hash": expected}])
+            self.assertEqual([c.args[0][0]["article_hash"] for c in save.call_args_list], [expected, expected])
+            self.assertEqual(save.call_args_list[0].args[0][0]["raw"]["articleAliases"][0]["articleHash"], old_hash)
+
+    def test_protocol_duplicates_do_not_hide_risks_or_merge_different_ids(self):
+        collapse = article_aliases.collapse_portal_article_aliases
+        link = "http://www.insjournal.co.kr/news/articleView.html?idxno=123"
+        row = {"link": link, "title": "인카금융서비스 관련 소식", "_tone": "negative"}
+        secure = {**row, "link": link.replace("http:", "https:"), "_tone": "neutral"}
+        self.assertEqual(collapse([secure, row])[0]["_tone"], "negative")
+        self.assertEqual(collapse([row, {**secure, "_feedback_applied": True}])[0]["_tone"], "neutral")
+        self.assertEqual(article_aliases.canonical_article_link(link), link)
+        for other in (link + "4", link.replace("insjournal", "fins"), link + "&section=2",
+                      link.replace("articleView", "articleList")):
+            self.assertEqual(len(collapse([secure, {**row, "link": other}])), 2)
+
     def test_monthly_share_requires_exact_unique_edition_and_percentage(self):
         title = "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다"
         original = {**ORIGINAL, "title": title, "pub_date": "2026-12-09T23:15:00Z"}

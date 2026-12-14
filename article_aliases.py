@@ -9,6 +9,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import publisher_identity
 from article_quality import is_non_article_result
@@ -18,6 +19,27 @@ LONG_EXACT_TITLE_LENGTH = 32
 MONTHLY_SHARE = re.compile(r"^\[\d{1,2}월 [^\]]{0,40}m\s*/\s*s\].{1,90}\d+(?:\.\d+)?%")
 TRUNCATED = re.compile(r"(?:\.{3}|…)\s*$")
 KST = timezone(timedelta(hours=9))
+HTTPS_ARTICLE_HOSTS = {"www.fins.co.kr"}
+
+
+def indexed_article_url(link: str | None) -> str:
+    """Match only a publisher's numbered article, never a homepage or a section."""
+    if not isinstance(link, str) or "/news/articleView.html?idxno=" not in link:
+        return ""
+    try:
+        url = urlsplit(link)
+    except ValueError:
+        return ""
+    if (url.scheme not in ("http", "https") or not re.fullmatch(r"[a-zA-Z0-9.-]+", url.netloc)
+            or url.path != "/news/articleView.html" or not re.fullmatch(r"idxno=[0-9]+", url.query)):
+        return ""
+    return url._replace(scheme="https", netloc=url.netloc.lower(), fragment="").geturl()
+
+
+def canonical_article_link(link: str) -> str:
+    # Only upgrade a standalone URL on a publisher known to serve this exact path via HTTPS.
+    key = indexed_article_url(link)
+    return key if key and urlsplit(key).hostname in HTTPS_ARTICLE_HOSTS else link
 
 
 def article_link_aliases(row: dict) -> list[dict]:
@@ -33,6 +55,55 @@ def article_link_aliases(row: dict) -> list[dict]:
             if alias not in aliases:
                 aliases.append(alias)
     return aliases
+
+
+def _add_alias(aliases: list[dict], link: str, key: str = "") -> None:
+    item = {"articleHash": key or hashlib.sha256(link.encode()).hexdigest(), "link": link}
+    if item not in aliases:
+        aliases.append(item)
+
+
+def canonicalize_collected_article(row: dict) -> dict:
+    link = row.get("link") or ""
+    canonical = canonical_article_link(link)
+    if canonical == link:
+        return row
+    aliases = [alias for alias in article_link_aliases(row) if alias["link"] != canonical]
+    _add_alias(aliases, link)
+    updated = {**row, "link": canonical, "articleAliases": aliases}
+    if "article_hash" in row:
+        updated["article_hash"] = hashlib.sha256(canonical.encode()).hexdigest()
+    return updated
+
+
+def _publisher_priority(item: dict) -> tuple:
+    raw = item.get("raw") or {}
+    reviewed = item.get("_feedback_applied") or item.get("stored_feedback") or raw.get("_feedback_applied")
+    tone = item.get("_tone") or item.get("tone")
+    return bool(reviewed), tone == "negative", item["link"].startswith("https://")
+
+
+def collapse_publisher_copies(rows: list[dict]) -> list[dict]:
+    # Resolve scheme variants first: a portal story must see one unambiguous original.
+    by_url, result = {}, []
+    for row in rows:
+        key = indexed_article_url(row.get("link"))
+        if not key or key not in by_url:
+            if key:
+                by_url[key] = len(result)
+            result.append(row)
+            continue
+        index = by_url[key]
+        current = result[index]
+        first, second = sorted((current, row), key=_publisher_priority, reverse=True)
+        aliases = article_link_aliases(first)
+        for alias in article_link_aliases(second):
+            if alias not in aliases:
+                aliases.append(alias)
+        if second["link"] != first["link"]:
+            _add_alias(aliases, second["link"], second.get("article_hash") or second.get("articleHash"))
+        result[index] = {**first, "articleAliases": aliases}
+    return result
 
 
 class _HeadlineMetadata(HTMLParser):
@@ -205,6 +276,7 @@ def portal_alias_targets(rows: list[dict]) -> dict[int, int]:
 
 
 def collapse_portal_article_aliases(rows: list[dict]) -> list[dict]:
+    rows = collapse_publisher_copies(rows)
     targets = portal_alias_targets(rows)
     replacements = {}
     for portal_index, original_index in targets.items():
@@ -214,9 +286,7 @@ def collapse_portal_article_aliases(rows: list[dict]) -> list[dict]:
         for alias in article_link_aliases(portal):
             if alias not in aliases:
                 aliases.append(alias)
-        alias = {"articleHash": portal.get("article_hash") or portal.get("articleHash") or hashlib.sha256(portal["link"].encode()).hexdigest(), "link": portal["link"]}
-        if alias not in aliases:
-            aliases.append(alias)
+        _add_alias(aliases, portal["link"], portal.get("article_hash") or portal.get("articleHash"))
         row["articleAliases"] = aliases
         if TRUNCATED.search(publisher_identity.display_headline(row)):
             row["title"] = publisher_identity.display_headline(portal)

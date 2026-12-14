@@ -27,7 +27,8 @@ import supabase_store
 import publisher_identity
 import article_body
 from article_quality import is_non_article_result, is_media_url, is_fragment_title
-from article_aliases import collapse_portal_article_aliases, portal_duplicate_key, verified_full_headline
+from article_aliases import (canonical_article_link, canonicalize_collected_article,
+                             collapse_portal_article_aliases, portal_duplicate_key, verified_full_headline)
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -881,7 +882,7 @@ def normalize_url_for_tracking(url: str) -> str:
     query = "&".join(query_parts)
     host = parsed.netloc.lower()
     path = parsed.path.rstrip("/")
-    return f"{parsed.scheme.lower()}://{host}{path}" + (f"?{query}" if query else "")
+    return canonical_article_link(f"{parsed.scheme.lower()}://{host}{path}" + (f"?{query}" if query else ""))
 
 
 def fetch_trade_press_article(source: dict, url: str) -> dict | None:
@@ -1414,7 +1415,7 @@ def deduplicate(articles: list[dict]) -> list[dict]:
             seen.add(key)
             if portal_key:
                 seen_portals.add(portal_key)
-            unique.append(article)
+            unique.append(canonicalize_collected_article(article))
     return unique
 
 

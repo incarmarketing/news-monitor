@@ -26,7 +26,46 @@ function publicationTimestamp(row) {
 
 const nearbyTime = (a, b, exact = false) => a === null || b === null || Math.abs(a - b) < (exact ? 30 * 60000 : 60000);
 
+// Match a publication number only on its publisher's exact article path.
+export function indexedPublisherKey(link) {
+  const match = /^https?:\/\/([a-zA-Z0-9.-]+)\/news\/articleView\.html\?idxno=([0-9]+)(?:#.*)?$/.exec(link);
+  return match ? match[1].toLowerCase() + ":" + match[2] : "";
+}
+
+function publisherPriority(row) {
+  const reviewed = row._feedback_applied || row.raw?._feedback_applied;
+  return (reviewed ? 4 : 0) + (["negative", "부정"].includes(row.tone) ? 2 : 0)
+    + (row.link.startsWith("https://") ? 1 : 0);
+}
+
+function collapsePublisherCopies(rows) {
+  const indices = new Map();
+  const result = [];
+  for (const row of rows) {
+    const key = indexedPublisherKey(row.link);
+    if (!key || !indices.has(key)) {
+      if (key) indices.set(key, result.length);
+      result.push(row);
+      continue;
+    }
+    const index = indices.get(key);
+    const current = result[index];
+    const [first, second] = publisherPriority(row) > publisherPriority(current) ? [row, current] : [current, row];
+    const aliases = new Map();
+    for (const alias of [...(first.articleAliases || []), ...(second.articleAliases || [])]) {
+      aliases.set([alias.articleHash, alias.link].join(":"), alias);
+    }
+    if (second.link !== first.link) {
+      const articleHash = second.articleHash || second.article_hash || second.id || "";
+      aliases.set([articleHash, second.link].join(":"), { articleHash, link: second.link });
+    }
+    result[index] = { ...first, articleAliases: [...aliases.values()] };
+  }
+  return result;
+}
+
 export function collapsePortalArticleAliases(rows) {
+  rows = collapsePublisherCopies(rows);
   const groups = new Map();
   for (const row of rows) {
     if (!row.source || row.source === UNKNOWN_PUBLISHER || isPublisherPortal(row.source)

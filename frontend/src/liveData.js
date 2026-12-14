@@ -1,7 +1,7 @@
 import { watchRunDisplayState } from "./watchHealth.js";
 import { isDeliveryNotification } from "./operationalPolling.js";
 import { resolvePublisher } from "./publisherIdentity.js";
-import { collapsePortalArticleAliases } from "./articleAliases.js";
+import { collapsePortalArticleAliases, indexedPublisherKey } from "./articleAliases.js";
 import { validRegistryPayload } from "./mediaRegistryModel.mjs";
 import { isInsurerOnlyContext } from "./articleSector.js";
 import { isCreditOnlyCompanyReference } from "./companyReference.js";
@@ -1730,6 +1730,7 @@ function normalizeArticle(row) {
   return {
     id: row.article_hash || row.id || row.link || row.title,
     articleHash: row.article_hash || row.articleHash || "",
+    _feedback_applied: Boolean(row._feedback_applied || row.raw?._feedback_applied),
     articleAliases: [row.articleAliases, row.raw?.articleAliases, row.raw?._article_aliases].find(Array.isArray) || [],
     date: formatArticleDate(dateSource) || String(row.report_date || row.date || "").slice(0, 10),
     reportDate: String(row.report_date || row.date || "").slice(0, 10),
@@ -1983,7 +1984,8 @@ function deduplicateArticles(rows = []) {
 }
 
 function articleDedupKey(row) {
-  if (isOfficialRegulatorArticle(row)) {
+  // A newspaper can cover regulation without being a mirrored regulator release.
+  if (isOfficialRegulatorArticle(row) && !indexedPublisherKey(row.link)) {
     const title = normalizeRegulatorTitle(row.title);
     if (title) return `regulator:${row.date || ""}:${title.slice(0, 44)}`;
   }

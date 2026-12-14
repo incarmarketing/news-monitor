@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collapsePortalArticleAliases } from '../src/articleAliases.js';
+import { normalizeMonitoringSourceRows } from '../src/liveData.js';
+import { articleMatchesDeepLink } from '../src/routeUtils.js';
+
+test('one Fins article across watch and scheduled collection, including saved IDs and portal aliases', () => {
+  const daily = { article_hash:'daily', title:'피델리티는 현대해상, 머스트는 인카금융…보험株 주목하는 기관들',
+    source:'보험매일', link:'https://www.fins.co.kr/news/articleView.html?idxno=110948',
+    report_slot:'13', pub_date:'2026-12-14T00:29:22Z', category:'own', tone:'caution' };
+  const watch = { ...daily, article_hash:'watch', link:daily.link.replace('https:', 'http:'),
+    report_slot:'watch', pub_date:'2026-12-14T00:30:00Z', articleAliases:[{articleHash:'legacy'}] };
+  const rss = { ...daily, article_hash:'portal', link:'https://news.google.com/rss/articles/fins' };
+  for (const rows of [[watch,daily], [daily,watch], [rss,watch,daily]]) {
+    const result = normalizeMonitoringSourceRows(rows);
+    assert.equal(result.length,1);
+    assert.equal(result[0].link,daily.link);
+    for (const id of ['daily','watch','legacy', ...rows.map(row=>row.article_hash)]) {
+      assert.ok(articleMatchesDeepLink(result[0],id));
+    }
+    assert.ok(articleMatchesDeepLink(result[0],'',watch.link));
+  }
+});
+
+test('policy coverage keeps each publisher ID and both links before regulator title deduplication', () => {
+  const daily = {article_hash:'policy-daily', category:'regulation', tone:'caution', source:'보험매일',
+    pub_date:'2026-12-02T01:00:00Z', title:'수수료 규제 앞둔 연말, 절판 경쟁 심화하나',
+    link:'https://www.fins.co.kr/news/articleView.html?idxno=110782'};
+  const live = {...daily,article_hash:'policy-live',link:daily.link.replace('https:', 'http:')};
+  const followup = {...daily,article_hash:'policy-followup',link:daily.link+'1'};
+  for(const input of [[live,daily,followup],[daily,live,followup]]) {
+    const rows = normalizeMonitoringSourceRows(input);
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].link,daily.link);
+    assert.ok(articleMatchesDeepLink(rows[0],'policy-live'));
+    assert.ok(articleMatchesDeepLink(rows[0],'policy-daily'));
+    assert.ok(!articleMatchesDeepLink(rows[0],'policy-followup'));
+  }
+});
+
+test('indexed publisher URLs do not merge other publishers or article IDs, or drop a negative', () => {
+  const link='https://www.insjournal.co.kr/news/articleView.html?idxno=1432';
+  const alternate=link.replace('https:', 'http:');
+  for(const other of [alternate+'3', alternate.replace('insjournal','fins'),alternate+'&version=2',
+    alternate.replace('articleView','articleList')]) {
+    assert.equal(collapsePortalArticleAliases([{link},{link:other}]).length,2);
+  }
+  const [row] = collapsePortalArticleAliases([{link,tone:'중립'},{link:alternate,tone:'부정'}]);
+  assert.equal(row.tone,'부정');
+});
 
 const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 개정안 논란';
 const original = { articleHash:'original', title:'"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 ...', source:'녹색경제신문', date:'2026-11-25', pubDate:'2026-11-25T07:40:00Z', link:'https://www.greened.kr/news/articleView.html?idxno=355569' };
