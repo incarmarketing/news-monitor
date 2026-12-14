@@ -108,18 +108,26 @@ def representative_stories(rows: list[dict]) -> list[dict]:
     return stories
 
 
-def make_cover(kind: str, start: date, end: date, rows: list[dict], aggregate: dict, *, preview: bool = False) -> dict:
+def comparison_windows(kind: str, start: date, end: date, rows: list[dict], *, preview: bool = False) -> list[dict]:
+    if preview or {archiver.archive_key(row) for row in rows} != expected_slots(start, end):
+        return []
+    a, b = previous_period(kind, start)
+    previous = load_windows(a, b)
+    return previous if {archiver.archive_key(row) for row in previous} == expected_slots(a, b) else []
+
+
+def make_cover(kind: str, start: date, end: date, rows: list[dict], aggregate: dict, *,
+               preview: bool = False, previous: list[dict] | None = None) -> dict:
+    import weekly_briefing
+
     key = edition_key(kind, start, end, preview=preview)
     comparison = "전주" if kind == "weekly" else "전월"
     current = counts(aggregate)
-    prior = None
     expected = expected_slots(start, end)
     complete = {archiver.archive_key(row) for row in rows} == expected
-    if not preview and complete:
-        a, b = previous_period(kind, start)
-        previous = load_windows(a, b)
-        if {archiver.archive_key(row) for row in previous} == expected_slots(a, b):
-            prior = counts(archiver.aggregate_metrics(previous))
+    if previous is None:
+        previous = comparison_windows(kind, start, end, rows, preview=preview)
+    prior = counts(archiver.aggregate_metrics(previous)) if previous and complete and not preview else None
 
     stats = []
     for i, name in enumerate(("분석", "당사 언급", "당사 부정")):
@@ -127,24 +135,10 @@ def make_cover(kind: str, start: date, end: date, rows: list[dict], aggregate: d
         if prior is not None:
             diff = current[i] - prior[i]
             change = f"{comparison} {diff:+,}건" if diff else f"{comparison} 동일"
-        stats.append({"name": name, "value": current[i], "change": change})
-        if kind == "weekly":
-            stats[-1]["previous"] = prior[i] if prior else None
+        stats.append({"name": name, "value": current[i], "change": change,
+                      "previous": prior[i] if prior else None})
 
-    total, own, negative = current
-    negative_days = sum(day["own_negative"] > 0 for day in aggregate["daily_volume"])
-    summary = f"분석 기사 {total:,}건 중 당사 언급은 {own:,}건입니다. "
-    if kind == "weekly":
-        from weekly_briefing import comparison
-
-        summary = comparison(own, negative, prior)
-    elif prior and prior[2] != negative:
-        direction = "늘었습니다" if negative > prior[2] else "줄었습니다"
-        summary += f"당사 직접 부정은 {comparison} {prior[2]:,}건에서 {negative:,}건으로 {direction}."
-    elif negative:
-        summary += f"당사 직접 부정 보도는 {negative_days}일에 걸쳐 {negative:,}건 확인됐습니다."
-    else:
-        summary += "당사 직접 부정 보도는 없었습니다."
+    summary = weekly_briefing.comparison(current[1], current[2], prior, previous_label=comparison)
     notes = []
     if preview:
         notes.append("집계 중")
@@ -201,7 +195,8 @@ def caption(cover: dict, *, include_stories: bool) -> str:
     lines = [f"{cover['label']} 언론 동향 | {cover['start']} ~ {cover['end']}", cover["summary"]]
     changes = [f"{s['name']} {s['change']}" for s in cover["stats"] if s["change"]]
     if cover.get("next_check"):
-        lines.append(f"차주 확인 사항: {cover['next_check']}")
+        label = "다음 달" if cover["label"] == LABELS["monthly"] else "차주"
+        lines.append(f"{label} 확인 사항: {cover['next_check']}")
     elif changes:
         lines.append(" · ".join(changes))
     if cover["note"]:

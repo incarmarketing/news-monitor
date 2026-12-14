@@ -1,4 +1,4 @@
-"""Weekly editorial notes from archived headlines, not feed keywords or scraped page text."""
+"""Weekly briefing and shared issue rules for reports based on archived headlines."""
 
 from __future__ import annotations
 
@@ -38,19 +38,24 @@ FOLLOW_UP = {
 }
 
 
-def comparison(own: int, negative: int, prior: tuple | None) -> str:
+def comparison(own: int, negative: int, prior: tuple | None, *, previous_label="전주") -> str:
     if prior is None:
         return f"집계 기간 당사 언급은 {own:,}건, 당사 부정 보도는 {negative:,}건입니다."
 
     def change(before, after, ending=None):
         if before == after:
-            return f"전주와 같은 {after:,}건이며" if ending else f"전주와 같은 {after:,}건입니다"
+            same = "전주와" if previous_label == "전주" else "전월과"
+            return f"{same} 같은 {after:,}건이며" if ending else f"{same} 같은 {after:,}건입니다"
         direction = "늘었" if after > before else "줄었"
         return f"{before:,}건에서 {after:,}건으로 {direction}{ending or '습니다'}"
 
     _, prev_own, prev_negative = prior
+    if previous_label == "전월" and (own - prev_own) * (negative - prev_negative) > 0:
+        direction = "늘었습니다" if own > prev_own else "줄었습니다"
+        return (f"당사 언급은 전월 {prev_own:,}건에서 {own:,}건으로, "
+                f"당사 부정 보도는 {prev_negative:,}건에서 {negative:,}건으로 {direction}.")
     contrast = (own - prev_own) * (negative - prev_negative) < 0
-    prefix = "전주 " if own != prev_own else ""
+    prefix = previous_label + " " if own != prev_own else ""
     first = change(prev_own, own, "지만" if contrast else "고")
     second = change(prev_negative, negative)
     return f"당사 언급은 {prefix}{first}, 당사 부정 보도는 {second}."
@@ -68,7 +73,7 @@ def _period(days: list[str]) -> str:
     return "·".join(f"{d.month}/{d.day}" for d in dates)
 
 
-def _topic(title: str) -> str:
+def topic_for(title: str) -> str:
     compact = re.sub(r"\s+", "", title)
     return next((name for name, match in TOPICS if re.search(match, compact, re.I)), "")
 
@@ -76,14 +81,14 @@ def _topic(title: str) -> str:
 def _groups(articles):
     groups = defaultdict(list)
     for article in articles:
-        topic = _topic(article["title"])
+        topic = topic_for(article["title"])
         groups[topic or article["link"]].append(article)
     return sorted(groups.values(), key=lambda group: (len(group), group[-1]["day"]), reverse=True)
 
 
 def _describe(group, *, negative_count=0):
     first = group[0]
-    topic = _topic(first["title"])
+    topic = topic_for(first["title"])
     days = sorted({row["day"] for row in group})
     when = _period(days)
     if not topic or len(group) == 1:
@@ -107,7 +112,7 @@ def _own_first(row):
         headline)
 
 
-def _funding_details(group):
+def funding_details(group):
     # Quote only details explicitly present in the same headline as the subject.
     investments = defaultdict(list)
     borrowing = None
@@ -128,14 +133,16 @@ def _funding_details(group):
     return notes
 
 
-def build(source, current):
-    _, own, negative = current
+def article_evidence(source, *, stories=()):
+    verified = {item["link"]: item["title"] for item in stories}
     articles, seen = [], set()
     for raw in collapse_portal_article_aliases(source):
         if (raw.get("_category") or raw.get("category")) not in {"own", "regulation"}:
             continue
         link = raw.get("link") or ""
         title = publisher_identity.display_headline(raw)
+        if link in verified and title.endswith(("...", "…")) and verified[link].startswith(title.rstrip(".… ")):
+            title = verified[link]
         day = raw["_date"][:10]
         if not title or not re.match(r"^https?://[^/\s]+", link) or link in seen or not day:
             continue
@@ -149,14 +156,20 @@ def build(source, current):
     articles.sort(key=lambda row: row["day"])
     negatives = [row for row in articles if row["negative"]]
     other = [row for row in articles if row["own"] and row["tone"] != "negative"]
+    return negatives, other, policy
+
+
+def build(source, current):
+    _, own, negative = current
+    negatives, other, policy = article_evidence(source)
     risks, topics = _groups(negatives), _groups(other)
     highlights, checks = [], []
     if negative and risks:
         for group in risks[:2]:
-            topic = _topic(group[0]["title"])
+            topic = topic_for(group[0]["title"])
             highlights.append(_describe(group, negative_count=negative))
             if topic == "공모자금" and len(group) > 1:
-                highlights.extend(_funding_details(group))
+                highlights.extend(funding_details(group))
             elif topic and len(group) > 1:
                 highlights.append(_describe([group[-1]]))
             checks.append(FOLLOW_UP.get(topic) or f'{group[0]["source"]}의 {_period([group[0]["day"]])} 보도에 당사 답변이나 새 자료가 추가됐는지 확인합니다.')
@@ -166,7 +179,7 @@ def build(source, current):
     if own and topics:
         highlights.append(_describe(topics[0]))
         if not negative:
-            topic = _topic(topics[0][0]["title"])
+            topic = topic_for(topics[0][0]["title"])
             checks.append(FOLLOW_UP.get(topic) or f'{topics[0][0]["source"]} 보도 이후 당사 발표나 후속 취재가 있었는지 확인합니다.')
     elif not negative and policy:
         highlights.append(_describe([policy[0]]))

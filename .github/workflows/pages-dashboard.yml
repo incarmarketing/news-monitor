@@ -11,6 +11,7 @@ on:
       - "templates/period_cover.html"
       - "period_edition.py"
       - "weekly_briefing.py"
+      - "monthly_briefing.py"
       - "period_report.py"
       - "tools/render_telegram_daily_sample.mjs"
       - "templates/mobile-report-actions.html"

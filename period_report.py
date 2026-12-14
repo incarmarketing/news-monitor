@@ -218,7 +218,7 @@ def fallback_period_summary(aggregate: dict, top_articles: list[dict], period_la
 - 주의 관찰일: {risk_date_text} 구간은 재확산 여부를 분리해 봅니다."""
 
 
-def build_report_context(aggregate: dict, top_articles: list[dict], *, weekly: bool = False) -> dict:
+def build_report_context(aggregate: dict, top_articles: list[dict], *, edition: bool = False) -> dict:
     def pct(value: int | float, denominator: int | float) -> int:
         if not denominator:
             return 0
@@ -315,7 +315,7 @@ def build_report_context(aggregate: dict, top_articles: list[dict], *, weekly: b
         },
     ]
 
-    category_total = total_after_cluster if weekly else total_collected
+    category_total = total_after_cluster if edition else total_collected
     category_items = [
         ("own", "당사", own, pct(own, category_total), "인카금융서비스 직접 언급 보도입니다. 브랜드평판·실적·당사 이슈 노출을 별도로 봅니다."),
         ("regulation", "정책", regulation, pct(regulation, category_total), "법안·감독·제도성 기사입니다. 업계 리스크의 배경 신호로 해석합니다."),
@@ -547,12 +547,9 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         return None
 
     aggregate = archiver.aggregate_metrics(daily_data)
-    limit = sum(len(row.get("articles", [])) for row in daily_data) if kind == "weekly" else 800
+    limit = sum(len(row.get("articles", [])) for row in daily_data) if edition else 800
     top_articles = archiver.collect_top_articles(daily_data, limit=limit)
-    trend_days = aggregate.get("daily_volume", [])[-12:]
-    risk_trend_days = aggregate.get("daily_own_negative", [])[-12:]
-    max_trend_total = max((d["total"] for d in trend_days), default=0)
-    max_own_trend_total = max((d.get("own", 0) for d in trend_days), default=0)
+    trend_days = aggregate["daily_volume"][-12:]
 
     console.print(
         f"[green]OK[/] {aggregate['period_days']}일/{aggregate.get('period_windows', len(daily_data))}구간 데이터 로드 | "
@@ -562,23 +559,32 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         f"부정 {aggregate['by_tone']['negative']}건"
     )
 
-    cover = period_edition.make_cover(kind, start, end, daily_data, aggregate, preview=preview) if edition else None
-    report_context = build_report_context(aggregate, top_articles, weekly=kind == "weekly")
-    weekly = None
-    if kind == "weekly":
-        import weekly_briefing
+    report_context = build_report_context(aggregate, top_articles, edition=bool(edition))
+    cover = briefing = None
+    if edition:
+        previous = period_edition.comparison_windows(kind, start, end, daily_data, preview=preview)
+        cover = period_edition.make_cover(kind, start, end, daily_data, aggregate, preview=preview, previous=previous)
+        label = period_edition.LABELS[kind]
+        current = period_edition.counts(aggregate)
+        if kind == "monthly":
+            import monthly_briefing
 
-        label = "주간"
-        weekly = weekly_briefing.build(top_articles, period_edition.counts(aggregate))
+            briefing = monthly_briefing.build(top_articles, current, previous, stories=cover["stories"])
+            trend_days = monthly_briefing.weekly_totals(aggregate["daily_volume"])
+            report_context["daily_rows"] = trend_days
+        else:
+            import weekly_briefing
+
+            briefing = weekly_briefing.build(top_articles, current)
         report_context["headline"] = cover["summary"]
-        first = weekly["highlights"][0]
+        first = briefing["highlights"][0]
         if len(first) <= 80 and not first.startswith("집계 기간"):
             cover["summary"] += " " + first
-        if weekly["checks"]:
-            cover["next_check"] = weekly["checks"][0]
-        ai_report = "\n\n".join(weekly["highlights"])
-        if weekly["checks"]:
-            ai_report += "\n\n## 차주 확인 사항\n" + "\n".join(weekly["checks"])
+        ai_report = "\n\n".join(briefing["highlights"])
+        if briefing["checks"]:
+            cover["next_check"] = briefing["checks"][0]
+            follow_up = "다음 달" if kind == "monthly" else "차주"
+            ai_report += f"\n\n## {follow_up} 확인 사항\n" + "\n".join(briefing["checks"])
     else:
         ai_report = generate_ai_report(aggregate, top_articles, label)
     console.print(Panel(
@@ -602,12 +608,12 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         team=config.TEAM_NAME,
         aggregate=aggregate,
         report_context=report_context,
-        weekly=weekly,
+        briefing=briefing,
+        monthly=kind == "monthly",
         cover=cover,
         trend_days=trend_days,
-        risk_trend_days=risk_trend_days,
-        max_trend_total=max_trend_total,
-        max_own_trend_total=max_own_trend_total,
+        max_trend_total=max((d["total"] for d in trend_days), default=0),
+        max_own_trend_total=max((d["own"] for d in trend_days), default=0),
         max_neg=max_neg,
         ai_report_html=markdown_to_html(ai_report),
         top_articles=top_articles[:10],
