@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import os
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +10,7 @@ import period_edition as edition
 import period_report
 import publish_report
 import supabase_store
+import weekly_briefing
 
 
 START, END = date(2026, 12, 7), date(2026, 12, 13)
@@ -112,6 +114,89 @@ class PeriodEditionTests(unittest.TestCase):
             self.assertEqual((public / "weekly/2026-12-07.html").read_bytes(), target.read_bytes())
             self.assertEqual((public / "monthly.html").read_text(encoding="utf-8"), "November")
             self.assertEqual((public / "monthly/2026-10.html").read_text(encoding="utf-8"), "October")
+
+
+class WeeklyBriefingTests(unittest.TestCase):
+    @staticmethod
+    def article(day, title, tone="negative", category="own", **overrides):
+        return {"_date": f"2026-12-{day:02d} 13", "link": f"https://example.org/article/{day}",
+                "title": title, "_tone": tone, "_category": category, "source": "보험저널", **overrides}
+
+    def test_comparison_includes_unchanged_and_zero_without_false_direction(self):
+        self.assertIn("29건에서 22건으로 줄었지만", weekly_briefing.comparison(22, 3, (845, 29, 1)))
+        self.assertEqual(weekly_briefing.comparison(1, 0, (0, 1, 0)),
+                         "당사 언급은 전주와 같은 1건이며, 당사 부정 보도는 전주와 같은 0건입니다.")
+        self.assertNotIn("전주", weekly_briefing.comparison(0, 0, None))
+        self.assertIn("2건에서 0건으로 줄었습니다", weekly_briefing.comparison(0, 0, (9, 5, 2)))
+
+    def test_topic_timeline_uses_distinct_direct_articles_and_actual_amounts(self):
+        first = self.article(8, "인카금융서비스 공모자금 23억 원 볼링채널 투자")
+        rows = [first, first, self.article(9, "인카금융서비스 공모자금 볼링 채널 23억 투자"),
+                self.article(10, "인카금융서비스 대표 친인척 회사 41억 무담보 차입·공모자금 투자 손실"),
+                self.article(11, "타사 공모자금 손실", category="industry"),
+                self.article(12, "공모자금 사용", negative_target="other"),
+                self.article(13, "공모자금", _ai_context={"own_role": "incidental"})]
+        result = weekly_briefing.build(rows, (20, 3, 3))
+        self.assertEqual(len(result["groups"][0]["articles"]), 3)
+        notes = " ".join(result["highlights"])
+        for expected in ("12월 8~10일", "3일 연속", "23억 원", "41억 원", "3건 모두"):
+            self.assertIn(expected, notes)
+        self.assertIn("공모자금", result["checks"][0])
+
+    def test_nonconsecutive_and_distinct_subjects_are_not_a_single_event(self):
+        rows = [self.article(8, "인카금융서비스 공모자금 투자"),
+                self.article(10, "인카금융서비스 공모자금 운용"),
+                self.article(11, "인카금융서비스 모집질서 과징금", keyword="공모자금")]
+        result = weekly_briefing.build(rows, (10, 3, 3))
+        notes = " ".join(result["highlights"])
+        self.assertNotIn("연속", notes)
+        self.assertNotIn("모두", notes)
+        self.assertIn("3건 중 2건", notes)
+        self.assertIn("과징금", notes)
+        self.assertEqual(len(result["checks"]), 2)
+
+    def test_brand_rank_must_belong_to_company_not_another_rank_or_search_term(self):
+        rows = [self.article(7, "인카금융서비스, 12월 GA 브랜드평판 1위", "positive"),
+                self.article(8, "독립 보험대리점 브랜드평판 1위 인카금융서비스, 2위 타사", "positive")]
+        result = weekly_briefing.build(rows, (12, 2, 0))
+        self.assertIn("GA 브랜드평판 1위", result["highlights"][0])
+        self.assertNotIn("공모자금", str(result))
+        for other in ("타사 1위, 인카금융서비스 2위", "인카금융서비스 11위"):
+            rows[1]["title"] = "GA 브랜드평판 " + other
+            self.assertNotIn("1위", weekly_briefing.build(rows, (12, 2, 0))["highlights"][0])
+
+    def test_counts_only_or_no_direct_articles_never_invent_an_event(self):
+        result = weekly_briefing.build([], (10, 2, 1))
+        self.assertIn("원문", result["checks"][0])
+        self.assertEqual(result["groups"], [])
+        self.assertEqual(weekly_briefing.build([], (0, 0, 0))["checks"], [])
+
+    def test_issued_weekly_is_based_on_all_slots_with_no_ai_and_safe_evidence(self):
+        rows = windows()
+        rows[0]["metrics"]["own_negative"] = 1
+        rows[0]["articles"] = [
+            self.article(7, "주간 보험 뉴스", "neutral", "industry", _score=50,
+                         link=f"https://example.org/industry/{i}") for i in range(801)
+        ] + [self.article(7, "인카금융서비스 새 쟁점 <script>위험</script>", _score=0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.enterContext(patch.dict(os.environ, CI="1"))
+            self.enterContext(patch.object(period_report, "LOG_DIR", root))
+            self.enterContext(patch.object(edition, "ARCHIVES", root))
+            self.enterContext(patch.object(period_report, "today_kst", return_value=date(2026, 12, 14)))
+            self.enterContext(patch.object(edition, "load_windows", side_effect=[rows, windows(*edition.previous_period("weekly", START))]))
+            self.enterContext(patch.object(edition, "representative_stories", return_value=[]))
+            self.enterContext(patch.object(period_report, "generate_ai_report", side_effect=AssertionError("No external summary")))
+            period_report.run("weekly_previous")
+            path = root / "weekly-2026-12-07.html"
+            document = path.read_text(encoding="utf-8")
+            cover, _ = edition.read_cover(document, path.stem)
+            self.assertIn("차주 확인 사항", edition.caption(cover, include_stories=True))
+            self.assertIn("0건에서 1건으로 늘었습니다", cover["summary"])
+            for expected in ("금주 핵심 동향", "전주 대비 기사량", "차주 확인 사항", "새 쟁점", "&lt;script&gt;"):
+                self.assertIn(expected, document)
+            for obsolete in ("종합 판독 메모", "분석 전환율", "최대 노출일", "나머지는 업계", "<script>위험"):
+                self.assertNotIn(obsolete, document)
 
 
 if __name__ == "__main__":

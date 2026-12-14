@@ -842,6 +842,36 @@
   .ledger-table th,
   .ledger-table td { border-color:#cbd5e1; }
   .footer { border-top:3px double #111827; }
+  {% if weekly %}
+  .mini-table th:not(:first-child), .ledger-table th:not(:first-child,:last-child) { text-align:right; }
+  .ledger-table th:last-child, .ledger-table td:last-child { text-align:center; }
+  @media screen {
+    .sheet .panel h2, .sheet .rank-box h3, .sheet .evidence-group h3 { font-size:14px; }
+    .sheet .headline, .sheet .analysis-body { font-size:15px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; }
+    .sheet .analysis-body h2 { font-size:15px; }
+    .mini-table, .ledger-table { table-layout:auto; }
+    .mini-table td, .mini-table th, .ledger-table td, .ledger-table th { font-size:12px; padding:6px 3px; }
+    .risk-pill { min-width:0; font-size:10px; padding-inline:3px; }
+    .weekly-comparison td, .weekly-comparison th { font-size:13px; padding:10px 4px; }
+    .evidence-card b { font-size:14px; overflow-wrap:anywhere; }
+    .evidence-card span { font-size:12px; }
+  }
+  @media screen and (min-width:761px) {
+    .evidence-summary-grid { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+  }
+  @media screen and (min-width:1060px) {
+    .evidence-groups { grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); }
+  }
+  @media screen and (max-width:960px) {
+    .ledger-table td, .ledger-table th { font-size:10px; padding:5px 1px; }
+    .metrics-panel .rank-wrap { grid-template-columns:1fr; gap:14px; }
+    .weekly-comparison td, .weekly-comparison th { font-size:12px; }
+  }
+  @media print {
+    .sheet > .evidence-summary-grid { grid-template-columns:1fr 3fr; }
+    .weekly-comparison td { white-space:normal; }
+  }
+  {% endif %}
   @media (max-width:760px) {
     .sheet { border:0; }
     .report-head { grid-template-columns:1fr; }
@@ -862,7 +892,7 @@
     <div>
       <div class="eyebrow"><span class="badge">{{ period_badge }}</span><span>{{ company }} · {{ team }}</span><span>{{ period_range }}</span><span>{{ generated_at }}</span></div>
       <h1>{{ period_label }} 뉴스 브리핑</h1>
-      <p class="headline">{{ report_context.headline }}</p>
+      <p class="headline">{{ report_context.headline | e }}</p>
     </div>
     <aside class="risk-panel">
       <div class="risk-label">리스크 등급</div>
@@ -882,7 +912,11 @@
 
   <section class="content-grid">
     <div class="panel summary-panel">
+      {% if weekly %}
+      <h2>금주 핵심 동향 <span>기사 집계일 기준</span></h2>
+      {% else %}
       <h2>기간 핵심 이슈 <span>{{ aggregate.period_days }}일 · {{ aggregate.period_windows }}구간</span></h2>
+      {% endif %}
       <div class="analysis-body">{{ ai_report_html | safe }}</div>
     </div>
     <div class="panel metrics-panel">
@@ -905,7 +939,7 @@
             <thead><tr><th>언론사</th><th>건</th><th>비중</th></tr></thead>
             <tbody>
               {% for item in report_context.source_rows[:6] %}
-              <tr><td>{{ item.source }}</td><td class="num">{{ item.count }}</td><td class="num">{{ item.share }}%</td></tr>
+              <tr><td>{{ item.source | e }}</td><td class="num">{{ item.count }}</td><td class="num">{{ item.share }}%</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -916,7 +950,7 @@
 
   <section class="content-grid trend-log-grid">
     <div class="panel">
-      <h2>노출 흐름 <span>최근 최대 12일</span></h2>
+      <h2>{% if weekly %}일별 수집 원문 <span>중복 정리 전</span>{% else %}노출 흐름 <span>최근 최대 12일</span>{% endif %}</h2>
       <div class="trend">
         {% for d in trend_days %}
         <div class="day">
@@ -930,7 +964,7 @@
         {% endfor %}
       </div>
       <div class="own-trend">
-        <div class="own-trend-head">당사 노출 흐름 <span>일자별 당사 직접 언급 기사</span></div>
+        <div class="own-trend-head">{% if weekly %}당사 언급 기사 <span>중복 정리 후</span>{% else %}당사 노출 흐름 <span>일자별 당사 직접 언급 기사</span>{% endif %}</div>
         <div class="own-trend-bars">
           {% for d in trend_days %}
           <div class="own-day">
@@ -961,7 +995,7 @@
             <td class="num">{{ row.regulation }}</td>
             <td class="num">{{ row.market }}</td>
             <td class="num">{{ row.negative }}</td>
-            <td><span class="risk-pill {{ row.risk|lower }}">{{ row.risk }}</span></td>
+            <td><span class="risk-pill {{ row.risk|lower }}">{{ {"HIGH":"높음", "MEDIUM":"주의", "LOW":"낮음"}.get(row.risk, row.risk) if weekly else row.risk }}</span></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -970,6 +1004,41 @@
   </section>
 
   <section class="content-grid evidence-summary-grid">
+    {% if weekly %}
+    <div class="panel">
+      <h2>전주 대비 기사량 <span>분석 기사 기준</span></h2>
+      <table class="mini-table weekly-comparison">
+        <thead><tr><th>구분</th><th>전주</th><th>금주</th><th>증감</th></tr></thead>
+        <tbody>
+          {% for stat in cover.stats %}
+          <tr><td>{{ stat.name }}</td>
+            <td class="num">{{ "{:,}건".format(stat.previous) if stat.previous is not none else "—" }}</td>
+            <td class="num">{{ "{:,}건".format(stat.value) }}</td>
+            <td class="num">{{ stat.change|replace("전주 ", "") or "—" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if cover.note %}<p>{{ cover.note|e }}</p>{% endif %}
+    </div>
+    <div class="panel article-panel">
+      <h2>근거 기사 <span>구분별 최대 3건</span></h2>
+      <div class="evidence-groups">
+        {% for group in weekly.groups %}
+        <section class="evidence-group">
+          <h3>{{ group.title|e }}</h3>
+          <div class="evidence-list">
+            {% for article in group.articles %}
+            <a class="evidence-card" href="{{ article.link|e }}" target="_blank" rel="noopener noreferrer">
+              <b>{{ article.title|e }}</b>
+              <span>{{ article.day[5:] }} · {{ article.source|e }}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </section>
+        {% else %}<div class="evidence-empty">해당 기간에 확인된 기사 원문이 없습니다.</div>{% endfor %}
+      </div>
+    </div>
+    {% else %}
     <div class="left-stack">
       <div class="mix-grid">
         <div class="panel">
@@ -1029,6 +1098,7 @@
         {% endfor %}
       </div>
     </div>
+    {% endif %}
   </section>
 
   <footer class="footer">

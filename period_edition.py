@@ -128,11 +128,17 @@ def make_cover(kind: str, start: date, end: date, rows: list[dict], aggregate: d
             diff = current[i] - prior[i]
             change = f"{comparison} {diff:+,}건" if diff else f"{comparison} 동일"
         stats.append({"name": name, "value": current[i], "change": change})
+        if kind == "weekly":
+            stats[-1]["previous"] = prior[i] if prior else None
 
     total, own, negative = current
     negative_days = sum(day["own_negative"] > 0 for day in aggregate["daily_volume"])
     summary = f"분석 기사 {total:,}건 중 당사 언급은 {own:,}건입니다. "
-    if prior and prior[2] != negative:
+    if kind == "weekly":
+        from weekly_briefing import comparison
+
+        summary = comparison(own, negative, prior)
+    elif prior and prior[2] != negative:
         direction = "늘었습니다" if negative > prior[2] else "줄었습니다"
         summary += f"당사 직접 부정은 {comparison} {prior[2]:,}건에서 {negative:,}건으로 {direction}."
     elif negative:
@@ -194,7 +200,9 @@ def save_edition(path: Path, document: str, cover: dict) -> str:
 def caption(cover: dict, *, include_stories: bool) -> str:
     lines = [f"{cover['label']} 언론 동향 | {cover['start']} ~ {cover['end']}", cover["summary"]]
     changes = [f"{s['name']} {s['change']}" for s in cover["stats"] if s["change"]]
-    if changes:
+    if cover.get("next_check"):
+        lines.append(f"차주 확인 사항: {cover['next_check']}")
+    elif changes:
         lines.append(" · ".join(changes))
     if cover["note"]:
         lines.append(cover["note"])

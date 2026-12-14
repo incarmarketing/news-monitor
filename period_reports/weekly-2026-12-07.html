@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>전주 주간 뉴스 브리핑</title>
+<title>주간 뉴스 브리핑</title>
 <!-- print-layout-version: one-page-20260610 -->
 <style>
   :root {
@@ -842,6 +842,36 @@
   .ledger-table th,
   .ledger-table td { border-color:#cbd5e1; }
   .footer { border-top:3px double #111827; }
+
+  .mini-table th:not(:first-child), .ledger-table th:not(:first-child,:last-child) { text-align:right; }
+  .ledger-table th:last-child, .ledger-table td:last-child { text-align:center; }
+  @media screen {
+    .sheet .panel h2, .sheet .rank-box h3, .sheet .evidence-group h3 { font-size:14px; }
+    .sheet .headline, .sheet .analysis-body { font-size:15px; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; }
+    .sheet .analysis-body h2 { font-size:15px; }
+    .mini-table, .ledger-table { table-layout:auto; }
+    .mini-table td, .mini-table th, .ledger-table td, .ledger-table th { font-size:12px; padding:6px 3px; }
+    .risk-pill { min-width:0; font-size:10px; padding-inline:3px; }
+    .weekly-comparison td, .weekly-comparison th { font-size:13px; padding:10px 4px; }
+    .evidence-card b { font-size:14px; overflow-wrap:anywhere; }
+    .evidence-card span { font-size:12px; }
+  }
+  @media screen and (min-width:761px) {
+    .evidence-summary-grid { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+  }
+  @media screen and (min-width:1060px) {
+    .evidence-groups { grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); }
+  }
+  @media screen and (max-width:960px) {
+    .ledger-table td, .ledger-table th { font-size:10px; padding:5px 1px; }
+    .metrics-panel .rank-wrap { grid-template-columns:1fr; gap:14px; }
+    .weekly-comparison td, .weekly-comparison th { font-size:12px; }
+  }
+  @media print {
+    .sheet > .evidence-summary-grid { grid-template-columns:1fr 3fr; }
+    .weekly-comparison td { white-space:normal; }
+  }
+
   @media (max-width:760px) {
     .sheet { border:0; }
     .report-head { grid-template-columns:1fr; }
@@ -859,8 +889,8 @@
   .toolbar { grid-template-columns: 1fr; }
 }
 </style>
-<!-- period-edition:5e6cc9d228ae4000e1e0f3be1adbda4e9c38cde256cb2b00be9de0f71e3ce396 -->
-<script type="application/json" id="period-edition">{"id":"weekly-2026-12-07","label":"주간","start":"2026-12-07","end":"2026-12-13","summary":"분석 기사 886건 중 당사 언급은 22건입니다. 당사 직접 부정은 전주 1건에서 3건으로 늘었습니다.","stats":[{"name":"분석","value":886,"change":"전주 +41건"},{"name":"당사 언급","value":22,"change":"전주 -7건"},{"name":"당사 부정","value":3,"change":"전주 +2건"}],"note":"","stories":[{"link":"https://www.youthdaily.co.kr/news/article.html?no=230872","title":"'행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링채널 CB \"휴지조각\"","related":1,"source":"청년일보","own":true,"own_negative":true,"category":"당사","tone":"부정"},{"link":"https://www.vegannews.co.kr/news/article.html?no=418366","title":"인카금융서비스, 자사주 소각분 10일 변경상장","related":1,"source":"비건뉴스","own":true,"own_negative":false,"category":"당사","tone":"주의"},{"link":"https://www.fins.co.kr/news/articleView.html?idxno=110919","title":"GA 규제 강화 속 머스트운용, 인카금융 연일 매수…왜?","related":1,"source":"보험매일","own":true,"own_negative":false,"category":"당사","tone":"주의"}]}</script>
+<!-- period-edition:538344ac6d3ec3173a4b81830dea9ce0d37b3c3c2a5c2893e71a512ce5f0d5cc -->
+<script type="application/json" id="period-edition">{"id":"weekly-2026-12-07","label":"주간","start":"2026-12-07","end":"2026-12-13","summary":"당사 언급은 전주 29건에서 22건으로 줄었지만, 당사 부정 보도는 1건에서 3건으로 늘었습니다. 12월 8~10일 3일 연속 나온 당사 부정 보도 3건 모두 공모자금 관련 기사였습니다.","stats":[{"name":"분석","value":886,"change":"전주 +41건","previous":845},{"name":"당사 언급","value":22,"change":"전주 -7건","previous":29},{"name":"당사 부정","value":3,"change":"전주 +2건","previous":1}],"note":"","stories":[{"link":"https://www.youthdaily.co.kr/news/article.html?no=230872","title":"'행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링채널 CB \"휴지조각\"","related":1,"source":"청년일보","own":true,"own_negative":true,"category":"당사","tone":"부정"},{"link":"https://www.vegannews.co.kr/news/article.html?no=418366","title":"인카금융서비스, 자사주 소각분 10일 변경상장","related":1,"source":"비건뉴스","own":true,"own_negative":false,"category":"당사","tone":"주의"},{"link":"https://www.fins.co.kr/news/articleView.html?idxno=110919","title":"GA 규제 강화 속 머스트운용, 인카금융 연일 매수…왜?","related":1,"source":"보험매일","own":true,"own_negative":false,"category":"당사","tone":"주의"}],"next_check":"공모자금 투자 경위와 회수 가능성에 관한 새 공시나 당사 설명이 후속 보도에 인용되는지 확인합니다."}</script>
 </head>
 <body>
 <div class="toolbar"><button onclick="window.print()">인쇄 / PDF 저장</button><a href="https://incarmarketing.github.io/news-monitor/dashboard.html">동향 대시보드</a></div>
@@ -934,7 +964,7 @@
     <span class="period-range">2026.12.07 ~ 2026.12.13</span>
   </header>
   <h1>주간 언론 동향</h1>
-  <p class="period-summary">분석 기사 886건 중 당사 언급은 22건입니다. 당사 직접 부정은 전주 1건에서 3건으로 늘었습니다.</p>
+  <p class="period-summary">당사 언급은 전주 29건에서 22건으로 줄었지만, 당사 부정 보도는 1건에서 3건으로 늘었습니다. 12월 8~10일 3일 연속 나온 당사 부정 보도 3건 모두 공모자금 관련 기사였습니다.</p>
   <ol class="period-stories" aria-label="우선 확인 기사">
 
     <li data-story="1">
@@ -988,9 +1018,9 @@
 <main class="sheet">
   <header class="report-head">
     <div>
-      <div class="eyebrow"><span class="badge">WEEKLY REPORT</span><span>인카금융서비스 · 마케팅부</span><span>2026-12-07 ~ 2026-12-13</span><span>2026.12.14 06:45</span></div>
-      <h1>전주 주간 뉴스 브리핑</h1>
-      <p class="headline">당사 직접 부정 3건과 주의 이상 3일이 확인된 고위험 관찰 구간입니다.</p>
+      <div class="eyebrow"><span class="badge">WEEKLY REPORT</span><span>인카금융서비스 · 마케팅부</span><span>2026-12-07 ~ 2026-12-13</span><span>2026.12.14 12:39</span></div>
+      <h1>주간 뉴스 브리핑</h1>
+      <p class="headline">당사 언급은 전주 29건에서 22건으로 줄었지만, 당사 부정 보도는 1건에서 3건으로 늘었습니다.</p>
     </div>
     <aside class="risk-panel">
       <div class="risk-label">리스크 등급</div>
@@ -1010,22 +1040,15 @@
 
   <section class="content-grid">
     <div class="panel summary-panel">
-      <h2>기간 핵심 이슈 <span>7일 · 21구간</span></h2>
-      <div class="analysis-body"><h2>핵심 브리핑</h2>
-<p>전주 주간 기준 분석 기사는 886건이며, 당사 언급은 22건입니다. 당사 직접 부정은 3건이고 전체 흐름은 손해보험 키워드와 GA/보험사 동향이 주도했습니다.</p>
-<h2>기간 해석</h2>
-<p>원문 수집 1461건 중 중복 정리 후 분석 전환율은 61%입니다. 최대 노출일은 2026-12-09 282건이며, 최근 기준일 2026-12-13은 97건입니다. 당사 직접 보도보다 정책·업계성 보도가 더 큰 비중을 차지했습니다.</p>
-<h2>리스크 판독</h2>
-<ul>
-<li>당사 직접 부정: 3건으로 업계 부정과 분리해 봐야 합니다.</li>
-<li>정책/감독: 199건으로 제도 변화의 반복 노출 여부가 핵심입니다.</li>
-<li>GA/보험사 동향: 650건으로 시장 환경 신호가 강한 구간입니다.</li>
-</ul>
-<h2>관찰 포인트</h2>
-<ul>
-<li>손해보험: 201건으로 다음 기간 반복 여부를 비교합니다.</li>
-<li>주의 관찰일: 12-08, 12-09, 12-10 구간은 재확산 여부를 분리해 봅니다.</li>
-</ul></div>
+
+      <h2>금주 핵심 동향 <span>기사 집계일 기준</span></h2>
+
+      <div class="analysis-body"><p>12월 8~10일 3일 연속 나온 당사 부정 보도 3건 모두 공모자금 관련 기사였습니다.</p>
+<p>12월 8~9일 보도에서는 볼링채널에 대한 35억 원 규모의 투자가 쟁점이었습니다.</p>
+<p>12월 10일 보도는 대표 친인척 회사 관련 48억 원 무담보 차입도 함께 다뤘습니다.</p>
+<p>12월 10일에는 인카금융서비스가 GA 브랜드평판 1위에 올랐다는 보도가 9건 나왔습니다.</p>
+<h2>차주 확인 사항</h2>
+<p>공모자금 투자 경위와 회수 가능성에 관한 새 공시나 당사 설명이 후속 보도에 인용되는지 확인합니다.</p></div>
     </div>
     <div class="panel metrics-panel">
       <h2>분류·언론사 보도량 <span>기간 기준</span></h2>
@@ -1038,11 +1061,11 @@
 
               <tr><td>당사</td><td class="num">22건</td><td class="num">2%</td></tr>
 
-              <tr><td>정책</td><td class="num">199건</td><td class="num">14%</td></tr>
+              <tr><td>정책</td><td class="num">199건</td><td class="num">22%</td></tr>
 
-              <tr><td>GA/보험</td><td class="num">650건</td><td class="num">44%</td></tr>
+              <tr><td>GA/보험</td><td class="num">650건</td><td class="num">73%</td></tr>
 
-              <tr><td>기타</td><td class="num">15건</td><td class="num">1%</td></tr>
+              <tr><td>기타</td><td class="num">15건</td><td class="num">2%</td></tr>
 
             </tbody>
           </table>
@@ -1074,7 +1097,7 @@
 
   <section class="content-grid trend-log-grid">
     <div class="panel">
-      <h2>노출 흐름 <span>최근 최대 12일</span></h2>
+      <h2>일별 수집 원문 <span>중복 정리 전</span></h2>
       <div class="trend">
 
         <div class="day">
@@ -1142,7 +1165,7 @@
 
       </div>
       <div class="own-trend">
-        <div class="own-trend-head">당사 노출 흐름 <span>일자별 당사 직접 언급 기사</span></div>
+        <div class="own-trend-head">당사 언급 기사 <span>중복 정리 후</span></div>
         <div class="own-trend-bars">
 
           <div class="own-day">
@@ -1227,7 +1250,7 @@
             <td class="num">30</td>
             <td class="num">132</td>
             <td class="num">0</td>
-            <td><span class="risk-pill low">LOW</span></td>
+            <td><span class="risk-pill low">낮음</span></td>
           </tr>
 
           <tr>
@@ -1238,7 +1261,7 @@
             <td class="num">41</td>
             <td class="num">96</td>
             <td class="num">1</td>
-            <td><span class="risk-pill medium">MEDIUM</span></td>
+            <td><span class="risk-pill medium">주의</span></td>
           </tr>
 
           <tr>
@@ -1249,7 +1272,7 @@
             <td class="num">58</td>
             <td class="num">64</td>
             <td class="num">1</td>
-            <td><span class="risk-pill medium">MEDIUM</span></td>
+            <td><span class="risk-pill medium">주의</span></td>
           </tr>
 
           <tr>
@@ -1260,7 +1283,7 @@
             <td class="num">32</td>
             <td class="num">93</td>
             <td class="num">1</td>
-            <td><span class="risk-pill medium">MEDIUM</span></td>
+            <td><span class="risk-pill medium">주의</span></td>
           </tr>
 
           <tr>
@@ -1271,7 +1294,7 @@
             <td class="num">23</td>
             <td class="num">124</td>
             <td class="num">0</td>
-            <td><span class="risk-pill low">LOW</span></td>
+            <td><span class="risk-pill low">낮음</span></td>
           </tr>
 
           <tr>
@@ -1282,7 +1305,7 @@
             <td class="num">7</td>
             <td class="num">63</td>
             <td class="num">0</td>
-            <td><span class="risk-pill low">LOW</span></td>
+            <td><span class="risk-pill low">낮음</span></td>
           </tr>
 
           <tr>
@@ -1293,7 +1316,7 @@
             <td class="num">8</td>
             <td class="num">78</td>
             <td class="num">0</td>
-            <td><span class="risk-pill low">LOW</span></td>
+            <td><span class="risk-pill low">낮음</span></td>
           </tr>
 
         </tbody>
@@ -1302,182 +1325,109 @@
   </section>
 
   <section class="content-grid evidence-summary-grid">
-    <div class="left-stack">
-      <div class="mix-grid">
-        <div class="panel">
-          <h2>관찰 영역 구성</h2>
 
-          <div class="mix-row">
-            <span>당사</span>
-            <div class="track"><div class="fill own" style="width:4%"></div></div>
-            <span class="mix-value">22건</span>
-            <div class="mix-note">인카금융서비스 직접 언급 보도입니다. 브랜드평판·실적·당사 이슈 노출을 별도로 봅니다.</div>
-          </div>
+    <div class="panel">
+      <h2>전주 대비 기사량 <span>분석 기사 기준</span></h2>
+      <table class="mini-table weekly-comparison">
+        <thead><tr><th>구분</th><th>전주</th><th>금주</th><th>증감</th></tr></thead>
+        <tbody>
 
-          <div class="mix-row">
-            <span>정책</span>
-            <div class="track"><div class="fill regulation" style="width:14%"></div></div>
-            <span class="mix-value">199건</span>
-            <div class="mix-note">법안·감독·제도성 기사입니다. 업계 리스크의 배경 신호로 해석합니다.</div>
-          </div>
+          <tr><td>분석</td>
+            <td class="num">845건</td>
+            <td class="num">886건</td>
+            <td class="num">+41건</td></tr>
 
-          <div class="mix-row">
-            <span>GA/보험</span>
-            <div class="track"><div class="fill market" style="width:44%"></div></div>
-            <span class="mix-value">650건</span>
-            <div class="mix-note">GA·보험사·보험상품 관련 보도입니다. 시장 환경 변화의 주된 관찰 축입니다.</div>
-          </div>
+          <tr><td>당사 언급</td>
+            <td class="num">29건</td>
+            <td class="num">22건</td>
+            <td class="num">-7건</td></tr>
 
-          <div class="mix-row">
-            <span>기타</span>
-            <div class="track"><div class="fill other" style="width:4%"></div></div>
-            <span class="mix-value">15건</span>
-            <div class="mix-note">핵심 분류와 직접 연결되지 않는 잔여 기사입니다.</div>
-          </div>
+          <tr><td>당사 부정</td>
+            <td class="num">1건</td>
+            <td class="num">3건</td>
+            <td class="num">+2건</td></tr>
 
-        </div>
-        <div class="panel">
-          <h2>리스크 신호 구성</h2>
+        </tbody>
+      </table>
 
-          <div class="mix-row">
-            <span>부정 논조</span>
-            <div class="track"><div class="fill negative" style="width:0%"></div></div>
-            <span class="mix-value">3건</span>
-            <div class="mix-note">전체 수집 기사 중 부정 톤으로 분류된 기사입니다.</div>
-          </div>
-
-          <div class="mix-row">
-            <span>당사 부정</span>
-            <div class="track"><div class="fill own-negative" style="width:0%"></div></div>
-            <span class="mix-value">3건</span>
-            <div class="mix-note">당사가 직접 언급된 부정 기사입니다. 일반 부정 기사와 분리해 봅니다.</div>
-          </div>
-
-          <div class="mix-row">
-            <span>주의 관찰일</span>
-            <div class="track"><div class="fill watch-days" style="width:43%"></div></div>
-            <span class="mix-value">3일</span>
-            <div class="mix-note">HIGH 또는 MEDIUM으로 판정된 일자 수입니다. 기사 건수가 아니라 날짜 기준입니다.</div>
-          </div>
-
-          <div class="mix-row">
-            <span>중립 논조</span>
-            <div class="track"><div class="fill neutral" style="width:47%"></div></div>
-            <span class="mix-value">686건</span>
-            <div class="mix-note">사실 전달형 기사 비중입니다. 기본 노출량의 바탕 흐름입니다.</div>
-          </div>
-
-        </div>
-      </div>
-      <div class="panel synthesis-panel">
-        <h2>종합 판독 메모 <span>구조 해석 · 다음 비교 기준</span></h2>
-        <div class="synthesis-list">
-
-          <div class="synthesis-item">
-            <b>노출 구조</b>
-            <span>손해보험 키워드가 상위 반복 축이며, GA/보험 동향 650건이 전체 흐름을 주도합니다. 당사 언급은 22건으로 별도 성과·평판 축에서 보는 것이 적절합니다.</span>
-          </div>
-
-          <div class="synthesis-item">
-            <b>리스크 구조</b>
-            <span>부정 논조 3건 중 당사 직접 부정은 3건입니다. 나머지는 업계·상품·제도 환경 리스크로 읽어야 과잉 대응을 줄일 수 있습니다.</span>
-          </div>
-
-          <div class="synthesis-item">
-            <b>일자 신호</b>
-            <span>최대 노출일은 2026-12-09 282건, 최근 기준일은 2026-12-13 97건입니다. 주의 관찰일은 12-08, 12-09, 12-10입니다.</span>
-          </div>
-
-          <div class="synthesis-item">
-            <b>매체 기준</b>
-            <span>상위 매체는 보험저널 74건입니다. 포털 경유 기사와 원매체명이 섞이면 영향 매체 해석이 흔들리므로 매체명 보정 상태를 함께 봐야 합니다.</span>
-          </div>
-
-        </div>
-      </div>
     </div>
     <div class="panel article-panel">
-      <h2>판단 관련 기사 <span>당사 · 정책/감독 · 부정 논조</span></h2>
+      <h2>근거 기사 <span>구분별 최대 3건</span></h2>
       <div class="evidence-groups">
 
         <section class="evidence-group">
-          <h3>당사 기사 판단 <span>22건 기준</span></h3>
-          <p class="evidence-judgment">당사 언급 22건 중 직접 부정은 3건입니다. 긍정·중립 보도와 부정 보도를 분리해 브랜드 노출 성과와 평판 리스크를 함께 봅니다.</p>
+          <h3>당사 부정 보도</h3>
           <div class="evidence-list">
 
-            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMic0FVX3lxTFBtUzg3c3UwbFZNNkhnc2RSbVFmcFU2dlRuTDNmMzVqR1RxMXNXTDU1blY1bzEtUTdrSGF4TG9FVVlkcEtMX2Z6ZEc0QWxFYTBhdWhXVlYxODJEbW1xU0FxTHdFNDRMWWxuMG10Nm14d3o1SlHSAXdBVV95cUxQOVItaS1MRHVMWWpIZzBCR1FLY0szT09EblZycUgyM2N0UHlveU1vc1MwNnRQR3dBUUVDSnN3ZWItdnJtd3lGYWhGbXJwcjhNY1QzQ2MzVUpybUFFYVZ1cnZHWV9xM1dYTlZfQ0V5bGFMSXNFeWNLdw?oc=5" target="_blank">
-              <b>인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·프라임에셋 順</b>
-              <span>2026-12-10 전일 18시 이후 · 핀포인트뉴스 · 에이플러스에셋</span>
-            </a>
-
-            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMia0FVX3lxTE9ON1AyZ2htQXVESnhPSE1pNEJERFZ2djM3SGU5WVZaQXliSXlXYTRFOEduMGFieHFRWFNVZnhXS0JjekhCMEhVM1J4Q3NfaTZtaHlmMjktVk9NNUhHelRIcVVCcTlyYVhfQmQ0?oc=5" target="_blank">
-              <b>[빅데이터로본다] 독립 보험대리점 (GA) 2026년 12월 브랜드평판... 1위 인카금융서비스, 2위 에이플러스에셋, 3위 프라임에셋</b>
-              <span>2026-12-10 전일 18시 이후 · 일간투데이 · 에이플러스에셋</span>
-            </a>
-
-            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMickFVX3lxTE4zVndrT2ZyTDRUYkliZDdMaUQwTGpWVm5rM09welByQWxWNW16N2ZWN3pUWkpHQ3ppLUVwR3N0WTYxYWdacU1RdHNPbXJydFdHMVBKSnd0RGtDZ0M2UEhfM0Z0X29adEVJOXc3d21yaTVhUdIBckFVX3lxTE4zVndrT2ZyTDRUYkliZDdMaUQwTGpWVm5rM09welByQWxWNW16N2ZWN3pUWkpHQ3ppLUVwR3N0WTYxYWdacU1RdHNPbXJydFdHMVBKSnd0RGtDZ0M2UEhfM0Z0X29adEVJOXc3d21yaTVhUQ?oc=5" target="_blank">
-              <b>인카금융서비스, 12월 GA 평판 107만 점 ‘1위’…에이플러스에셋·프라임에셋 순 ‘톱3’</b>
-              <span>2026-12-10 오전 08~13시 · 팝콘뉴스 · 프라임에셋</span>
-            </a>
-
-
-          </div>
-        </section>
-
-        <section class="evidence-group">
-          <h3>정책/감독 판단 <span>199건 기준</span></h3>
-          <p class="evidence-judgment">정책/감독 보도는 199건입니다. 당사 직접 이슈가 아니더라도 GA·보험 영업 환경에 영향을 줄 수 있는 제도 변화 신호입니다.</p>
-          <div class="evidence-list">
-
-            <a class="evidence-card" href="http://www.consumernews.co.kr/news/articleView.html?idxno=769928" target="_blank">
-              <b>&#39;1200%룰&#39;시행되자 대형 GA 정착지원금 &#39;절벽&#39;…에잇플러스에셋, 글로벌금융판매 등 90%이상 &#39;뚝&#39;</b>
-              <span>2026-12-10 전일 18시 이후 · 소비자가만드는신문 · 한화생명금융서비스</span>
-            </a>
-
-            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMidEFVX3lxTE9ad2t2WExXMWw0TXhoUElBZ2lGMUtDck5rY1NUZjc3MkxUaFVCZTdmS05UZHBjeGU4QzdHNWpTWU5HQlBJVEh0MkVQbGJsZFhXNmZMY1lRS1ItN2FtUF9vdXpaVmxWaU1jSmNKbjFZYW9xa1VL?oc=5" target="_blank">
-              <b>산림조합중앙회, 제8회 금융소비자보호 내부통제위원회 개최</b>
-              <span>2026-12-11 오전 08~13시 · 글로벌뉴스통신GNA · 내부통제</span>
-            </a>
-
-            <a class="evidence-card" href="https://www.sisaon.co.kr/news/articleView.html?idxno=206881" target="_blank">
-              <b>공시 강화에 기본자본 규제까지, 보험사 자본관리 달라지나</b>
-              <span>2026-12-11 오후 13~18시 · 시사오늘 · 금감원</span>
-            </a>
-
-
-          </div>
-        </section>
-
-        <section class="evidence-group">
-          <h3>부정 논조 판단 <span>3건 기준</span></h3>
-          <p class="evidence-judgment">부정 논조 3건 중 당사 직접 부정은 3건입니다. 나머지는 업계·상품·제도성 부정 이슈로 구분해 과잉 대응을 줄이는 기준으로 봅니다.</p>
-          <div class="evidence-list">
-
-            <a class="evidence-card" href="https://www.youthdaily.co.kr/news/article.html?no=230872" target="_blank">
+            <a class="evidence-card" href="https://www.youthdaily.co.kr/news/article.html?no=230872" target="_blank" rel="noopener noreferrer">
               <b>&#39;행방묘연&#39; 한 공모자금…인카금융서비스, 35억 투입한 볼링채널 CB &#34;휴지조각&#34;</b>
-              <span>2026-12-08 오전 08~13시 · 청년일보 · 인카금융서비스</span>
+              <span>12-08 · 청년일보</span>
             </a>
 
-            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMibEFVX3lxTFBIUl9jZ2FxdjYwcU94SlRuNHZMcEZRX2ZqZzdpWmJKVTdTYkpVVUZvOS01TU9BcFBEd3RKRXU1MlA4TjFTMDdoNTV4bGFGVGs4YTdUY0tMYk9weENVbXZWM1JIaEJoOHl3VXhHTw?oc=5" target="_blank">
+            <a class="evidence-card" href="https://news.google.com/rss/articles/CBMibEFVX3lxTFBIUl9jZ2FxdjYwcU94SlRuNHZMcEZRX2ZqZzdpWmJKVTdTYkpVVUZvOS01TU9BcFBEd3RKRXU1MlA4TjFTMDdoNTV4bGFGVGs4YTdUY0tMYk9weENVbXZWM1JIaEJoOHl3VXhHTw?oc=5" target="_blank" rel="noopener noreferrer">
               <b>AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인카금융서비스 ‘공모자금의 배신’ [이슈&amp;웰스]</b>
-              <span>2026-12-09 오전 08~13시 · 뉴스웰 · 인카금융서비스</span>
+              <span>12-09 · 뉴스웰</span>
             </a>
 
-            <a class="evidence-card" href="http://www.ttlnews.com/news/articleView.html?idxno=3171251" target="_blank">
+            <a class="evidence-card" href="http://www.ttlnews.com/news/articleView.html?idxno=3171251" target="_blank" rel="noopener noreferrer">
               <b>‘책임경영’ 내건 인카금융서비스... 대표 친인척 회사 48억 무담보 차입·공모자금 투자 손실 - 퍼블릭뉴스통신(Public news-network for TTL)</b>
-              <span>2026-12-10 오후 13~18시 · 티티엘뉴스 · 보험설계사</span>
+              <span>12-10 · 티티엘뉴스</span>
             </a>
 
+          </div>
+        </section>
+
+        <section class="evidence-group">
+          <h3>당사 주요 보도</h3>
+          <div class="evidence-list">
+
+            <a class="evidence-card" href="https://www.cbci.co.kr/news/articleView.html?idxno=635070" target="_blank" rel="noopener noreferrer">
+              <b>독립 보험대리점(GA) 브랜드평판 2026년 12월 빅데이터…1위 인카금융서...</b>
+              <span>12-10 · CBC뉴스</span>
+            </a>
+
+            <a class="evidence-card" href="https://www.energy-news.co.kr/news/articleView.html?idxno=230504" target="_blank" rel="noopener noreferrer">
+              <b>인카금융서비스, 독립 보험대리점 2026년 12월 브랜드평판 1위</b>
+              <span>12-10 · 에너지신문</span>
+            </a>
+
+            <a class="evidence-card" href="https://www.businesskorea.co.kr/news/articleView.html?idxno=283364" target="_blank" rel="noopener noreferrer">
+              <b>인카금융서비스, 12월 GA 브랜드평판 1위... 전월 대비 7% 상승</b>
+              <span>12-10 · 비즈니스코리아</span>
+            </a>
+
+          </div>
+        </section>
+
+        <section class="evidence-group">
+          <h3>정책·감독</h3>
+          <div class="evidence-list">
+
+            <a class="evidence-card" href="http://www.consumernews.co.kr/news/articleView.html?idxno=769928" target="_blank" rel="noopener noreferrer">
+              <b>&#39;1200%룰&#39;시행되자 대형 GA 정착지원금 &#39;절벽&#39;…에잇플러스에셋, 글로벌금융판매 등 90%이상 &#39;뚝&#39;</b>
+              <span>12-10 · 소비자가만드는신문</span>
+            </a>
+
+            <a class="evidence-card" href="https://www.sisaon.co.kr/news/articleView.html?idxno=206881" target="_blank" rel="noopener noreferrer">
+              <b>공시 강화에 기본자본 규제까지, 보험사 자본관리 달라지나</b>
+              <span>12-11 · 시사오늘</span>
+            </a>
+
+            <a class="evidence-card" href="https://www.insjournal.co.kr/news/articleView.html?idxno=34369" target="_blank" rel="noopener noreferrer">
+              <b>수입수수료 10조원 돌파에도 커진 규제 부담…2026년 ‘GA 시장’ 흔든 10대 이슈</b>
+              <span>12-10 · 보험저널</span>
+            </a>
 
           </div>
         </section>
 
       </div>
     </div>
+
   </section>
 
   <footer class="footer">
-    <span>전주 주간 뉴스 브리핑</span>
+    <span>주간 뉴스 브리핑</span>
     <span>인카금융서비스 마케팅부</span>
   </footer>
 </main>

@@ -218,7 +218,7 @@ def fallback_period_summary(aggregate: dict, top_articles: list[dict], period_la
 - 주의 관찰일: {risk_date_text} 구간은 재확산 여부를 분리해 봅니다."""
 
 
-def build_report_context(aggregate: dict, top_articles: list[dict]) -> dict:
+def build_report_context(aggregate: dict, top_articles: list[dict], *, weekly: bool = False) -> dict:
     def pct(value: int | float, denominator: int | float) -> int:
         if not denominator:
             return 0
@@ -315,11 +315,12 @@ def build_report_context(aggregate: dict, top_articles: list[dict]) -> dict:
         },
     ]
 
+    category_total = total_after_cluster if weekly else total_collected
     category_items = [
-        ("own", "당사", own, pct(own, total_collected), "인카금융서비스 직접 언급 보도입니다. 브랜드평판·실적·당사 이슈 노출을 별도로 봅니다."),
-        ("regulation", "정책", regulation, pct(regulation, total_collected), "법안·감독·제도성 기사입니다. 업계 리스크의 배경 신호로 해석합니다."),
-        ("market", "GA/보험", market, pct(market, total_collected), "GA·보험사·보험상품 관련 보도입니다. 시장 환경 변화의 주된 관찰 축입니다."),
-        ("other", "기타", cats.get("other", 0), pct(cats.get("other", 0), total_collected), "핵심 분류와 직접 연결되지 않는 잔여 기사입니다."),
+        ("own", "당사", own, pct(own, category_total), "인카금융서비스 직접 언급 보도입니다. 브랜드평판·실적·당사 이슈 노출을 별도로 봅니다."),
+        ("regulation", "정책", regulation, pct(regulation, category_total), "법안·감독·제도성 기사입니다. 업계 리스크의 배경 신호로 해석합니다."),
+        ("market", "GA/보험", market, pct(market, category_total), "GA·보험사·보험상품 관련 보도입니다. 시장 환경 변화의 주된 관찰 축입니다."),
+        ("other", "기타", cats.get("other", 0), pct(cats.get("other", 0), category_total), "핵심 분류와 직접 연결되지 않는 잔여 기사입니다."),
     ]
     categories = [
         {"key": key, "label": label, "value": f"{value:,}건", "share": share, "bar_share": bar_share(share), "note": note}
@@ -546,7 +547,8 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         return None
 
     aggregate = archiver.aggregate_metrics(daily_data)
-    top_articles = archiver.collect_top_articles(daily_data, limit=800)
+    limit = sum(len(row.get("articles", [])) for row in daily_data) if kind == "weekly" else 800
+    top_articles = archiver.collect_top_articles(daily_data, limit=limit)
     trend_days = aggregate.get("daily_volume", [])[-12:]
     risk_trend_days = aggregate.get("daily_own_negative", [])[-12:]
     max_trend_total = max((d["total"] for d in trend_days), default=0)
@@ -560,8 +562,25 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         f"부정 {aggregate['by_tone']['negative']}건"
     )
 
-    ai_report = generate_ai_report(aggregate, top_articles, label)
-    report_context = build_report_context(aggregate, top_articles)
+    cover = period_edition.make_cover(kind, start, end, daily_data, aggregate, preview=preview) if edition else None
+    report_context = build_report_context(aggregate, top_articles, weekly=kind == "weekly")
+    weekly = None
+    if kind == "weekly":
+        import weekly_briefing
+
+        label = "주간"
+        weekly = weekly_briefing.build(top_articles, period_edition.counts(aggregate))
+        report_context["headline"] = cover["summary"]
+        first = weekly["highlights"][0]
+        if len(first) <= 80 and not first.startswith("집계 기간"):
+            cover["summary"] += " " + first
+        if weekly["checks"]:
+            cover["next_check"] = weekly["checks"][0]
+        ai_report = "\n\n".join(weekly["highlights"])
+        if weekly["checks"]:
+            ai_report += "\n\n## 차주 확인 사항\n" + "\n".join(weekly["checks"])
+    else:
+        ai_report = generate_ai_report(aggregate, top_articles, label)
     console.print(Panel(
         Markdown(ai_report),
         title=f"[bold cyan]{label} 종합 분석[/]",
@@ -583,6 +602,8 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
         team=config.TEAM_NAME,
         aggregate=aggregate,
         report_context=report_context,
+        weekly=weekly,
+        cover=cover,
         trend_days=trend_days,
         risk_trend_days=risk_trend_days,
         max_trend_total=max_trend_total,
@@ -594,7 +615,6 @@ def run(period: str, custom_arg: str | int | None = None) -> Path | None:
     )
 
     if edition:
-        cover = period_edition.make_cover(kind, start, end, daily_data, aggregate, preview=preview)
         html = period_edition.save_edition(edition, html, cover)
 
     out_path = LOG_DIR / f"{output_slug}_report_{now_kst().strftime('%Y%m%d_%H%M')}.html"
