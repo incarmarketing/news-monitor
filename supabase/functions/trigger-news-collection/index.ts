@@ -50,8 +50,16 @@ Deno.serve(async (req) => {
       return jsonResponse(await runWatchdog(body.source === "supabase_cron" ? "supabase_cron" : "supabase_watchdog"));
     }
     if (action === "health") {
-      const health = await schedulerHealth();
-      return jsonResponse(health, health.ok ? 200 : 503);
+      let health;
+      try {
+        health = await schedulerHealth();
+      } catch (error) {
+        // The database cannot be read, so there is no alert state to dedupe against: at most hourly.
+        const opsAlert = await notifyOpsUnreachable().catch(() => ({ sent: false, reason: "send_failed" }));
+        return jsonResponse({ error: "trigger_failed", detail: boundedError(error), ops_alert: opsAlert }, 500);
+      }
+      const opsAlert = await notifyOps(health).catch((error) => ({ sent: false, reason: boundedError(error) }));
+      return jsonResponse({ ...health, ops_alert: opsAlert }, health.ok ? 200 : 503);
     }
     const workflow = sanitizeWorkflow(body.workflow || Deno.env.get("GITHUB_WORKFLOW_FILE") || "news-briefing.yml");
     const inputs = sanitizeWorkflowInputs(workflow, body.inputs);
@@ -285,9 +293,16 @@ async function ensureNegativeWatch(primarySlot?: string) {
   try {
     const completed = await selectRows(
       "negative_watch_runs",
-      `select=scanned_at&status=in.(success,alert_sent)&scanned_at=gte.${encodeURIComponent(slot)}&limit=1`,
+      `select=scanned_at,status,message&status=in.(success,alert_sent,partial)&scanned_at=gte.${encodeURIComponent(slot)}&order=scanned_at.desc&limit=5`,
     );
-    if (completed.length) return { job, dispatched: false, reason: "scan_confirmed", slot };
+    if (completed.some((row) => row.status === "success" || row.status === "alert_sent")) {
+      return { job, dispatched: false, reason: "scan_confirmed", slot };
+    }
+    // Only Google failed: Naver already ran for this slot, and the next regular scan widens its
+    // window from the last full success, so a whole extra scan would only add Google requests.
+    if (completed.some((row) => row.status === "partial" && onlyGoogleFailed(row.message))) {
+      return { job, dispatched: false, reason: "google_only_partial", slot };
+    }
 
     const running = await selectRows(
       "job_runs",
@@ -437,11 +452,16 @@ async function schedulerHealth() {
   const problems: string[] = [];
   const scans = await selectRows(
     "negative_watch_runs",
-    "select=scanned_at,status&status=in.(success,alert_sent,partial,failed)&order=scanned_at.desc&limit=1",
+    "select=scanned_at,status,message&status=in.(success,alert_sent,partial,failed)&order=scanned_at.desc&limit=12",
   );
   const lastScan = scans[0]?.scanned_at ? Date.parse(String(scans[0].scanned_at)) : NaN;
   const scanAge = Number.isFinite(lastScan) ? Math.round((now - lastScan) / 60_000) : null;
   if (scanAge === null || scanAge > maxScanAge) problems.push("negative_scan_stale");
+  // A partial scan still counts as a scan above, so a source that keeps failing needs its own check.
+  const sourceFailures = sourceFailureStreaks(scans);
+  for (const [source, limit] of sourceFailureLimits()) {
+    if ((sourceFailures[source] || 0) >= limit) problems.push("source_failing:" + source);
+  }
 
   const handover = await selectRows("job_runs", "select=status&run_key=eq.scheduler%3Aexternal-paused&limit=1");
   const primary = handover[0]?.status === "success";
@@ -477,10 +497,151 @@ async function schedulerHealth() {
     undelivered_reports: undelivered,
     last_scan_at: Number.isFinite(lastScan) ? new Date(lastScan).toISOString() : null,
     scan_age_minutes: scanAge,
+    source_failures: sourceFailures,
     last_tick: tick ? { expected_at: tick.expected_at, status: tick.status } : null,
     problems,
     checked_at: new Date(now).toISOString(),
   };
+}
+
+const ALL_SOURCES = "전체";
+
+function failedSources(message: unknown) {
+  // negative_watch.py WatchCoverage.result(): "수집 오류: Naver, Google. 마지막 정상 시점부터 재조회 예정"
+  const match = /수집 오류:\s*([^.]+)\./.exec(String(message || ""));
+  return match ? match[1].split(",").map((item) => item.trim()).filter(Boolean) : [];
+}
+
+function onlyGoogleFailed(message: unknown) {
+  const sources = failedSources(message);
+  return sources.length === 1 && sources[0] === "Google";
+}
+
+function sourceFailureStreaks(scans: Record<string, unknown>[]) {
+  // Consecutive failures per source, newest scan first; a full success ends every streak.
+  const streaks: Record<string, number> = {};
+  const open = new Set(["Naver", "Google", ALL_SOURCES]);
+  for (const scan of scans) {
+    if (scan.status !== "partial" && scan.status !== "failed") break;
+    let sources = failedSources(scan.message);
+    if (scan.status === "failed" && !sources.length) sources = [ALL_SOURCES];
+    for (const source of [...open]) {
+      if (sources.includes(source)) streaks[source] = (streaks[source] || 0) + 1;
+      else open.delete(source);
+    }
+    if (!open.size) break;
+  }
+  return streaks;
+}
+
+function sourceFailureLimits(): [string, number][] {
+  return [
+    ["Naver", configuredMinutes("HEALTH_NAVER_FAIL_STREAK", 3, 2)],
+    ["Google", configuredMinutes("HEALTH_GOOGLE_FAIL_STREAK", 6, 3)],
+    [ALL_SOURCES, configuredMinutes("HEALTH_SCAN_FAIL_STREAK", 2, 2)],
+  ];
+}
+
+const OPS_STATE_KEY = "ops_alert:state";
+const ACTIONS_URL = "https://github.com/incarmarketing/news-monitor/actions";
+
+function opsChat() {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+  const chatId = Deno.env.get("TELEGRAM_OPS_CHAT_ID") || "";
+  return token && chatId ? { token, chatId } : null;
+}
+
+function opsProblemKeys(problems: string[]) {
+  // One key per undelivered edition, so a second missing slot is announced as new.
+  return problems.flatMap((problem) => {
+    const [kind, value] = problem.split(":");
+    return kind === "report_undelivered" && value ? value.split(",").map((slot) => kind + ":" + slot) : [problem];
+  }).sort();
+}
+
+type OpsHealth = { problems: string[]; scan_age_minutes: number | null; source_failures: Record<string, number> };
+
+function describeOpsProblem(key: string, health: OpsHealth) {
+  const [kind, value] = key.split(":");
+  const failures = health.source_failures || {};
+  if (kind === "negative_scan_stale") {
+    return health.scan_age_minutes === null ? "부정기사 감시 실행 기록 없음" : `부정기사 감시 ${health.scan_age_minutes}분째 멈춤`;
+  }
+  if (kind === "source_failing") {
+    const label = value === "Naver" ? "네이버" : value === "Google" ? "구글" : "전체";
+    return `${label} 수집 ${failures[value] || "여러"}회 연속 실패`;
+  }
+  if (kind === "report_undelivered") {
+    const label = value === "weekly" ? "주간 보고서" : value === "monthly" ? "월간 보고서" : `${value}시 정기보고서`;
+    return `${label} 미발송(정시+20분 경과). 보류 건이면 미수신 확인 후 Telegram Daily Report를 confirmed_missing으로 1회 실행`;
+  }
+  if (kind === "scheduler_tick_missing") return "Supabase 정시 예약 티켓 누락";
+  if (kind === "scheduler_tick_failed") return "Supabase 정시 예약 실행 실패";
+  if (kind === "scheduler_tick_unfinished") return "Supabase 정시 예약 미완료";
+  return key;
+}
+
+function kstStamp(ms: number) {
+  const date = new Date(ms + 9 * 3600_000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+async function sendOpsTelegram(chat: { token: string; chatId: string }, text: string) {
+  const response = await fetchWithTimeout(`https://api.telegram.org/bot${chat.token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chat.chatId, text, disable_web_page_preview: true }),
+  }, 10_000);
+  const body = await response.json().catch(() => null);
+  // Never echo the URL: it carries the bot token.
+  if (!response.ok || body?.ok !== true) throw new Error(`telegram_${response.status}`);
+}
+
+async function notifyOps(health: OpsHealth) {
+  // System alerts go to a separate operator chat: once per new problem, a reminder while it
+  // lasts, and once on recovery. The state only advances after Telegram accepted the message.
+  const chat = opsChat();
+  if (!chat) return { sent: false, reason: "ops_chat_not_configured" };
+  const now = Date.now();
+  const current = opsProblemKeys(health.problems);
+  const rows = await selectRows("job_runs", `select=details&run_key=eq.${encodeURIComponent(OPS_STATE_KEY)}&limit=1`);
+  const state = (rows[0]?.details || {}) as Record<string, unknown>;
+  const previous = Array.isArray(state.problems) ? state.problems.map(String) : [];
+  const added = current.filter((key) => !previous.includes(key));
+  const lastSent = Date.parse(String(state.sent_at || ""));
+  const reminderMs = configuredMinutes("OPS_ALERT_REMINDER_MINUTES", 180, 60) * 60_000;
+  const remind = current.length > 0 && !added.length && (!Number.isFinite(lastSent) || now - lastSent >= reminderMs);
+
+  let text = "";
+  if (added.length || remind) {
+    const title = added.length ? "🚨 [뉴스모니터 시스템 경보]" : "⏳ [뉴스모니터 시스템 경보 계속]";
+    text = [`${title} ${kstStamp(now)}`, ...current.map((key) => "- " + describeOpsProblem(key, health)), "", ACTIONS_URL].join("\n");
+  } else if (!current.length && previous.length) {
+    text = `✅ [뉴스모니터 시스템 정상화] ${kstStamp(now)}\n이전 경보가 모두 해소됐습니다.`;
+  }
+  const changed = current.join("|") !== previous.join("|");
+  if (!text && !changed) return { sent: false, reason: current.length ? "already_alerted" : "healthy" };
+  if (text) await sendOpsTelegram(chat, text);
+  const iso = new Date(now).toISOString();
+  await recordJobRun({
+    run_key: OPS_STATE_KEY,
+    job_type: "watchdog",
+    provider: "supabase_health",
+    triggered_by: "health",
+    status: "success",
+    last_seen_at: iso,
+    details: { problems: current, sent_at: text ? iso : state.sent_at || null },
+  });
+  return { sent: Boolean(text), problems: current };
+}
+
+async function notifyOpsUnreachable() {
+  const chat = opsChat();
+  if (!chat) return { sent: false, reason: "ops_chat_not_configured" };
+  if (new Date(Date.now()).getUTCMinutes() >= 10) return { sent: false, reason: "hourly_throttle" };
+  await sendOpsTelegram(chat, `🚨 [뉴스모니터 시스템 경보] ${kstStamp(Date.now())}\n- Supabase DB 응답 없음: 감시·보고서 상태 확인 불가 (매시 1회 알림)\n\n${ACTIONS_URL}`);
+  return { sent: true, problems: ["database_unreachable"] };
 }
 
 function dueDailySlots() {

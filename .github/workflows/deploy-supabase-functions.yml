@@ -57,6 +57,25 @@ jobs:
           node tools/test_dashboard_api.cjs
           node --test tools/test_delivery_watchdog.mjs
 
+      - name: Sync operator alert settings to Edge
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          # A separate operator chat only; never the news alert room.
+          TELEGRAM_OPS_CHAT_ID: ${{ secrets.TELEGRAM_OPS_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_OPS_CHAT_ID" ]; then
+            echo "::warning::Operator Telegram alerts are OFF: register the TELEGRAM_OPS_CHAT_ID secret, then re-run this workflow."
+            exit 0
+          fi
+          env_file="$RUNNER_TEMP/edge-ops-alert.env"
+          umask 077
+          trap 'rm -f "$env_file"' EXIT
+          printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_OPS_CHAT_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_OPS_CHAT_ID" > "$env_file"
+          npx -y supabase@3 secrets set --env-file "$env_file" --remote="$SUPABASE_PROJECT_REF" --yes > /dev/null
+          echo "Operator alert settings synced to Edge (values not shown)."
+
       - name: Deploy browser-facing Edge Functions
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

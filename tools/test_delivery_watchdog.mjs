@@ -3,16 +3,17 @@ import { test } from "node:test";
 
 // Exercise the Edge request handler with a fixed clock and no network.
 let handler;
+const envVars = {
+  SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "stub",
+  SUPABASE_ANON_KEY: "test", GITHUB_DISPATCH_TOKEN: "stub",
+};
 globalThis.Deno = {
-  env: { get: key => ({
-    SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "stub",
-    SUPABASE_ANON_KEY: "test", GITHUB_DISPATCH_TOKEN: "stub",
-  })[key] },
+  env: { get: key => envVars[key] },
   serve: fn => { handler = fn; },
 };
 await import("../supabase/functions/trigger-news-collection/index.ts");
 
-function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = false, failClaims = false, missing, reportStart, ticketMode, held } = {}) {
+function simulate(t, kst, { scan, scanStatus = "success", scanMessage = "", started, githubStatus = 204, failCheckpoint = false, failClaims = false, missing, reportStart, ticketMode, held } = {}) {
   const claims = new Map();
   const requests = [];
   let now = Date.parse(kst + "+09:00");
@@ -48,10 +49,11 @@ function simulate(t, kst, { scan, started, githubStatus = 204, failCheckpoint = 
     if (table === "negative_watch_runs" && failCheckpoint) return new Response(null, { status: 503 });
     if (table === "negative_watch_runs" || searchParams.has("started_at")) {
       const checkpoint = table === "negative_watch_runs";
-      assert.equal(searchParams.get("status"), checkpoint ? "in.(success,alert_sent)" : "eq.started");
+      assert.equal(searchParams.get("status"), checkpoint ? "in.(success,alert_sent,partial)" : "eq.started");
       const lower = searchParams.get(checkpoint ? "scanned_at" : "started_at");
       const actual = checkpoint ? scan : started;
-      return Response.json(actual && Date.parse(actual) >= Date.parse(lower.slice(4)) ? [{}] : []);
+      const row = checkpoint ? { scanned_at: scan, status: scanStatus, message: scanMessage } : {};
+      return Response.json(actual && Date.parse(actual) >= Date.parse(lower.slice(4)) ? [row] : []);
     }
     if (table === "notification_sends") {
       const title = searchParams.get("title") || "";
@@ -163,7 +165,7 @@ test("Monday on day one schedules both period reports without a forced send", as
   ]);
 });
 
-function health(t, kst, { scanAt, owner, tick, down = false, undelivered = [] } = {}) {
+function health(t, kst, { scanAt, scans, owner, tick, down = false, undelivered = [] } = {}) {
   const now = Date.parse(kst + "+09:00");
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -180,7 +182,7 @@ function health(t, kst, { scanAt, owner, tick, down = false, undelivered = [] } 
     }
     if (table === "negative_watch_runs") {
       assert.equal(searchParams.get("status"), "in.(success,alert_sent,partial,failed)");
-      return Response.json(scanAt ? [{ scanned_at: scanAt }] : []);
+      return Response.json(scans || (scanAt ? [{ scanned_at: scanAt, status: "success" }] : []));
     }
     if (searchParams.get("run_key") === "eq.scheduler:external-paused") return Response.json(owner ? [{ status: owner }] : []);
     assert.equal(searchParams.get("run_key"), "like.scheduler:tick:*");
@@ -323,4 +325,141 @@ test("the +5 recovery does not keep requesting a slot whose delivery is held for
   const result = await job.check();
   assert.equal(job.requests.length, 0);
   assert.ok(result.skipped.some(item => item.reason === "delivery_held_for_operator"));
+});
+
+const GOOGLE_ONLY = "수집 오류: Google. 마지막 정상 시점부터 재조회 예정";
+const NAVER_ONLY = "수집 오류: Naver. 마지막 정상 시점부터 재조회 예정";
+
+test("a scan that only lost Google is left to the next regular scan instead of a +5 rerun", async t => {
+  const job = simulate(t, "2026-12-15T08:35:00", { scan: "2026-12-15T08:30:54+09:00", scanStatus: "partial", scanMessage: GOOGLE_ONLY });
+  const result = await job.check();
+  assert.equal(job.requests.length, 0);
+  assert.ok(result.skipped.some(item => item.reason === "google_only_partial"));
+});
+
+for (const message of [NAVER_ONLY, "수집 오류: Google, Naver. 마지막 정상 시점부터 재조회 예정", "unexpected"]) {
+  test("a partial scan that lost more than Google is still rerun at +5: " + message.slice(0, 18), async t => {
+    const job = simulate(t, "2026-12-15T08:35:00", { scan: "2026-12-15T08:30:54+09:00", scanStatus: "partial", scanMessage: message });
+    await job.check();
+    assert.deepEqual(job.requests.map(r => r.workflow), ["negative-watch.yml"]);
+  });
+}
+
+function scansFrom(statuses) {
+  // Newest first, ten minutes apart, ending 2 minutes before 10:07 KST.
+  return statuses.map(([status, message = ""], index) => ({
+    scanned_at: new Date(Date.parse("2026-12-14T10:05:00+09:00") - index * 600000).toISOString(), status, message,
+  }));
+}
+
+test("a source that keeps failing makes health fail even though partial scans keep arriving", async t => {
+  const naver3 = await health(t, "2026-12-14T10:07:00", { scans: scansFrom([["partial", NAVER_ONLY], ["partial", NAVER_ONLY], ["partial", NAVER_ONLY], ["success"]]) });
+  assert.equal(naver3.status, 503);
+  const body = await naver3.json();
+  assert.deepEqual(body.problems, ["source_failing:Naver"]);
+  assert.equal(body.source_failures.Naver, 3);
+  t.mock.restoreAll();
+  // Two Naver failures, or Google interleaved with a success, stay below the line.
+  assert.equal((await health(t, "2026-12-14T10:07:00", { scans: scansFrom([["partial", NAVER_ONLY], ["partial", NAVER_ONLY], ["success"]]) })).status, 200);
+  t.mock.restoreAll();
+  const google = scansFrom([["partial", GOOGLE_ONLY], ["partial", GOOGLE_ONLY], ["success"], ["partial", GOOGLE_ONLY], ["partial", GOOGLE_ONLY], ["partial", GOOGLE_ONLY], ["partial", GOOGLE_ONLY]]);
+  assert.equal((await health(t, "2026-12-14T10:07:00", { scans: google })).status, 200);
+  t.mock.restoreAll();
+  const google6 = await health(t, "2026-12-14T10:07:00", { scans: scansFrom(Array(6).fill(["partial", GOOGLE_ONLY])) });
+  assert.deepEqual((await google6.json()).problems, ["source_failing:Google"]);
+  t.mock.restoreAll();
+  const failed = await health(t, "2026-12-14T10:07:00", { scans: scansFrom([["failed", "boom"], ["failed", "boom"]]) });
+  assert.deepEqual((await failed.json()).problems, ["source_failing:전체"]);
+});
+
+function ops(t, { telegramOk = true, dbDown = false } = {}) {
+  // Health calls with an operator chat configured; the alert state lives in one job_runs row.
+  Object.assign(envVars, { TELEGRAM_BOT_TOKEN: "123:secret", TELEGRAM_OPS_CHAT_ID: "-100ops" });
+  t.after(() => { delete envVars.TELEGRAM_BOT_TOKEN; delete envVars.TELEGRAM_OPS_CHAT_ID; });
+  const sent = [];
+  let state = null;
+  let scans = [];
+  let now = 0;
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const { hostname, pathname, searchParams } = new URL(url);
+    if (hostname === "api.telegram.org") {
+      const body = JSON.parse(init.body);
+      assert.equal(body.chat_id, "-100ops");
+      if (!telegramOk) return Response.json({ ok: false }, { status: 502 });
+      sent.push(body.text);
+      return Response.json({ ok: true, result: { message_id: sent.length } });
+    }
+    if (dbDown) return new Response(null, { status: 503 });
+    const table = pathname.split("/").at(-1);
+    if (table === "negative_watch_runs") return Response.json(scans);
+    if (table === "notification_sends") return Response.json([{ id: 1 }]);
+    if (table === "job_runs" && init.method === "POST") {
+      const [row] = JSON.parse(init.body);
+      assert.equal(row.run_key, "ops_alert:state");
+      state = row;
+      return new Response(null, { status: 201 });
+    }
+    if (searchParams.get("run_key") === "eq.ops_alert:state") return Response.json(state ? [{ details: state.details }] : []);
+    return Response.json([]);
+  });
+  async function call(kst, statuses) {
+    now = Date.parse(kst + "+09:00");
+    scans = statuses.map(([status, message = ""], index) => ({
+      scanned_at: new Date(now - 120000 - index * 600000).toISOString(), status, message,
+    }));
+    const res = await handler(new Request("https://edge.invalid", {
+      method: "POST", headers: { apikey: "test" }, body: JSON.stringify({ action: "health" }),
+    }));
+    return { status: res.status, body: await res.json() };
+  }
+  return { call, sent, state: () => state };
+}
+
+test("operators get one Telegram alert per new problem, a reminder while it lasts, and one recovery", async t => {
+  const o = ops(t);
+  const naverDown = Array(3).fill(["partial", NAVER_ONLY]);
+  assert.equal((await o.call("2026-12-14T10:07:00", [["success"]])).status, 200);
+  assert.equal(o.sent.length, 0);
+  assert.equal(o.state(), null);
+  const first = await o.call("2026-12-14T10:17:00", naverDown);
+  assert.equal(first.status, 503);
+  assert.equal(first.body.ops_alert.sent, true);
+  assert.equal(o.sent.length, 1);
+  assert.match(o.sent[0], /시스템 경보\] 12-14 10:17\n- 네이버 수집 3회 연속 실패/);
+  assert.doesNotMatch(o.sent[0], /secret/);
+  await o.call("2026-12-14T10:27:00", Array(4).fill(["partial", NAVER_ONLY]));
+  assert.equal(o.sent.length, 1);
+  await o.call("2026-12-14T13:18:00", Array(5).fill(["partial", NAVER_ONLY]));
+  assert.equal(o.sent.length, 2);
+  assert.match(o.sent[1], /경보 계속/);
+  await o.call("2026-12-14T13:27:00", [["success"]]);
+  assert.equal(o.sent.length, 3);
+  assert.match(o.sent[2], /정상화/);
+  await o.call("2026-12-14T13:37:00", [["success"]]);
+  assert.equal(o.sent.length, 3);
+});
+
+test("a refused Telegram send leaves the alert state unchanged, so the next health call retries", async t => {
+  const o = ops(t, { telegramOk: false });
+  const res = await o.call("2026-12-14T10:17:00", Array(3).fill(["partial", NAVER_ONLY]));
+  assert.equal(res.status, 503);
+  assert.equal(res.body.ops_alert.sent, false);
+  assert.equal(o.state(), null);
+});
+
+test("with the database unreachable the operator is told at most once an hour", async t => {
+  const o = ops(t, { dbDown: true });
+  const early = await o.call("2026-12-14T10:07:00", []);
+  assert.equal(early.status, 500);
+  assert.equal(early.body.ops_alert.sent, true);
+  assert.match(o.sent[0], /Supabase DB 응답 없음/);
+  await o.call("2026-12-14T10:17:00", []);
+  assert.equal(o.sent.length, 1);
+});
+
+test("without an operator chat, health behaves exactly as before", async t => {
+  const res = await health(t, "2026-12-14T10:27:00", { scanAt: "2026-12-14T10:01:30+09:00" });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).ops_alert.reason, "ops_chat_not_configured");
 });

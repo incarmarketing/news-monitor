@@ -251,7 +251,7 @@ class OperationalScheduleTests(unittest.TestCase):
             ROOT
             / "supabase/migrations/20260720082300_watchdog_ten_minute_schedule.sql"
         ).read_text(encoding="utf-8")
-        self.assertIn("status=in.(success,alert_sent)", source)
+        self.assertIn("status=in.(success,alert_sent,partial)", source)
         self.assertIn("resolution=ignore-duplicates,return=representation", source)
         self.assertIn("recover_slot: slot", source)
         workflow = (ROOT / ".github/workflows/negative-watch.yml").read_text(encoding="utf-8")
@@ -274,7 +274,9 @@ class OperationalScheduleTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("provider=eq.github_actions", source)
         self.assertIn("status=eq.started&started_at=gte.", source)
-        self.assertIn("status=in.(success,alert_sent)&scanned_at=gte.", source)
+        self.assertIn("status=in.(success,alert_sent,partial)&scanned_at=gte.", source)
+        # A partial scan only counts as done when Google alone failed (tools/test_delivery_watchdog.mjs).
+        self.assertIn('reason: "google_only_partial"', source)
 
     def test_watchdog_dispatch_acceptance_is_not_reported_as_completion(self) -> None:
         source = (

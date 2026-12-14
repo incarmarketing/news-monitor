@@ -137,3 +137,15 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           RECOVER_SLOT: ${{ github.event.inputs.recover_slot }}
           TELEGRAM_STEP: ${{ steps.telegram.outcome }}
+
+      - name: Alert operators when Supabase is unreachable
+        if: failure()
+        timeout-minutes: 1
+        run: python ops_alert.py github-fallback
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          # A separate operator chat only; never the news alert room.
+          TELEGRAM_OPS_CHAT_ID: ${{ secrets.TELEGRAM_OPS_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -559,7 +559,22 @@ class TelegramHandoffTests(unittest.TestCase):
             if path.name == "reviewed-alert-recovery.yml":
                 content, step = content.split("- name: Recover reviewed unsent alerts")
                 self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
+            if path.name == "deploy-supabase-functions.yml":
+                before, rest = content.split("- name: Sync operator alert settings to Edge")
+                step, after = rest.split("- name: Deploy browser-facing Edge Functions")
+                self.assertIn("secrets.TELEGRAM_BOT_TOKEN", step)
+                self.assertIn("secrets.TELEGRAM_OPS_CHAT_ID", step)
+                self.assertNotIn("TELEGRAM_CHAT_ID", step.replace("TELEGRAM_OPS_CHAT_ID", ""))
+                self.assertIn("--env-file", step)
+                self.assertIn("umask 077", step)
+                self.assertNotIn("echo \"$TELEGRAM", step)
+                content = before + after
             if path.name == "negative-watch.yml":
+                content, ops = content.split("- name: Alert operators when Supabase is unreachable")
+                self.assertIn("if: failure()", ops)
+                self.assertIn("python ops_alert.py github-fallback", ops)
+                self.assertIn("secrets.TELEGRAM_OPS_CHAT_ID", ops)
+                self.assertNotIn("TELEGRAM_CHAT_ID", ops.replace("TELEGRAM_OPS_CHAT_ID", ""))
                 content, step = content.split("- name: Deliver Telegram negative alerts")
                 self.assertIn("!cancelled() && steps.watch.outputs.telegram_ready", step)
                 self.assertNotIn("continue-on-error: true", step)
