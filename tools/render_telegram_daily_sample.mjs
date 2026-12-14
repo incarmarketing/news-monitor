@@ -1,5 +1,6 @@
 // Photograph the exact cover published for this edition; no independent article selection.
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
@@ -26,13 +27,14 @@ if (!html.includes(`<!-- daily-edition:${stamp} -->`)) throw new Error("Report d
 
 const require = createRequire(import.meta.url);
 const runtime = ".qa/telegram-fonts/node_modules";
+const fontRoot = existsSync(new URL(runtime + "/pretendard", root)) ? runtime : "frontend/node_modules";
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "../" + runtime + "/playwright");
 const face = async (name, weight, path) =>
   `@font-face{font-family:${name};font-weight:${weight};src:url(data:font/${path.split(".").pop()};base64,${(await read(path)).toString("base64")})}`;
 const fonts = [
   await face("EditionSerif", 800, `${runtime}/@fontsource/nanum-myeongjo/files/nanum-myeongjo-korean-800-normal.woff2`),
   ...await Promise.all([["Regular", 400], ["SemiBold", 600], ["ExtraBold", 800]].map(([file, weight]) =>
-    face("EditionSans", weight, `frontend/node_modules/pretendard/dist/web/static/woff/Pretendard-${file}.woff`))),
+    face("EditionSans", weight, `${fontRoot}/pretendard/dist/web/static/woff/Pretendard-${file}.woff`))),
 ].join("\n");
 const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
 try {

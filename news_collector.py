@@ -21,6 +21,7 @@ from rich.table import Table
 
 import config
 import analyzer
+import archiver
 import report_window
 import supabase_store
 import publisher_identity
@@ -332,9 +333,16 @@ def prepare_press_cache(window: dict) -> dict:
 
 
 def _read_press(cache: dict) -> tuple[list[dict], list[dict]]:
+    current = dict(cache)
+
     def read(source, url):
-        saved = cache.get((source["name"], url))
-        return saved.copy() if saved else fetch_trade_press_article(source, url)
+        key = (source["name"], url)
+        if key not in current:
+            article = fetch_trade_press_article(source, url)
+            if not article:
+                return None
+            current[key] = article
+        return current[key].copy()
 
     # One sequential stream per publisher. Merge by configured order, never arrival order.
     trade = {source["name"]: source for source in TRADE_PRESS_SOURCES}
@@ -364,6 +372,8 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
     stats = []
 
     scheduled = press_cache is not None
+    reconcile = (os.getenv("REPORT_SLOT") in report_window.DAILY_SLOTS
+                 and os.getenv("REPORT_BACKFILL_ONLY", "").lower() not in {"1", "true", "yes", "y"})
     with ThreadPoolExecutor(max_workers=4 if scheduled else 1) as pool, Progress(
         SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
@@ -372,6 +382,7 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
         console=console,
     ) as progress:
         press = pool.submit(_read_press, press_cache) if scheduled else None
+        observations = pool.submit(_daily_observations, window) if reconcile else None
         keyword_rows = load_collection_keywords()
         task = progress.add_task("[cyan]키워드 수집", total=len(keyword_rows))
         # Collect concurrently but preserve configured priority for deduplication.
@@ -395,6 +406,7 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
         all_articles.extend(own_press_articles)
         stats.append(("당사 원문 검색 보강", len(own_press_articles), 0))
 
+    observed = observations.result() if observations else []
     before = len(all_articles)
     articles = deduplicate(all_articles)
     after_dedup = len(articles)
@@ -402,8 +414,11 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
     after_relevance = len(articles)
     articles = apply_exclude_filter(articles)
     after_exclude = len(articles)
-    articles = apply_collection_window_filter(articles, window)
-    articles = supabase_store.resolve_stored_article_aliases(articles)
+    if reconcile:
+        articles = reconcile_daily_articles(articles, window, observed)
+    else:
+        articles = apply_collection_window_filter(articles, window)
+        articles = supabase_store.resolve_stored_article_aliases(articles)
     enrich_sensitive_article_bodies(articles)
     after_window = len(articles)
 
@@ -1184,7 +1199,7 @@ def original_date_allows_article(article: dict, parsed: datetime, window: dict) 
             article["_original_pub_date"] = original_date.isoformat()
             start = window["start"].astimezone(timezone.utc)
             end = window["end"].astimezone(timezone.utc)
-            return start <= original_date <= end
+            return _within_window(original_date, start, end, window)
     return False
 
 
@@ -1587,6 +1602,110 @@ def apply_recency_filter(articles: list[dict], hours_back: int) -> list[dict]:
     return result
 
 
+def _daily_observations(window: dict) -> list[dict]:
+    try:
+        return supabase_store.load_daily_observations(window["end"] - timedelta(hours=24), window["end"])
+    except Exception as exc:
+        print(f"Daily observation lookup unavailable ({type(exc).__name__}); using fresh searches.")
+        return []
+
+
+def _previous_daily_coverage(since: datetime, start: datetime, end: datetime) -> tuple[set, list]:
+    previous = set()
+    scanned = []
+    for day in (since.date(), end.date()):
+        for archive in archiver.load_day_slots(day):
+            prior = archive.get("window", {})
+            left, right = parse_pub_date(prior.get("start")), parse_pub_date(prior.get("end"))
+            if not left or not right or right < since or right > start or prior.get("slot") not in report_window.DAILY_SLOTS:
+                continue
+            for row in archive.get("articles", []):
+                previous.update(archiver.collection_keys(row))
+            if "collection_keys" in archive:
+                previous.update(archive["collection_keys"])
+                scanned.append((left, right))
+    return previous, scanned
+
+
+def _observed_article(row: dict) -> dict:
+    article = {**row, "description": row.get("description") or "",
+               "keyword_category": row.get("keyword_category") or infer_keyword_category(row.get("keyword") or ""),
+               "pub_date": row.get("source_published_at") or row.get("pub_date"),
+               "_original_pub_date": row.get("source_published_at") or ""}
+    # A company search hit is not proof of a mention. Recheck trade-press titles independently.
+    if (article["keyword_category"] == "own" and not is_relevant_article(article)
+            and ENABLE_TRADE_PRESS_SOURCES and article.get("source") in {s["name"] for s in TRADE_PRESS_SOURCES}):
+        title = publisher_identity.display_headline(article)
+        match = re.search(r"보험권|보험사|보험업계|보험대리점|보험설계사|손해보험|생명보험|생보사|손보사|(?<![a-zA-Z])GA(?![a-zA-Z])", title)
+        if match:
+            article.update(keyword=match.group(), keyword_category="industry")
+    return article
+
+
+def reconcile_daily_articles(articles: list[dict], window: dict, observations: list[dict]) -> list[dict]:
+    """Supplement a fixed edition without replaying yesterday's lower-ranked stories."""
+    start, end = window["start"], window["end"]
+    since = end - timedelta(hours=24)
+    previous, scanned = _previous_daily_coverage(since, start, end)
+
+    recovered = []
+    first_seen = {}
+    originals = {}
+    for row in observations:
+        discovered = parse_pub_date(row.get("discovered_at"))
+        if not discovered or not since <= discovered < end:
+            continue
+        article = _observed_article(row)
+        original = parse_pub_date(row.get("source_published_at"))
+        for key in archiver.collection_keys(article):
+            first_seen[key] = min(discovered, first_seen.get(key, discovered))
+            if original:
+                originals[key] = min(original, originals.get(key, original))
+        recovered.append(article)
+
+    # Prefer the current search result and retain the usual noise filters.
+    recovered = apply_exclude_filter(apply_relevance_filter(recovered))
+    candidates = deduplicate([*articles, *recovered]) if recovered else articles
+    pending = []
+    for row in candidates:
+        stamp = parse_pub_date(row.get("pub_date"))
+        if (stamp and since <= stamp < end and not analyzer.is_passive_market_list(row)
+                and not archiver.collection_keys(row) & previous):
+            pending.append(row)
+    pending = apply_collection_window_filter(pending, {**window, "start": since})
+    # Resolving a portal copy may change both the URL and the publication time.
+    eligible = []
+    for row in supabase_store.resolve_stored_article_aliases(pending):
+        keys = archiver.collection_keys(row)
+        if keys & previous:
+            continue
+        original = min((originals[key] for key in keys if key in originals), default=None)
+        stamp = parse_pub_date(row.get("_original_pub_date")) or original or parse_pub_date(row.get("pub_date"))
+        if not stamp or not since <= stamp < end:
+            continue
+        if original:
+            row["_original_pub_date"] = stamp.isoformat()
+        if row.get("_original_pub_date"):
+            row["pub_date"] = row["_original_pub_date"]
+        if stamp < start:
+            # Until the first full scan index exists, require evidence of a delayed discovery.
+            known = min((first_seen[key] for key in keys if key in first_seen), default=None)
+            if not (keys and (any(left <= stamp < right for left, right in scanned)
+                              or (known and start <= known < end))):
+                continue
+            row["_late_publication"] = stamp.astimezone(KST).strftime("%m.%d %H:%M")
+        eligible.append(row)
+    print(f"Daily coverage {window['slot']}: {len(eligible)} candidates, "
+          f"{sum(bool(row.get('_late_publication')) for row in eligible)} late, {len(observations)} observations.")
+    return eligible
+
+
+def _within_window(stamp: datetime, start: datetime, end: datetime, window: dict) -> bool:
+    if window.get("slot") in report_window.DAILY_SLOTS:
+        return start <= stamp < end
+    return start <= stamp <= end
+
+
 def apply_collection_window_filter(articles: list[dict], window: dict) -> list[dict]:
     start = window["start"].astimezone(timezone.utc)
     end = window["end"].astimezone(timezone.utc)
@@ -1596,7 +1715,7 @@ def apply_collection_window_filter(articles: list[dict], window: dict) -> list[d
         if not parsed:
             article["_excluded_reason"] = "missing_or_unparseable_pub_date"
             continue
-        if not (start <= parsed <= end):
+        if not _within_window(parsed, start, end, window):
             article["_excluded_reason"] = "outside_collection_window"
             continue
         if is_stale_google_reexposure(article, parsed, window) and not original_date_allows_article(article, parsed, window):

@@ -122,7 +122,7 @@ def run_briefing(articles: list[dict]) -> Path:
         )
     except Exception as exc:
         console.print(f"[yellow]Supabase full article archive skipped:[/] {exc}")
-    archive_path = archiver.save_daily(clustered, report, metrics)
+    archive_path = archiver.save_daily(clustered, report, metrics, observed=articles)
 
     console.print(f"[dim]저장: {html_path.name} / {json_path.name} / {archive_path.name}[/]")
     return html_path
@@ -830,7 +830,10 @@ def edition_own_negative(article: dict) -> bool:
 def edition_story_view(row: dict) -> dict:
     verified = row.get("_verified_display_headline")
     full = cached_full_headline(row, verified) if isinstance(verified, dict) else ""
-    return {"link": row["link"], "title": full or publisher_identity.display_headline(row), "related": row.get("_cluster_size") or 1,
+    title = full or publisher_identity.display_headline(row)
+    if row.get("_late_publication"):
+        title = f"[추가 확인 {row['_late_publication']}] {title}"
+    return {"link": row["link"], "title": title, "related": row.get("_cluster_size") or 1,
             "source": report_source_label(row), "own": edition_own(row),
             "own_negative": edition_own_negative(row),
             "category": CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),

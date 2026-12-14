@@ -2284,8 +2284,17 @@ def is_non_insurance_finance_disclosure_noise_article(article: dict) -> bool:
     return is_non_insurance_finance_disclosure_noise_text(original_article_text(article))
 
 
+def _insurer_lending_result(headline: str) -> bool:
+    return bool(re.search(
+        r"^(?:보험권|보험업계|보험사|생보사|손보사)[,\s]*(?:\d{1,2}월\s*)?"
+        r"(?:가계대출|주택담보대출|주담대).{0,24}\d[\d,.]*\s*(?:조|억|%)", headline
+    ))
+
+
 def _insurance_is_headline_subject(article: dict) -> bool:
     headline = source_headline(article)
+    if _insurer_lending_result(headline):
+        return True
     if re.search(r"보험료|실손보험|보험금|보험약관|보험계약|보험상품", headline):
         return True
     if any(name in headline for name in _INSURER_SUBJECTS) or re.search(r"생보사|손보사", headline):
@@ -2649,6 +2658,7 @@ def source_role_noise_reason(article: dict) -> str:
             return "기관 일정표에만 보험 관련 기관이 나옵니다."
     if (re.search(r"은행|증권|\bA?IBK\b", title, re.I)
             and re.search(r"펀드|투자자|여신|대출|금융사고|불완전판매", text)
+            and not _insurer_lending_result(headline)
             and not contains_competitor_word(text)):
         return "은행 여신·증권 투자상품 관련 기사이며 보험업 관련 원문 근거가 없음"
     if (re.search(r"연애|데이트|미혼|결혼정보|결혼\s*의향", title)
@@ -3362,6 +3372,11 @@ def _market_title_subject(article: dict) -> bool:
     title = source_headline(article)
     return bool(deterministic_risk.OWN_PATTERN.search(title)
                 and not re.search(r"제재|과징금|의혹|위반|피해|논란|사기|횡령|공시|부실|유출", title))
+
+
+def is_passive_market_list(article: dict) -> bool:
+    """A broad stock list, not an insurance-market roundup or a company story."""
+    return bool(_GENERAL_MARKET_LIST.search(source_headline(article)) and _passive_stock_listing(article))
 
 
 def _passive_stock_listing(article: dict) -> bool:

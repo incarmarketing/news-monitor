@@ -5,8 +5,12 @@ from __future__ import annotations
 import os
 import shutil
 import re
+import time
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import requests
 
 import archiver
 import analyzer
@@ -125,7 +129,16 @@ def stable_daily_report_name(payload: dict) -> str | None:
 
 def prepare_history() -> int:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    index = canonical_article_index(supabase_store.load_article_consistency_overrides())
+    for attempt in range(3):
+        try:
+            index = canonical_article_index(supabase_store.load_article_consistency_overrides())
+            break
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            status = getattr(exc.response, "status_code", None)
+            if attempt == 2 or (status and status not in (408, 429) and status < 500):
+                raise
+            print(f"Retrying prebuild lookup ({status or type(exc).__name__}).")
+            time.sleep(2 ** attempt)
     publish_all_daily_slots(index)
     return len(list((REPORTS_DIR / "daily").glob("*.html")))
 
@@ -146,10 +159,33 @@ def copy_public_report(source: Path, target: Path) -> None:
         shutil.copy2(source, target)
 
 
+def _build_dashboard() -> None:
+    started = time.monotonic()
+    dashboard_builder.publish_dashboard()
+    print(f"Dashboard prepared in {time.monotonic() - started:.1f}s.", flush=True)
+
+
 def publish() -> Path:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    if os.getenv("DAILY_DELIVERY_SLOT") in report_window.DAILY_SLOTS:
+        # The dashboard and the reports share the finished archive, not the output files.
+        # Separate processes keep the dashboard's publisher aliases out of the report renderer.
+        publish_assets()
+        with ProcessPoolExecutor(max_workers=1) as pool:
+            dashboard = pool.submit(_build_dashboard)
+            index = _publish_reports()
+            dashboard.result()
+        return index
 
+    index = _publish_reports()
+    publish_assets()
+    repair_daily_notification_history()
+    _build_dashboard()
+    return index
+
+
+def _publish_reports() -> Path:
     index_target = PUBLIC_DIR / "index.html"
     try:
         canonical_index = canonical_article_index(supabase_store.load_article_consistency_overrides())
@@ -202,14 +238,11 @@ def publish() -> Path:
         publish_supabase_daily_slots(set(), canonical_index)
         print("No daily briefing found. Published fallback index.")
 
-    publish_assets()
     refresh_period_reports()
     publish_period_report("weekly")
     publish_period_report("monthly")
     publish_monthly_archives()
     publish_stock_market_data()
-    repair_daily_notification_history()
-    dashboard_builder.publish_dashboard()
     return index_target
 
 
@@ -325,6 +358,7 @@ def supabase_article_to_archive_article(row: dict, index: int) -> dict:
         "description": row.get("summary", ""),
         "_summary": row.get("summary", ""),
         "pub_date": row.get("pub_date_raw") or row.get("pub_date") or "",
+        **({"_late_publication": row["_late_publication"]} if row.get("_late_publication") else {}),
         "_report_id": index,
         "_score": row.get("score", 0),
         "_category": row.get("category", "other"),

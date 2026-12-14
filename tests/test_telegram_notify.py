@@ -153,16 +153,30 @@ class TelegramTests(unittest.TestCase):
             telegram.send_daily_test(card, "2026-12-10-08")
         self.post.assert_called_once()
 
-    def published_daily(self):
-        report = {"date": "2026-12-10", "timestamp": STAMP,
+    def published_daily(self, stamp=STAMP):
+        report = {"date": "2026-12-10", "timestamp": stamp,
                   "window": {"slot": "08", "end": "2026-12-10T08:00:00+09:00"}}
         clock = self.enterContext(patch.object(telegram, "datetime", wraps=datetime))
-        clock.now.return_value = datetime.fromisoformat(STAMP)
+        clock.now.return_value = datetime.fromisoformat(stamp)
         self.enterContext(patch.object(Path, "read_text", return_value=json.dumps(report)))
         get = self.enterContext(patch.object(slack_notify.requests, "get"))
         get.return_value = Mock(status_code=200, text=report_window.edition_marker(report))
         self.enterContext(patch.object(telegram.time, "sleep"))
         return get
+
+    def test_delivery_target_uses_scheduled_hour_and_only_logs_new_receipts(self):
+        self.published_daily("2026-12-10T08:02:00+09:00")
+        self.claim.side_effect = [True, True, False]
+        with (patch.object(store, "notification_already_sent", return_value=True),
+              patch("builtins.print") as logged):
+            for second in (0, 1, 2):
+                telegram.datetime.now.return_value = datetime.fromisoformat(f"2026-12-10T08:05:0{second}+09:00")
+                telegram.send_daily("2026-12-10-08")
+        timings = [c.args[0] for c in logged.call_args_list if "Daily delivery" in c.args[0]]
+        self.assertEqual(len(timings), 2)
+        self.assertIn("(on time): generated +120.0s, Telegram accepted +300.0s", timings[0])
+        self.assertIn("(late): generated +120.0s, Telegram accepted +301.0s", timings[1])
+        self.assertEqual(self.post.call_count, 2)
 
     def test_daily_group_uses_verified_edition_and_its_own_reservation(self):
         get = self.published_daily()

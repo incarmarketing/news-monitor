@@ -248,6 +248,8 @@ jobs:
         if: steps.guard.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.backfill_only != 'true'))
         run: python publish_report.py
         env:
+          DAILY_DELIVERY_SLOT: ${{ steps.guard.outputs.kst_hour }}
+          PYTHONUNBUFFERED: "1"
           PREPARED_HISTORY: ${{ steps.briefing.outputs.prepared_history }}
           SCHEDULED_PERIOD: ${{ steps.guard.outputs.should_period }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
@@ -365,7 +367,9 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ needs.build-and-send.outputs.revision }}
-          fetch-depth: 0
+          fetch-depth: 1
+          sparse-checkout: schedule_guard.py
+          sparse-checkout-cone-mode: false
 
       - name: Hold prepared edition until KST release
         if: github.event.inputs.prepare_for != ''
@@ -459,8 +463,18 @@ jobs:
 
       - name: Refresh public operations ledger after notification
         if: always() && needs.build-and-send.outputs.should_run == 'true' && needs.build-and-send.outputs.kst_hour != 'manual' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        run: python -c "import dashboard_builder; print(dashboard_builder.publish_operations_snapshot())"
+        run: |
+          python - <<'PY'
+          import os
+          import dashboard_builder
+          import publish_report
+          import report_window
+          if os.getenv("REPORT_SLOT") in report_window.DAILY_SLOTS:
+              publish_report.repair_daily_notification_history()
+          print(dashboard_builder.publish_operations_snapshot())
+          PY
         env:
+          REPORT_SLOT: ${{ needs.build-and-send.outputs.kst_hour }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           REQUIRE_DASHBOARD_HISTORY: "true"

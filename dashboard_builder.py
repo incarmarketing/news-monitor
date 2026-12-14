@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -438,7 +439,70 @@ def summary_compare_key(value: object) -> str:
     return re.sub(r"[^0-9a-zA-Z가-힣]+", "", clean_summary_text(value).lower())[:130]
 
 
+def _history_path() -> Path | None:
+    root, run = os.getenv("RUNNER_TEMP"), os.getenv("GITHUB_RUN_ID")
+    if root and run:
+        return Path(root) / f"dashboard-history-{run}-{os.getenv('GITHUB_RUN_ATTEMPT', '1')}.json"
+    return None
+
+
+def _history_cutoff() -> str:
+    # Both days touched by any regular edition or late discovery must always be live.
+    return (datetime.now(KST).date() - timedelta(days=1)).isoformat()
+
+
+def _history_signature(cutoff: str, feedback: dict) -> str:
+    inputs = (cutoff, supabase_store.dashboard_history_version(cutoff), publisher_identity.ALIASES, feedback)
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+
+def prepare_dashboard_history() -> None:
+    """Read-only, run-scoped precomputation. Never put this cache into the Pages artifact."""
+    path = _history_path()
+    if not path or not supabase_store.is_enabled():
+        return
+    cutoff = _history_cutoff()
+    publisher_identity.configure_aliases(load_dashboard_aliases())
+    feedback = supabase_store.load_classification_feedback_index()
+    signature = _history_signature(cutoff, feedback)
+    rows = supabase_store.load_dashboard_articles(before_date=cutoff)
+    if not rows or len(rows) >= 50000:
+        return
+    sources = sorted({row["source"] for row in rows if row.get("source") and row.get("own_mentioned") is True})
+    supabase_store.apply_classification_feedback_to_articles(rows, feedback)
+    snapshot = {"signature": signature, "count": len(rows), "sources": sources, "articles": _dashboard_rows(rows)}
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
+    temp.replace(path)
+    print(f"Prepared dashboard history: {len(rows)} rows before {cutoff}.")
+
+
+def _reuse_dashboard_history(path: Path, limit: int) -> list[dict] | None:
+    cutoff = _history_cutoff()
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    feedback = supabase_store.load_classification_feedback_index()
+    if snapshot["signature"] != _history_signature(cutoff, feedback):
+        return None
+    rows = supabase_store.load_dashboard_articles(start_date=cutoff, limit=limit)
+    if not rows or len(rows) + snapshot["count"] > limit:
+        return None
+    supabase_store.apply_classification_feedback_to_articles(rows, feedback)
+    articles = _dashboard_rows(rows) + snapshot["articles"]
+    supabase_store.save_own_media_relations([{"source": name, "own_mentioned": True} for name in snapshot["sources"]])
+    print(f"Reused dashboard history: {snapshot['count']} prior rows, {len(rows)} refreshed.")
+    return _sort_dashboard_rows(articles)
+
+
 def load_supabase_articles(start_date: str = "", limit: int = 50000) -> list[dict]:
+    path = _history_path()
+    if not start_date and limit == 50000 and path and path.is_file():
+        try:
+            articles = _reuse_dashboard_history(path, limit)
+            if articles is not None:
+                return articles
+            print("Dashboard history changed; rebuilding from the database.")
+        except Exception as exc:
+            print(f"Dashboard history unavailable ({type(exc).__name__}); rebuilding from the database.")
     try:
         rows = supabase_store.load_dashboard_articles(limit=limit, start_date=start_date)
     except Exception as exc:
@@ -446,6 +510,10 @@ def load_supabase_articles(start_date: str = "", limit: int = 50000) -> list[dic
         return []
 
     supabase_store.apply_classification_feedback_to_articles(rows)
+    return _sort_dashboard_rows(_dashboard_rows(rows))
+
+
+def _dashboard_rows(rows: list[dict]) -> list[dict]:
     rows = classification_normalizer.normalize_articles(rows)
     articles = []
     for row in rows:
@@ -485,6 +553,11 @@ def load_supabase_articles(start_date: str = "", limit: int = 50000) -> list[dic
                 "status": row.get("status", "new"),
             }
         )
+    return articles
+
+
+def _sort_dashboard_rows(articles: list[dict]) -> list[dict]:
+    # Collapse across the cutoff, not separately for the cached and fresh batches.
     articles.sort(key=lambda row: (row["date"], row["score"]), reverse=True)
     return collapse_portal_article_aliases(articles)
 

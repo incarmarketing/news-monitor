@@ -1241,6 +1241,21 @@ def load_latest_negative_watch_run() -> dict | None:
     return rows[0] if rows else None
 
 
+def load_daily_observations(start: datetime, end: datetime) -> list[dict]:
+    """Read first sightings from monitoring that may no longer appear in a search page."""
+    if not is_enabled():
+        return []
+    since = quote(start.isoformat(), safe="")
+    until = quote(end.isoformat(), safe="")
+    fields = ("title,link,source,keyword,description:raw->>description,pub_date,source_published_at,discovered_at,"
+              "portal:raw->>portal,keyword_category:raw->>keyword_category,storage_policy:raw->>storage_policy,"
+              "articleAliases:raw->articleAliases")
+    return request("GET", f"news_articles?select={fields}&report_slot=in.(watch,live)"
+                   f"&pub_date=gte.{since}&pub_date=lt.{until}&discovered_at=gte.{since}&discovered_at=lt.{until}"
+                   "&raw->>_duplicate_of=is.null&tone=neq.exclude&order=discovered_at.desc,id.desc&limit=1000",
+                   timeout=(2, 4)).json()
+
+
 def load_recent_negative_articles(minutes_back: int, limit: int = 20) -> list[dict]:
     """Load contract-approved negative alerts recently inserted into the shared DB.
 
@@ -1713,10 +1728,26 @@ def media_relation_exists(name: str) -> bool:
     return bool(rows)
 
 
+def dashboard_history_version(before_date: str) -> tuple[int, str]:
+    """Include hidden rows so changes to duplicate flags invalidate the snapshot too."""
+    response = request(
+        "GET", "news_articles?select=updated_at"
+        f"&report_date=lt.{quote(before_date, safe='-')}&order=updated_at.desc&limit=1",
+        headers={"Prefer": "count=exact"}, timeout=(2, 5),
+    )
+    count = response.headers.get("Content-Range", "").partition("/")[2]
+    rows = response.json()
+    if not count.isdecimal() or not rows or not rows[0].get("updated_at"):
+        raise ValueError("Incomplete historical dashboard version")
+    return int(count), rows[0]["updated_at"]
+
+
 def load_dashboard_articles(
     limit: int = 50000,
     page_size: int = 1000,
     start_date: str = "",
+    *,
+    before_date: str = "",
 ) -> list[dict]:
     if not is_enabled():
         return []
@@ -1725,14 +1756,18 @@ def load_dashboard_articles(
     def load_pages(select_fields: str) -> list[dict]:
         loaded: list[dict] = []
         date_filter = f"&report_date=gte.{quote(start_date, safe='-')}" if start_date else ""
+        if before_date:
+            date_filter += f"&report_date=lt.{quote(before_date, safe='-')}"
         select = (
             f"news_articles?select={select_fields}"
-            f"{date_filter}&raw->>_duplicate_of=is.null&order=report_date.desc,score.desc"
+            f"{date_filter}&raw->>_duplicate_of=is.null&order=report_date.desc,score.desc,article_hash.asc"
         )
         for offset in range(0, limit, page_size):
             response = request("GET", f"{select}&limit={page_size}&offset={offset}")
             page = response.json()
-            if not isinstance(page, list) or not page:
+            if not isinstance(page, list):
+                raise ValueError("Invalid dashboard article page")
+            if not page:
                 break
             loaded.extend(page)
             if len(page) < page_size:
@@ -1752,7 +1787,7 @@ def load_dashboard_articles(
             raise
         print("Supabase news_articles discovered_at column missing; dashboard article load retried without it.")
         rows = load_pages(f"{base_fields},articleAliases:raw->articleAliases")
-    if rows:
+    if rows and not before_date:
         save_own_media_relations(rows)
     return rows
 
@@ -1813,7 +1848,8 @@ def load_articles_for_report_slot(report_date: str, report_slot: str, limit: int
         return []
     base_fields = (
         "article_hash,report_date,report_slot,window_label,risk_level,title,link,source,"
-        "keyword,summary,pub_date,pub_date_raw,score,category,tone,cluster_size,status"
+        "keyword,summary,pub_date,pub_date_raw,score,category,tone,cluster_size,status,"
+        "_late_publication:raw->>_late_publication"
     )
 
     def fetch(select_fields: str) -> list[dict]:

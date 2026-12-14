@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +19,8 @@ class ReportRecoveryTests(unittest.TestCase):
         self.environment = patch.dict(os.environ, {"RESUME_GENERATED_REPORT": "true", "REPORT_SLOT": "08", "FORCE_REPORT_REBUILD": "", "REPORT_BACKFILL_ONLY": ""})
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        clock = self.enterContext(patch.object(run_once, "datetime"))
+        clock.now.return_value = datetime(2026, 11, 25, 8, 7, tzinfo=archiver.KST)
 
     def test_only_opted_in_daily_slots_resume(self):
         for values in [{"RESUME_GENERATED_REPORT": ""}, {"REPORT_SLOT": "07"}, {"FORCE_REPORT_REBUILD": "1"}, {"REPORT_BACKFILL_ONLY": "true"}]:

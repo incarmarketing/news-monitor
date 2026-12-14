@@ -15,6 +15,7 @@ on:
       - "run_once.py"
       - "report_recovery.py"
       - "tests/test_report_recovery.py"
+      - "tests/test_daily_coverage.py"
       - "article_body.py"
       - "tests/test_article_body.py"
       - "publisher_identity.py"
@@ -156,6 +157,7 @@ jobs:
           tests.test_report_window
           tests.test_report_recovery
           tests.test_delivery_timing
+          tests.test_daily_coverage
           tests.test_schedule_guard
           tests.test_slack_notify
           tests.test_telegram_notify

@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
+DAILY_SLOTS = ("08", "13", "18")
 
 
 def edition_marker(report: dict) -> str:
@@ -56,7 +57,7 @@ def current_window(now: datetime | None = None) -> dict:
 
 
 def normalize_slot(value: str, current: datetime) -> str:
-    if value in {"08", "13", "18", "live"}:
+    if value in (*DAILY_SLOTS, "live"):
         return value
     if current.hour < 13:
         return "08"

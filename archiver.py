@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 import report_window
 import supabase_store
 import publisher_identity
+from article_aliases import article_link_aliases, publication_timestamp
 from article_quality import is_non_article_result
 
 BASE_DIR = Path(__file__).parent
@@ -42,7 +43,24 @@ def now_kst() -> datetime:
     return datetime.now(KST)
 
 
-def save_daily(articles: list[dict], briefing: str, metrics: dict) -> Path:
+def collection_keys(article: dict) -> set[str]:
+    """Retain identities, not the text of search results below the ranking cutoff."""
+    links = [article.get("link"), article.get("_original_url"), article.get("_portal_link")]
+    aliases = article_link_aliases(article)
+    links.extend(alias["link"] for alias in aliases)
+    keys = {supabase_store.article_hash({"link": url}) for link in links
+            if (url := supabase_store.normalize_feedback_link(link))}
+    keys.update(alias["articleHash"] for alias in aliases if len(alias["articleHash"]) == 64)
+    stamp = publication_timestamp(article)
+    source = publisher_identity.resolve_publisher(article)["name"]
+    title = "".join(c for c in publisher_identity.display_headline(article).casefold() if c.isalnum())
+    if stamp and source != publisher_identity.UNKNOWN and len(title) >= 20:
+        # Portal URLs can change. Keep identically worded reports from different outlets separate.
+        keys.add(supabase_store.article_hash({"title": source + ":" + title, "pub_date": str(stamp.astimezone(KST).date())}))
+    return keys
+
+
+def save_daily(articles: list[dict], briefing: str, metrics: dict, *, observed: list[dict] | None = None) -> Path:
     report_date = today_kst()
     window = report_window.current_window()
     target = archive_path(report_date, window.get("slot", ""))
@@ -60,6 +78,8 @@ def save_daily(articles: list[dict], briefing: str, metrics: dict) -> Path:
         "briefing": briefing,
         "articles": [lighten(article) for article in articles],
     }
+    if observed is not None and window["slot"] in report_window.DAILY_SLOTS:
+        payload["collection_keys"] = sorted({key for row in observed for key in collection_keys(row)})
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
         supabase_store.save_report_run(payload)
@@ -102,6 +122,8 @@ def lighten(article: dict) -> dict:
         ),
         "_summary": article.get("_summary", ""),
         "pub_date": article.get("pub_date", ""),
+        **{key: article[key] for key in ("_late_publication", "_original_pub_date", "discovered_at", "articleAliases")
+           if article.get(key)},
         "_report_id": article.get("_report_id"),
         "_score": article.get("_score", 0),
         "_category": article.get("_category", "other"),

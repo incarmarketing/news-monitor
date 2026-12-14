@@ -15,6 +15,7 @@ import requests
 
 MONITOR_URL = "https://incarmarketing.github.io/news-monitor/dashboard.html?section=monitoring&tone=negative&category=own"
 REPORT_PHOTO_NAME = "incar-news.png"
+DAILY_DELIVERY_TARGET = timedelta(minutes=5)
 
 
 def article_link(article: dict) -> str:
@@ -176,11 +177,16 @@ def send_daily(report_id: str, card: Path | None = None) -> None:
         raise ValueError("Invalid daily report image")
     verify_public_report_link(link + f"?v={int(generated.timestamp())}", label="Telegram daily",
                               expected_marker=report_window.edition_marker(report), attempts=30)
-    _send_report_once("daily_report", token, chat_id, title, caption, link, photo)
+    accepted = _send_report_once("daily_report", token, chat_id, title, caption, link, photo)
+    if accepted:
+        elapsed = accepted - due
+        result = "late" if elapsed > DAILY_DELIVERY_TARGET else "on time"
+        print(f"Daily delivery {report_id} KST ({result}): generated +{(generated - due).total_seconds():.1f}s, "
+              f"Telegram accepted +{elapsed.total_seconds():.1f}s (target 300s).")
 
 
 def _send_report_once(message_type: str, token: str, chat_id: str, title: str, caption: str,
-                      link: str, photo: bytes | None = None) -> None:
+                      link: str, photo: bytes | None = None) -> datetime | None:
     import supabase_store as store
     key = store.notification_dedupe_key(message_type, title, channel="telegram")
     for retry in (False, True):
@@ -192,13 +198,14 @@ def _send_report_once(message_type: str, token: str, chat_id: str, title: str, c
             raise RuntimeError("Telegram reservation has no confirmed receipt; not resending")
         status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
                                    MONITOR_URL.split("&tone=")[0], filename=REPORT_PHOTO_NAME)
+        accepted = datetime.now(timezone.utc) if status == "success" else None
         # A lost response is not proof of rejection. Never send a second card in that case.
         retryable = (not retry and status == "failed"
                      and (error in {"api_429", "connect_timeout"} or error.startswith("api_5")))
         store.complete_telegram_alert(key, status, f"retry:{error}" if retryable else error)
         if status == "success":
             print(f"Telegram accepted {message_type} ({'image' if photo else 'text'}).")
-            return
+            return accepted
         if not retryable:
             raise RuntimeError(f"Telegram report: {error}")
         time.sleep(10)
