@@ -94,7 +94,9 @@ def job_payload(spec: CronSpec, github_token: str, enabled: bool) -> dict:
 def specs() -> list[CronSpec]:
     all_months = [-1]
     every_day = [-1]
-    every_ten_minutes = list(range(0, 60, 10))
+    # Three minutes past each ten: Google refuses many requests from shared GitHub runner
+    # addresses on the hour and half hour (82% vs 8% failures, 2026-12-14~15).
+    every_ten_minutes = list(range(3, 60, 10))
     primary_minute = [0]
     return [
         CronSpec(

@@ -208,7 +208,7 @@ class OperationalScheduleTests(unittest.TestCase):
         watch = next(
             spec for spec in setup_cronjob_org.specs() if spec.workflow == "negative-watch.yml"
         )
-        self.assertEqual(watch.minutes, [0, 10, 20, 30, 40, 50])
+        self.assertEqual(watch.minutes, [3, 13, 23, 33, 43, 53])
         self.assertEqual(watch.hours, list(range(24)))
 
     def test_negative_watch_does_not_email_every_success(self) -> None:

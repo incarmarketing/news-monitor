@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import requests
+
 import news_collector
 
 
@@ -325,3 +327,48 @@ class ArticleMetadataTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GoogleRateLimitTests(unittest.TestCase):
+    def setUp(self):
+        news_collector.GOOGLE_FAILURES.clear()
+
+    def test_watch_path_retries_a_refused_request_once_after_a_pause(self):
+        refused = SimpleNamespace(status_code=429, content=b"", raise_for_status=lambda: (_ for _ in ()).throw(requests.HTTPError("429")))
+        ok = SimpleNamespace(status_code=200, content=b"<rss version='2.0'><channel><item><title>t</title><link>https://news.google.com/a</link></item></channel></rss>", raise_for_status=lambda: None)
+        with patch.object(news_collector.requests, "get", side_effect=[refused, ok]) as get, \
+                patch.object(news_collector.time, "sleep") as sleep:
+            rows = news_collector.fetch_google_news("보험", raise_on_error=True)
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(news_collector.GOOGLE_RETRY_WAIT_SECONDS)
+        self.assertEqual(len(rows), 1)
+
+    def test_watch_path_still_raises_when_the_retry_is_refused(self):
+        def refused():
+            response = SimpleNamespace(status_code=429, content=b"")
+            def fail():
+                raise requests.HTTPError("429", response=response)
+            response.raise_for_status = fail
+            return response
+        with patch.object(news_collector.requests, "get", side_effect=[refused(), refused()]), \
+                patch.object(news_collector.time, "sleep"):
+            with self.assertRaises(requests.HTTPError):
+                news_collector.fetch_google_news("보험", raise_on_error=True)
+
+    def test_report_path_records_a_refusal_instead_of_an_empty_success(self):
+        refused = SimpleNamespace(entries=[], status=429)
+        with patch.object(news_collector.feedparser, "parse", side_effect=[refused, refused]), \
+                patch.object(news_collector.time, "sleep") as sleep:
+            rows = news_collector.fetch_google_news("보험")
+        self.assertEqual(rows, [])
+        sleep.assert_called_once()
+        self.assertEqual(news_collector.GOOGLE_FAILURES, [("보험", 429)])
+
+    def test_report_path_recovers_after_one_pause(self):
+        refused = SimpleNamespace(entries=[], status=429)
+        ok = SimpleNamespace(entries=[{"title": "제목", "link": "https://news.google.com/rss/a"}], status=200)
+        with patch.object(news_collector.feedparser, "parse", side_effect=[refused, ok]), \
+                patch.object(news_collector.time, "sleep"):
+            rows = news_collector.fetch_google_news("보험")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(news_collector.GOOGLE_FAILURES, [])

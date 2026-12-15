@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
@@ -354,6 +355,7 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
 
     all_articles: list[dict] = []
     stats = []
+    GOOGLE_FAILURES.clear()
 
     scheduled = press_cache is not None
     reconcile = (os.getenv("REPORT_SLOT") in report_window.DAILY_SLOTS
@@ -383,6 +385,9 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
             trade_articles, own_press_articles = press.result()
         else:
             trade_articles, own_press_articles = fetch_trade_press_news(), fetch_own_press_search_news()
+    if GOOGLE_FAILURES:
+        codes = ", ".join(sorted({str(code) for _, code in GOOGLE_FAILURES}))
+        print(f"::warning::Google RSS 수집 실패 {len(GOOGLE_FAILURES)}/{len(keyword_rows)}개 검색어 (HTTP {codes}). 이번 보고서에서 구글 기사 일부가 빠졌을 수 있습니다.")
     if trade_articles:
         all_articles.extend(trade_articles)
         stats.append(("보험전문지 원문", len(trade_articles), 0))
@@ -606,6 +611,17 @@ def fetch_naver_news(
         return []
 
 
+GOOGLE_RETRY_WAIT_SECONDS = float(os.getenv("GOOGLE_RETRY_WAIT_SECONDS", "20"))
+GOOGLE_FAILURES: list[tuple[str, int]] = []
+
+
+def _http_status(feed) -> int:
+    try:
+        return int(getattr(feed, "status", 200) or 200)
+    except (TypeError, ValueError):
+        return 200
+
+
 def fetch_google_news(
     query: str,
     keyword: str | None = None,
@@ -622,13 +638,28 @@ def fetch_google_news(
     try:
         if raise_on_error:
             # feedparser's URL reader has no per-request timeout.
-            response = requests.get(url, headers=RSS_REQUEST_HEADERS, timeout=10)
+            for attempt in range(2):
+                response = requests.get(url, headers=RSS_REQUEST_HEADERS, timeout=10)
+                if response.status_code == 429 and not attempt:
+                    # Google refuses bursts from shared runner addresses; a short pause usually clears it.
+                    time.sleep(GOOGLE_RETRY_WAIT_SECONDS)
+                    continue
+                break
             response.raise_for_status()
             feed = feedparser.parse(response.content)
             if not feed.entries and (feed.get("bozo") or not feed.get("version")):
                 raise ValueError("Invalid Google News RSS response")
         else:
             feed = feedparser.parse(url, request_headers=RSS_REQUEST_HEADERS)
+            if _http_status(feed) == 429:
+                time.sleep(GOOGLE_RETRY_WAIT_SECONDS)
+                feed = feedparser.parse(url, request_headers=RSS_REQUEST_HEADERS)
+            status = _http_status(feed)
+            if status >= 400:
+                # feedparser reports HTTP errors as an empty feed; record them instead of losing them quietly.
+                GOOGLE_FAILURES.append((query, status))
+                console.print(f"[red]Google '{query}' 오류:[/] HTTP {status}")
+                return []
         return [
             {
                 "title": entry.get("title", ""),
