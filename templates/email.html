@@ -13,8 +13,8 @@ h1,h2,h3,p,ol,ul,dl,dd{margin:0}ol,ul{padding:0;list-style:none}a{color:inherit;
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .toolbar,.page{max-width:1080px;margin-inline:auto}
 .toolbar{display:flex;justify-content:flex-end;gap:14px;padding:12px 0 8px;font-size:13.5px;color:var(--muted)}
-.toolbar button{font:inherit;color:inherit;border:1px solid #d3d8e0;background:white;border-radius:6px;padding:4px 10px;cursor:pointer}
-.toolbar a:hover{text-decoration:underline}
+.toolbar a,.toolbar button{display:inline-flex;align-items:center;font:inherit;line-height:1.4;color:inherit;border:1px solid #d3d8e0;background:white;border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar a:hover,.toolbar button:hover{border-color:var(--brand);color:var(--brand)}
 .page{background:white;border-radius:14px;padding:26px 32px 22px;margin-bottom:24px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
 .top{display:flex;align-items:center;gap:10px;color:var(--brand);font-size:13.5px;font-weight:700}
 .mark{display:inline-block;width:52px;height:20px;background:currentColor;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
