@@ -574,7 +574,9 @@ def build_html_report(
     generated_at = generated_at.astimezone(KST) if generated_at.tzinfo else generated_at.replace(tzinfo=KST)
 
     featured, further = edition_stories(clustered, sections)
-    shown = _attach_same_topics(restore_truncated_headlines(featured + further))[:12]
+    # Publisher pages are fetched only for a fresh edition; rebuilding the archive must not crawl old pages.
+    fresh = abs(datetime.now(KST) - generated_at) <= timedelta(hours=6)
+    shown = _attach_same_topics(restore_truncated_headlines(featured + further) if fresh else featured + further)[:12]
     layout = edition_layout([edition_story_view(row) for row in shown], metrics, window, generated_at.date())
     slot = str(window.get("slot") or "")
     return template.render(

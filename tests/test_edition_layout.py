@@ -55,6 +55,20 @@ class EditionLayoutTests(unittest.TestCase):
         self.assertEqual(layout["window_short"], "08:00~13:00")
         self.assertEqual(layout["industry"], [("정책·감독", 1), ("보험업계", 0), ("GA업계", 1)])
 
+    def test_archive_rebuild_never_fetches_publisher_pages(self):
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        row = article("[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투...")
+        os.environ["REPORT_RESTORE_HEADLINES"] = "true"
+        try:
+            with patch.object(ai_briefing, "restore_truncated_headlines", side_effect=lambda rows: rows) as restore:
+                ai_briefing.build_html_report("", [row], {}, None, generated_at=datetime.now(ai_briefing.KST) - timedelta(days=3))
+                self.assertFalse(restore.called)
+                ai_briefing.build_html_report("", [row], {}, None, generated_at=datetime.now(ai_briefing.KST))
+                self.assertTrue(restore.called)
+        finally:
+            os.environ["REPORT_RESTORE_HEADLINES"] = "false"
+
     def test_quiet_edition_puts_leading_industry_stories_on_the_card(self):
         stories = [ai_briefing.edition_story_view(article(f"보험 제도 개편 {i}", tone="neutral")) for i in range(6)]
         layout = ai_briefing.edition_layout(stories, {}, {"slot": "08", "edition_date": "2026-12-15"})
