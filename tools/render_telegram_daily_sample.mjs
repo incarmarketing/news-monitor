@@ -69,7 +69,7 @@ try {
     :root{--sans:EditionSans,sans-serif}
     body{background:white}.toolbar,.report-only{display:none!important}.telegram-only{display:block}
     .edition-cover{margin:0;border-radius:0;box-shadow:none;padding:16px 14px 16px}
-    h1{font-size:21px}h1 small{font-size:12.5px}.chips{margin:12px 0 16px}
+    h1{font-size:21px}h1 small{font-size:11.5px;padding:2px 8px}.chips{margin:12px 0 16px}
     .sec+.sec{margin-top:16px}.sec h2{font-size:15px}.item{padding:9px 0}.item:last-child{border-bottom:0}
     .sec ol{border-bottom:1px solid var(--line)}.sub{display:none}.empty{padding:8px 0}.headline{font-size:14.5px}.mt{font-size:12px}
     .mt .rel{display:inline;margin-left:auto;background:#eef1fb}.mt .rel::before{content:none}
