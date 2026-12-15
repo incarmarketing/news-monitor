@@ -1,0 +1,81 @@
+"""Report rows: tone badges, labels, summary, topic folding and restored headlines."""
+
+import os
+import unittest
+
+os.environ.setdefault("REPORT_RESTORE_HEADLINES", "false")
+
+import ai_briefing  # noqa: E402
+
+
+def article(title, category="regulation", tone="caution", link=None, **extra):
+    return {"title": title, "link": link or f"https://www.example.co.kr/{abs(hash(title))}", "source": "보험매일",
+            "_category": category, "category": category, "_tone": tone, "tone": tone,
+            "pub_date": "Tue, 15 Dec 2026 03:00:00 GMT", **extra}
+
+
+class EditionLayoutTests(unittest.TestCase):
+    def test_caution_badge_needs_risk_in_a_non_company_headline(self):
+        routine = article("KDB생명, 신계약 수익성 높인다…'채널·상품' 포트폴리오 손질")
+        fraud = article("금감원, 보험사기 특별신고 155건 접수…포상금도 16억 쏜다")
+        self.assertEqual(ai_briefing.edition_story_view(routine)["tone"], "")
+        self.assertEqual(ai_briefing.edition_story_view(fraud)["tone"], "주의")
+
+    def test_company_story_keeps_its_tone_and_labels_follow_the_counters(self):
+        own = article("인카금융서비스, 설계사 교육 확대", category="own", tone="positive")
+        self.assertEqual(ai_briefing.edition_story_view(own)["tone"], "긍정")
+        self.assertEqual(ai_briefing.edition_story_view(article("보험 제도 개편", tone="neutral"))["category"], "정책")
+        self.assertEqual(ai_briefing.edition_story_view(article("GA 소식", category="competitor"))["category"], "GA")
+
+    def test_two_fraud_cases_fold_into_one_topic_but_a_company_story_never_does(self):
+        rows = [article("금감원, 보험사기 특별신고 155건 접수"), article("치과 직원이 고발한 20억 보험사기"),
+                article("인카금융서비스 보험사기 연루 설계사 해촉", category="own")]
+        kept = ai_briefing._attach_same_topics(rows)
+        self.assertEqual([row["title"] for row in kept], [rows[0]["title"], rows[2]["title"]])
+        self.assertEqual([row["title"] for row in kept[0]["_same_topic"]], [rows[1]["title"]])
+
+    def test_layout_orders_company_then_check_then_grouped_industry_and_counts_tones(self):
+        stories = [ai_briefing.edition_story_view(row) for row in (
+            article("GA 소식", category="competitor", tone="neutral"),
+            article("금감원, 보험사기 특별신고 155건 접수"),
+            article("보험 제도 개편", tone="neutral"),
+            article("인카금융서비스, 설계사 교육 확대", category="own", tone="positive"))]
+        metrics = {"by_category": {"own": 3, "regulation": 5, "industry": 4, "competitor": 2},
+                   "own_by_tone": {"positive": 2, "neutral": 0, "caution": 1}, "own_negative": 0, "total_after_cluster": 14}
+        layout = ai_briefing.edition_layout(stories, metrics, {"slot": "13", "edition_date": "2026-12-15",
+                                                               "label": "당일 08:00~13:00"})
+        self.assertEqual([story["title"] for story in layout["own"] + layout["check"] + layout["rest"]],
+                         ["인카금융서비스, 설계사 교육 확대", "금감원, 보험사기 특별신고 155건 접수", "보험 제도 개편", "GA 소식"])
+        self.assertEqual([story["no"] for story in layout["own"] + layout["check"] + layout["rest"]], [1, 2, 3, 4])
+        self.assertEqual(layout["cover_count"], 2)
+        self.assertEqual(dict((key, count) for key, _, count in layout["chips"]),
+                         {"own": 3, "pos": 2, "neu": 0, "neg": 0, "chk": 2})
+        self.assertEqual(layout["title"], "12월 15일 13시 브리핑")
+        self.assertEqual(layout["sent"], "2026.12.15(화) 13:00")
+        self.assertEqual(layout["window_short"], "08:00~13:00")
+        self.assertEqual(layout["industry"], [("정책·감독", 1), ("보험업계", 0), ("GA업계", 1)])
+
+    def test_quiet_edition_puts_leading_industry_stories_on_the_card(self):
+        stories = [ai_briefing.edition_story_view(article(f"보험 제도 개편 {i}", tone="neutral")) for i in range(6)]
+        layout = ai_briefing.edition_layout(stories, {}, {"slot": "08", "edition_date": "2026-12-15"})
+        self.assertTrue(layout["rest_on_card"])
+        self.assertEqual(layout["cover_count"], 4)
+        self.assertEqual([story["cover"] for story in layout["rest"]], [True] * 4 + [False] * 2)
+
+    def test_cut_headline_is_restored_only_from_the_publisher_page(self):
+        row = article("[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투...", link="https://www.fins.co.kr/news/articleView.html?idxno=1",
+                      source="보험매일")
+        full = "[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투톱 체제 시험대"
+        page = f'<html><head><title>{full}</title><meta property="og:title" content="{full}"></head></html>'
+        os.environ["REPORT_RESTORE_HEADLINES"] = "true"
+        try:
+            restored = ai_briefing.restore_truncated_headlines([row], fetch=lambda url: (page, url))
+            failed = ai_briefing.restore_truncated_headlines([row], fetch=lambda url: (_ for _ in ()).throw(OSError()))
+        finally:
+            os.environ["REPORT_RESTORE_HEADLINES"] = "false"
+        self.assertEqual(restored[0]["title"], full)
+        self.assertEqual(failed[0]["title"], row["title"])
+
+
+if __name__ == "__main__":
+    unittest.main()

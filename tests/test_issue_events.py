@@ -83,7 +83,8 @@ class EditionGroupingTests(unittest.TestCase):
         self.assertEqual(own[0]["title"], "인카금융서비스, 7년째 성동구 취약계층 지원…성금 1000만원 전달")
         self.assertEqual(len(own[0]["_same_story"]), 5)
         view = ai_briefing.edition_story_view(own[0])
-        self.assertEqual(view["related"], 11)
+        # The count matches what is listed: the representative and its five other outlets.
+        self.assertEqual(view["related"], 6)
         self.assertEqual(len(view["same_story"]), 5)
         self.assertEqual(len(featured), 4)
         self.assertEqual(len({story["link"] for story in featured}), 4)
@@ -95,10 +96,10 @@ class EditionGroupingTests(unittest.TestCase):
 
     def test_report_lists_other_outlets_under_the_representative_only_in_the_report(self):
         template = (ROOT / "templates/email.html").read_text(encoding="utf-8")
-        self.assertIn('<ul class="same-story report-only"', template)
-        self.assertIn("'같은 보도' if a.same_story else '관련'", template)
+        self.assertIn('<div class="bundle report-only"', template)
+        self.assertIn('<ul class="same-story"', template)
         # The Telegram card selects rows with data-story; nested outlets must never become a card row.
-        nested = template.split('<ul class="same-story', 1)[1].split("</ul>", 1)[0]
+        nested = template.split('<div class="bundle report-only"', 1)[1].split("</div>", 1)[0]
         self.assertNotIn("data-story", nested)
         self.assertIsNone(re.search(r"data-cover", nested))
 

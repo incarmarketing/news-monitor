@@ -3,110 +3,123 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ edition_date }} {{ edition_time }} 일일 언론 브리핑 | INCAR NEWS</title>
 <style>
-:root{color-scheme:light;--brand:#27398c;--ink:#151a28;--muted:#505b70;--line:#d1d7e1;--risk:#a52237;
-  --sans:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--serif:"Nanum Myeongjo",Batang,serif;
+:root{color-scheme:light;--brand:#27398c;--ink:#141821;--muted:#636b79;--line:#e4e7ec;--soft:#f5f6f8;
+  --own:#27398c;--pos:#15803d;--neu:#4b5563;--neg:#c0262d;--chk:#b45309;
+  --sans:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --mark:url("data:image/png;base64,{{ mark }}")}
 *{box-sizing:border-box}
-body{margin:0;background:#f1f3f5;color:var(--ink);font:16px/1.5 var(--sans);letter-spacing:0}
-h1,h2,p,ol,dl,dd{margin:0}a{color:inherit;text-decoration:none}
-a:hover .headline,.toolbar a:hover{text-decoration:underline;text-underline-offset:3px}
+body{margin:0;background:#eef0f3;color:var(--ink);font:15px/1.55 var(--sans);letter-spacing:0}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}ol,ul{padding:0;list-style:none}a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.toolbar,.sheet{max-width:1120px;margin-inline:auto}
-.toolbar{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:10px 0;color:var(--muted);font-size:14px}
-.toolbar button{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:4px;padding:5px 10px;cursor:pointer}
-.sheet{background:white;border:1px solid var(--line);padding:24px 30px 16px}
-.mast,.edition-line,.section-head,.folio,.bar-row,.labels{display:flex;align-items:center}
-.mast,.section-head,.folio{justify-content:space-between;gap:10px}
-.mast{border-bottom:5px double var(--brand);padding-bottom:9px;color:var(--brand)}
-.signature{display:inline-flex;align-items:center;gap:7px;font:900 22px/1 var(--sans)}
-.mark{width:64px;height:25px;background:var(--brand);mask:var(--mark) center/contain no-repeat;-webkit-mask:var(--mark) center/contain no-repeat}
-.mast time,.edition-time,.counts dd,.serial,.bar-row b{font-variant-numeric:tabular-nums}
-.mast time,.window,.section-head small,.folio,.byline{color:var(--muted)}
-.mast time,.window{font-size:14px}.edition-line{gap:9px;margin:10px 0 2px}
-.edition-line h1{margin-right:auto;font-size:29px;line-height:1.25;font-weight:850}
-.edition-name{font-weight:700;color:var(--brand);font-size:14px}
-.edition-time{color:var(--brand);background:#edf0fa;padding:1px 6px;font:700 24px/1.25 Georgia,serif}
-.counts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-block:1px solid var(--line);background:#f3f5fa;padding:9px 0;margin:15px 0 18px}
-.counts div{text-align:center}.counts div+div{border-left:1px solid var(--line)}
-.counts dt{font-size:13px;color:var(--muted);font-weight:650}.counts dd{font-size:23px;line-height:1.3;font-weight:800}
-.counts dd small,.bar-row small{font:500 12px var(--sans);margin-left:2px}.direct-risk{color:var(--risk)}
-.report-grid{display:grid;grid-template-columns:minmax(0,2.65fr) minmax(210px,1fr);gap:25px;align-items:start}
-.section-head{border-block:1px solid var(--ink);padding:6px 0;flex-wrap:wrap}
-.section-head h2,.desk h2{font-size:17px;line-height:1.45;font-weight:800}.section-head small{font-size:12px}
-.stories{padding:0;list-style:none}.stories li{border-bottom:1px solid var(--line)}
-.news-row{display:grid;grid-template-columns:30px 48px minmax(0,1fr);column-gap:10px;align-items:center;padding:7px 0;min-width:0}
-.serial{display:grid;place-items:center;align-self:center;font:750 14px/1 var(--sans);color:var(--brand);white-space:nowrap;font-variant-numeric:tabular-nums}
-.labels{flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.25;font-size:12px;font-weight:650}
-.labels span{white-space:nowrap;text-align:center}.tone{border-radius:3px;color:#4f5868;background:#eef0f3;padding:1px 5px}
-.tone.positive{color:#176654;background:#e9f4ee}.tone.caution{color:#815215;background:#fbf0dc}.tone.direct-risk{color:var(--risk);background:#fbecef}
-.category{color:var(--muted)}.category.own{color:var(--brand)}
-.copy{min-width:0;overflow-wrap:anywhere;word-break:keep-all}.headline{font-size:16px;line-height:1.45}
-.byline,.related{font-size:13px;font-weight:550}.byline::before{content:"["}.byline::after{content:"]"}.related{color:var(--muted);white-space:nowrap}
-.same-story{list-style:none;margin:-3px 0 7px 98px;padding:0 0 0 10px;border-left:2px solid var(--line,#d8d8d8);display:grid;gap:3px}.same-story li{min-width:0}.same-story a{display:block;color:var(--muted);font-size:13px;line-height:1.35;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.same-story a:hover{color:inherit;text-decoration:underline}
-.desk{border-left:1px solid var(--line);padding-left:20px;min-width:0}.desk section+section{margin-top:22px}
-.desk h2{border-top:1px solid var(--ink);padding:6px 0}.bar-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(24px,.8fr) 3.2em;gap:7px;min-height:30px;border-bottom:1px solid var(--line);font-size:14px}
-.bar-row span{overflow-wrap:anywhere}.bar-row b{text-align:right}.bar{height:5px;background:#e6eaf0;overflow:hidden;border-radius:2px}.bar i{display:block;height:100%;background:var(--brand)}
-.bar i.market{background:#397465}.bar i.reg{background:#705797}.bar i.spon{background:#97752f}.bar i.press{background:#708295}
-.folio{align-items:baseline;flex-wrap:wrap;margin-top:18px;padding-top:9px;border-top:1px solid var(--ink);font-size:12px}
-.empty{padding:14px 0;color:var(--muted);font-size:14px}.telegram-only{display:none}
-@media screen and (max-width:1150px){.sheet,.toolbar{margin-inline:14px}}
+.toolbar,.page{max-width:1080px;margin-inline:auto}
+.toolbar{display:flex;justify-content:flex-end;gap:14px;padding:12px 0 8px;font-size:13.5px;color:var(--muted)}
+.toolbar button{font:inherit;color:inherit;border:1px solid #d3d8e0;background:white;border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar a:hover{text-decoration:underline}
+.page{background:white;border-radius:14px;padding:26px 32px 22px;margin-bottom:24px;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.top{display:flex;align-items:center;gap:10px;color:var(--brand);font-size:13.5px;font-weight:700}
+.mark{display:inline-block;width:52px;height:20px;background:currentColor;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
+.top .sent{margin-left:auto;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+h1{margin-top:6px;font-size:28px;font-weight:800;line-height:1.3;letter-spacing:-.02em}
+h1 small{margin-left:10px;font-size:15px;font-weight:500;color:var(--muted);letter-spacing:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 22px}
+.chip{display:flex;align-items:baseline;gap:6px;border-radius:6px;background:var(--soft);padding:4px 11px}
+.chip dt{font-size:12.5px;font-weight:700}.chip dd{font-size:17px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
+.chip dd small{font-size:11px;font-weight:600;color:var(--muted);margin-left:1px}
+.chip.own dt{color:var(--own)}.chip.pos dt{color:var(--pos)}.chip.neu dt{color:var(--neu)}.chip.neg dt{color:var(--neg)}.chip.chk dt{color:var(--chk)}
+.chip.on.own dd{color:var(--own)}.chip.on.pos dd{color:var(--pos)}.chip.on.neu dd{color:#374151}.chip.on.chk dd{color:var(--chk)}
+.chip.on.neg{background:var(--neg)}.chip.on.neg dt,.chip.on.neg dd,.chip.on.neg small{color:white}.chip.zero dd{color:#b3b9c4}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:32px;align-items:start}
+.sec+.sec{margin-top:26px}
+.sec h2{display:flex;align-items:baseline;gap:8px;font-size:17px;font-weight:800;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.sec h2 span{font-size:15px;color:var(--brand)}.sec h2.own span{color:var(--own)}.sec h2.chk span{color:var(--chk)}
+.sec h2 small{margin-left:auto;font-size:12.5px;font-weight:500;color:var(--muted)}
+.sub{font-size:12.5px;font-weight:700;color:var(--muted);padding:10px 0 2px}
+.item{padding:11px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px;align-items:baseline}
+.serial{font-size:13px;font-weight:700;color:#a3aab6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.headline{font-size:16px;font-weight:600;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.row:hover .headline{text-decoration:underline;text-underline-offset:3px}
+.mt{display:flex;flex-wrap:wrap;align-items:center;margin:3px 0 0 36px;font-size:13px;color:var(--muted)}
+.mt>span+span::before,.mt>em+span::before{content:"·";margin:0 6px;color:#c3c8d1}.mt em{font-style:normal;font-weight:700}
+.t-주의 .mt em{color:var(--chk)}.t-부정 .mt em{color:var(--neg)}.t-긍정 .mt em{color:var(--pos)}.t-중립 .mt em{color:var(--neu)}
+.mt .late{color:#8a92a0}
+.more,.rel{margin-left:auto;font:700 12.5px var(--sans);color:var(--brand);background:#eef1fb;border:0;border-radius:999px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+.more i{font-style:normal;margin-left:3px;display:inline-block}.more[aria-expanded=true]{background:var(--brand);color:white}
+.more[aria-expanded=true] i{transform:rotate(180deg)}.rel{display:none}
+.bundle{margin:8px 0 0 36px;background:var(--soft);border-radius:8px;padding:8px 12px}
+.bundle .bh{font-size:12px;font-weight:700;color:var(--brand);margin:2px 0}.bundle ul+.bh{margin-top:8px}
+.bundle li a{display:flex;gap:10px;padding:3px 0;font-size:13.5px}.bundle li a:hover{text-decoration:underline}
+.bundle li b{flex:none;width:92px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:12px 0;color:var(--muted);border-bottom:1px solid var(--line)}
+.bars+.bars{margin-top:24px}
+.bars h3{display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.bars h3 span{font-size:13px;font-weight:600;color:var(--muted)}
+.bar-row{display:grid;grid-template-columns:70px minmax(0,1fr) 30px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.track{height:8px;background:#edf0f4;border-radius:4px;overflow:hidden}.track i{display:block;height:100%;border-radius:4px;background:var(--brand)}
+.track i.reg{background:#705797}.track i.ins{background:#397465}.track i.ga{background:#97752f}.track i.spon{background:#708295}
+.bar-row b{text-align:right;font-variant-numeric:tabular-nums}
+.side-meta{margin-top:14px;font-size:12.5px;color:var(--muted)}
+.folio{margin-top:20px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.telegram-only{display:none}
+.card-foot{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.6}.card-foot b{color:var(--ink)}
+@media screen and (max-width:1110px){.toolbar,.page{margin-inline:14px}}
 @media screen and (max-width:760px){
-  body{background:white}.sheet,.toolbar{margin:0}.toolbar{padding:8px 14px}.sheet{padding:8px 14px 14px;border:0}
-  .mast{padding-bottom:7px}.signature{font-size:20px}.mark{width:58px;height:23px}.mast time{font-size:13px}
-  .edition-line h1{font-size:23px}.edition-time{font-size:22px}.window{font-size:13px}
-  .counts{margin:12px 0 14px;padding:7px 0}.counts dt{font-size:11px}.counts dd{font-size:16px}.counts dd small{font-size:10px}
-  .report-grid{display:block}.section-head h2,.desk h2{font-size:16px}.section-head small{font-size:11px}
-  .news-row{grid-template-columns:23px 34px minmax(0,1fr);gap:6px;padding:7px 0}.labels{font-size:11px}.headline{font-size:15px}
-  .byline,.related{font-size:12px}.same-story{margin-left:63px}.same-story a{font-size:12px}.desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:0;padding:0;margin-top:18px}
-  .desk section+section{margin:0}.bar-row{grid-template-columns:minmax(0,1fr) minmax(12px,.35fr) auto;gap:4px;font-size:12px}
+  body{background:white}.toolbar,.page{margin:0}.toolbar{padding:8px 16px 0}
+  .page{border-radius:0;box-shadow:none;padding:14px 16px 20px}.top .sent{display:none}
+  h1{font-size:23px}h1 small{display:block;margin:2px 0 0;font-size:13px}
+  .chips{margin:12px 0 18px;gap:5px}.chip{padding:3px 9px}.chip dd{font-size:16px}
+  .cols{grid-template-columns:1fr;gap:26px}.sec h2 small{display:none}
+  .row{grid-template-columns:24px minmax(0,1fr)}.mt,.bundle{margin-left:30px}.headline{font-size:15px}.mt{font-size:12.5px}
+  .bundle li b{width:74px}
 }
-@page{size:A4 landscape;margin:10mm 12mm}
+@page{size:A4 portrait;margin:12mm}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:white}
-  .sheet{border:0;max-width:none;padding:0;margin:0}.toolbar{display:none}.mast{padding:0 0 1mm}.signature{font-size:14pt}.mark{height:6mm;width:16mm}
-  .edition-line{margin:1mm 0}.edition-line h1{font-size:18pt}.edition-time{font-size:14pt}.window,.mast time{font-size:9pt}
-  .counts{padding:1mm 0;margin:2mm 0}.counts dt{font-size:9pt}.counts dd{font-size:14pt}
-  .report-grid{grid-template-columns:minmax(0,3.1fr) minmax(0,1fr);gap:5mm}.desk{padding-left:4mm}.desk section+section{margin-top:4mm}
-  .section-head,.desk h2{padding:1mm 0}.section-head h2,.desk h2{font-size:11pt}.section-head small{font-size:8pt}
-  .news-row{grid-template-columns:5mm 16mm minmax(0,1fr);gap:2mm;padding:1mm 0;min-height:7mm}.serial{font-size:9pt}
-  .labels{flex-direction:row;gap:1mm;font-size:8pt}.tone{padding:0 .8mm}.copy,.headline{font-size:10.5pt;line-height:1.28}.byline,.related{font-size:8.5pt}.same-story{margin:0 0 1mm 21mm;gap:.5mm}.same-story a{font-size:8.5pt}
-  .bar-row{min-height:6mm;font-size:9pt}.folio{margin-top:2mm;padding-top:1mm;font-size:8pt}.stories li,.desk section{break-inside:avoid}
+  .toolbar,.more i{display:none}.page{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0}
+  .bundle[hidden]{display:block}.more{background:none;padding:0}.cols{grid-template-columns:minmax(0,1fr) 52mm;gap:7mm}
+  .item{break-inside:avoid;padding:2.2mm 0}.headline{font-size:10.5pt}.mt,.bundle li a{font-size:8.5pt}
 }
-</style>{% include "mobile-report-actions.html" %}</head>
+</style></head>
 <body>
-<nav class="toolbar" aria-label="보고서 도구"><a href="{{ dashboard_url }}">통합 대시보드 ↗</a><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></nav>
-<main class="sheet edition-cover" data-edition="{{ edition_date|replace('.', '-') }}-{{ window.slot }}" data-cover-count="{{ cover_count }}">
+<nav class="toolbar report-only" aria-label="보고서 도구"><a href="{{ dashboard_url }}">통합 대시보드 ↗</a><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></nav>
+<main class="page edition-cover" data-edition="{{ edition_date|replace('.', '-') }}-{{ window.slot }}" data-cover-count="{{ cover_count }}">
   <header>
-    <div class="mast"><strong class="signature"><i class="mark" aria-hidden="true"></i><span aria-label="INCAR NEWS">NEWS</span></strong><time>{{ edition_date }}</time></div>
-    <div class="edition-line"><h1><span class="report-only">일일 언론 브리핑</span><span class="telegram-only">일일 언론 동향</span></h1><span class="edition-name">{{ edition_name }}</span>{% if edition_time %}<strong class="edition-time">{{ edition_time }}</strong>{% endif %}</div>
-    <p class="window">수집 구간 · {{ window.label }}<span class="report-only"> · {{ date_str }} 생성</span></p>
+    <div class="top"><i class="mark" aria-hidden="true"></i><span class="brand">언론 모니터링</span><span class="sent">{{ sent }} 발송</span></div>
+    <h1>{{ title }}<small>수집 {{ window_short }}</small></h1>
+    <dl class="chips" aria-label="당사 보도 논조">{% for key, label, count in chips %}
+      <div class="chip {{ key }} {{ 'on' if count else 'zero' }}" data-kpi="{{ key }}"><dt>{{ label }}</dt><dd>{{ count }}<small>건</small></dd></div>{% endfor %}
+    </dl>
   </header>
-  <dl class="counts">{% for key,label,value in [('risk','리스크',metrics.risk_level),('analyzed','분석',metrics.total_after_cluster),('own','당사',metrics.by_category.own),('negative','부정',metrics.own_negative),('regulation','정책',metrics.by_category.regulation),('market','GA/보험',market_count)] %}
-    <div data-kpi="{{ key }}"><dt>{% if key in ('own','negative') %}<span class="report-only">{{ label }}</span><span class="telegram-only">{{ '당사 언급' if key=='own' else '당사 부정' }}</span>{% else %}{{ label }}{% endif %}</dt>
-    <dd{% if key=='negative' and value %} class="direct-risk"{% endif %}>{{ value }}{% if key!='risk' %}<small>건</small>{% endif %}</dd></div>{% endfor %}</dl>
-  <div class="report-grid">
-    <section aria-label="우선 확인 기사">
-      <div class="section-head report-only"><h2>우선 확인 기사</h2><small>카드를 터치하면 기사 본문으로 이동합니다.</small></div>
-      {% if articles %}<ol class="stories">{% for a in articles %}<li{% if loop.index > cover_count %} class="report-only"{% endif %}>
-        {% if loop.index==2 and cover_count>1 %}<div class="telegram-only supporting"><b>함께 볼 기사</b><small>{{ cover_count-1 }}건</small></div>{% endif %}
-        <a class="news-row" data-story="{{ loop.index }}"{% if loop.index<=cover_count %} data-cover="true"{% endif %} href="{{ a.link }}" target="_blank" rel="noopener noreferrer">
-          <span class="serial">{{ "%02d"|format(loop.index) }}</span>{% if loop.first %}<span class="telegram-only lead-kicker">대표 기사</span>{% endif %}
-          <span class="labels"><span class="tone {{ 'direct-risk' if a.own_negative else 'caution' if a.tone=='주의' else 'positive' if a.tone=='긍정' else '' }}">{{ a.tone }}</span><span class="category {{ 'own' if a.own else '' }}">{{ '당사' if a.own else a.category }}</span></span>
-          <span class="copy"><span class="byline">{{ a.source }}</span> <b class="headline">{{ a.title }}</b>{% if a.related|int>1 %} <small class="related">· {{ '같은 보도' if a.same_story else '관련' }} {{ a.related }}건</small>{% endif %}</span>
-        </a>{% if a.same_story %}
-        <ul class="same-story report-only" aria-label="같은 보도 다른 매체">{% for s in a.same_story %}
-          <li><a href="{{ s.link }}" target="_blank" rel="noopener noreferrer"><span class="byline">{{ s.source }}</span> {{ s.title }}</a></li>{% endfor %}
-        </ul>{% endif %}</li>{% endfor %}</ol>{% else %}<p class="empty">분석 구간 내 우선 확인 기사가 없습니다.</p>{% endif %}
-    </section>
-    <aside class="desk report-only">
-      {% set groups=[('당사',metrics.by_category.own,'own'),('정책',metrics.by_category.regulation,'reg'),('GA/보험',market_count,'market'),('스폰서십',metrics.by_category.sponsorship,'spon')] %}
-      {% set peak=[metrics.by_category.own,metrics.by_category.regulation,market_count,metrics.by_category.sponsorship,1]|max %}
-      <section><h2>분류별 기사량</h2>{% for label,count,style in groups %}
-        <div class="bar-row"><span>{{ label }}</span><div class="bar" aria-hidden="true"><i class="{{ style }}" style="width:{{ (count/peak*100)|round(1) }}%"></i></div><b>{{ count }}<small>건</small></b></div>{% endfor %}</section>
-      <section><h2>언론사 보도량</h2>{% for row in source_rows %}
-        <div class="bar-row"><span>{{ row.source }}</span><div class="bar" aria-hidden="true"><i class="press" style="width:{{ row.width }}%"></i></div><b>{{ row.count }}<small>건</small></b></div>
-        {% else %}<p class="empty">언론사 보도량 데이터가 없습니다.</p>{% endfor %}</section>
+  {% macro story(a) %}
+  <li class="item t-{{ a.tone or 'none' }}{% if not a.cover %} report-only{% endif %}">
+    <a class="row" data-story="{{ a.no }}"{% if a.cover %} data-cover="true"{% endif %} href="{{ a.link }}" target="_blank" rel="noopener noreferrer"><span class="serial">{{ "%02d"|format(a.no) }}</span><b class="headline">{{ a.title }}</b></a>
+    <div class="mt">{% if a.tone %}<em>{{ a.tone }}</em>{% endif %}<span>{{ a.category }}</span><span class="byline">{{ a.source }}</span>{% if a.late %}<span class="late report-only">지연 수집 {{ a.late }}</span>{% endif %}
+      {% if a.extra %}<button type="button" class="more report-only" aria-expanded="false" aria-controls="bundle-{{ a.no }}">관련 {{ a.extra }}건<i>▾</i></button><span class="rel telegram-only">관련 {{ a.extra }}건</span>{% endif %}</div>
+    {% if a.extra %}<div class="bundle report-only" id="bundle-{{ a.no }}" hidden>
+      {% if a.same_story %}<p class="bh">같은 보도 {{ a.same_story|length }}</p><ul class="same-story" aria-label="같은 보도 다른 매체">{% for s in a.same_story %}<li><a href="{{ s.link }}" target="_blank" rel="noopener noreferrer"><b>{{ s.source }}</b>{{ s.title }}</a></li>{% endfor %}</ul>{% endif %}
+      {% if a.same_topic %}<p class="bh">같은 주제 {{ a.same_topic|length }}</p><ul class="same-topic" aria-label="같은 주제 기사">{% for s in a.same_topic %}<li><a href="{{ s.link }}" target="_blank" rel="noopener noreferrer"><b>{{ s.source }}</b>{{ s.title }}</a></li>{% endfor %}</ul>{% endif %}
+    </div>{% endif %}
+  </li>{% endmacro %}
+  <div class="cols">
+    <div class="stories">
+      {% if own %}<section class="sec"><h2 class="own">당사 보도<span>{{ own|length }}건</span><small class="report-only">원문·논조 확인</small></h2>
+        <ol>{% for a in own %}{{ story(a) }}{% endfor %}</ol></section>{% endif %}
+      {% if check or not own %}<section class="sec"><h2 class="chk">확인 필요 기사<span>{{ check|length }}건</span><small class="report-only">당사 외 보도 · 중요도순</small></h2>
+        {% if check %}<ol>{% for a in check %}{{ story(a) }}{% endfor %}</ol>{% else %}<p class="empty">확인이 필요한 기사가 없습니다.</p>{% endif %}</section>{% endif %}
+      {% if rest %}<section class="sec{% if not rest_on_card %} report-only{% endif %}"><h2>업계 동향<span>{{ rest|length }}건</span><small>참고용</small></h2>
+        {% for name, rows in groups %}<p class="sub">{{ name }} {{ rows|length }}</p><ol>{% for a in rows %}{{ story(a) }}{% endfor %}</ol>{% endfor %}</section>{% endif %}
+      {% if not rest_on_card %}<p class="card-foot telegram-only"><b>업계 동향 {{ rest|length }}건</b>{% for name, count in industry %} · {{ name }} {{ count }}{% endfor %}</p>{% endif %}
+    </div>
+    <aside class="report-only">
+      <section class="bars"><h3>분야별 기사량<span>{{ field_total }}건</span></h3>{% for name, count, style in fields %}
+        <div class="bar-row"><span>{{ name }}</span><span class="track" aria-hidden="true"><i class="{{ style }}" style="width:{{ (count / field_total * 100)|round(1) }}%"></i></span><b>{{ count }}</b></div>{% endfor %}</section>
+      {% if rest %}<section class="bars"><h3>업계 동향<span>{{ rest|length }}건</span></h3>{% for name, count in industry %}
+        <div class="bar-row"><span>{{ name }}</span><span class="track" aria-hidden="true"><i class="{{ ['reg', 'ins', 'ga'][loop.index0] }}" style="width:{{ (count / rest|length * 100)|round(1) }}%"></i></span><b>{{ count }}</b></div>{% endfor %}</section>{% endif %}
+      <p class="side-meta">수집 {{ metrics.total_collected }}건 → 중복 정리 {{ metrics.total_after_cluster }}건 · {{ date_str }} 생성</p>
     </aside>
   </div>
   <footer class="folio report-only">본 리포트는 수집 기사 원문과 분류 기준에 따른 모니터링 자료입니다. 외부 대응 전 원문, 사실관계, 이해관계자 영향을 별도로 확인하세요.</footer>
-</main></body></html>
+</main>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("button.more");if(!b)return;e.preventDefault();
+var p=document.getElementById(b.getAttribute("aria-controls"));if(!p)return;var o=p.hidden;p.hidden=!o;b.setAttribute("aria-expanded",String(o))});</script>
+</body></html>

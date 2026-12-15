@@ -80,7 +80,8 @@ class DailyEditionTests(unittest.TestCase):
         html = ai_briefing.build_html_report("", [unrelated, policy, *articles], {}, None)
         parsed = CoverLinks(html)
         self.assertEqual(len(parsed.report), 10)
-        self.assertIn((10, policy["link"]), parsed.report)
+        # Industry stories are grouped by field, so the policy story leads its 정책·감독 group.
+        self.assertIn(policy["link"], [link for _, link in parsed.report])
         self.assertNotIn(unrelated["link"], html)
         self.assertEqual(parsed.stories, parsed.report[:4])
 
@@ -99,9 +100,9 @@ class DailyEditionTests(unittest.TestCase):
         self.assertIn(report_window.edition_marker(payload), html)
         self.assertIn('data-edition="2026-12-11-13"', html)
         self.assertIn("일일 언론 브리핑 | INCAR NEWS</title>", html)
-        self.assertIn('aria-label="INCAR NEWS">NEWS</span>', html)
+        self.assertIn('<i class="mark" aria-hidden="true"></i>', html)
         self.assertNotIn("RADAR", html)
-        self.assertIn("당사 부정", html)
+        self.assertIn('class="chip neg on"', html)
         self.assertEqual(payload, original)
 
     def test_single_and_empty_editions_have_no_placeholder_rows(self):
@@ -122,6 +123,8 @@ class DailyEditionTests(unittest.TestCase):
                 self.assertEqual(len(parsed.report), min(n, 12))
                 self.assertEqual(parsed.stories, parsed.report[:4])
                 self.assertNotIn("<details", html)
-                self.assertEqual(html.count("data-kpi="), 6)
-                for heading in ("일일 언론 브리핑", "우선 확인 기사", "언론사 보도량", "분류별 기사량"):
+                self.assertEqual(html.count("data-kpi="), 5)
+                for heading in ("일일 언론 브리핑", "분야별 기사량", "확인 필요 기사"):
                     self.assertIn(heading, html)
+                for retired in ("언론사 보도량", 'class="summary"', "조간", "오전판", "마감판"):
+                    self.assertNotIn(retired, html)

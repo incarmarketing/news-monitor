@@ -9,8 +9,7 @@ import os
 import re
 import smtplib
 import sys
-from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from functools import lru_cache
@@ -70,6 +69,17 @@ TONE_LABELS = {
     "positive": "긍정",
     "neutral": "중립",
 }
+
+# The report labels follow the headline counters: "정책" covers rules, supervision and the
+# businesses adapting to them, so "규제" overstated an insurer's own strategy story.
+EDITION_CATEGORY_LABELS = {**CATEGORY_LABELS, "regulation": "정책", "competitor": "GA", "industry": "보험"}
+# "주의" on a non-company story is shown only when its headline itself carries a risk event;
+# otherwise nine of twelve rows were "주의" and the badge stopped meaning anything.
+EDITION_RISK_HEADLINE = re.compile(
+    r"보험\s*사기|사기|횡령|유출|해킹|제재|과징금|과태료|영업\s*정지|등록\s*취소|위반|적발|검거|구속|기소|"
+    r"압수수색|소송|분쟁|피해|민원|논란|의혹|부실|적자|손실|급락|불완전판매|갑질|폭로|징계")
+# Topics close enough to read together, but not one report: shown under the first story.
+EDITION_TOPIC_ACTIONS = {"fraud", "arrest", "sanction", "admission", "commission-cap", "1200", "installment", "recruiting"}
 
 
 def run_briefing(articles: list[dict]) -> Path:
@@ -557,7 +567,6 @@ def build_html_report(
     metrics = normalize_metrics_for_template(metrics)
     env = Environment(loader=FileSystemLoader(BASE_DIR / "templates"), autoescape=True)
     template = env.get_template("email.html")
-    market_count = metrics["by_category"]["competitor"] + metrics["by_category"]["industry"]
     window = window_override or report_window.current_window()
     report_md = normalize_window_phrasing(report_md, window)
     sections = validate_report_sections(parse_report_sections(report_md, metrics), clustered, metrics)
@@ -565,18 +574,16 @@ def build_html_report(
     generated_at = generated_at.astimezone(KST) if generated_at.tzinfo else generated_at.replace(tzinfo=KST)
 
     featured, further = edition_stories(clustered, sections)
+    shown = _attach_same_topics(restore_truncated_headlines(featured + further))[:12]
+    layout = edition_layout([edition_story_view(row) for row in shown], metrics, window, generated_at.date())
     slot = str(window.get("slot") or "")
     return template.render(
-        articles=[edition_story_view(row) for row in (featured + further)[:12]],
-        cover_count=len(featured),
+        **layout,
         mark=edition_brand_mark(),
-        edition_name={"08": "조간", "13": "오전판", "18": "마감판"}.get(slot, "수시판"),
         edition_time=f"{slot}:00" if slot in {"08", "13", "18"} else "",
         edition_date=str(window.get("edition_date") or window.get("end") or generated_at.date())[:10].replace("-", "."),
         date_str=generated_at.strftime("%Y.%m.%d %H:%M"),
         metrics=metrics,
-        market_count=market_count,
-        source_rows=build_daily_source_rows(clustered),
         window=window,
         dashboard_url=public_urls.dashboard_url(),
     )
@@ -802,21 +809,131 @@ def edition_own_negative(article: dict) -> bool:
             and target in (None, "", "own"))
 
 
+def edition_caution(row: dict) -> bool:
+    """The tone shown on a report row: a company story keeps its tone, others need risk in the headline."""
+    tone = classification_normalizer.article_tone(row)
+    if tone not in {"negative", "caution"}:
+        return False
+    return edition_own(row) or bool(EDITION_RISK_HEADLINE.search(publisher_identity.display_headline(row)))
+
+
 def edition_story_view(row: dict) -> dict:
     verified = row.get("_verified_display_headline")
     full = cached_full_headline(row, verified) if isinstance(verified, dict) else ""
     title = full or publisher_identity.display_headline(row)
-    if row.get("_late_publication"):
-        title = f"[추가 확인 {row['_late_publication']}] {title}"
     same = row.get("_same_story") or []
-    related = sum(int(item.get("_cluster_size") or 1) for item in [row, *same])
+    topic = row.get("_same_topic") or []
+    # One count, one meaning: outlets of this same report (listed below), or the older
+    # "related" cluster size when nothing is listed.
+    related = 1 + len(same) if same else int(row.get("_cluster_size") or 1)
+    own = edition_own(row)
+    tone = classification_normalizer.article_tone(row)
+    shown_tone = TONE_LABELS.get(tone, "중립") if (own or edition_caution(row)) else ""
+    sub = lambda item: {"link": item.get("link") or "", "title": publisher_identity.display_headline(item),
+                        "source": report_source_label(item)}
     return {"link": row["link"], "title": title, "related": related,
-            "same_story": [{"link": item.get("link") or "", "title": publisher_identity.display_headline(item),
-                            "source": report_source_label(item)} for item in same],
-            "source": report_source_label(row), "own": edition_own(row),
+            "late": str(row.get("_late_publication") or ""),
+            "same_story": [sub(item) for item in same],
+            "same_topic": [sub(item) for item in topic],
+            "source": report_source_label(row), "own": own,
             "own_negative": edition_own_negative(row),
-            "category": CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),
-            "tone": TONE_LABELS.get(classification_normalizer.article_tone(row), "중립")}
+            "category": EDITION_CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),
+            "tone": shown_tone}
+
+
+EDITION_GROUPS = (("정책", "정책·감독"), ("보험", "보험업계"), ("GA", "GA업계"))
+EDITION_WEEKDAYS = "월화수목금토일"
+
+
+def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date | None = None) -> dict:
+    """Order stories company → needs-check → industry and derive every number the edition shows."""
+    own = [story for story in stories if story.get("own")]
+    check = [story for story in stories if not story.get("own") and story.get("tone")]
+    rest = [story for story in stories if story not in own and story not in check]
+    labels = dict(EDITION_GROUPS)
+    groups = [(name, [story for story in rest if story.get("category") == key]) for key, name in EDITION_GROUPS]
+    groups += [(label, [story for story in rest if story.get("category") == label])
+               for label in dict.fromkeys(story.get("category") for story in rest) if label not in labels]
+    rest = [story for _, rows in groups for story in rows]
+    ordered = own + check + rest
+    # A quiet edition still shows its leading industry stories on the card instead of an empty list.
+    cover_count = min(len(own) + len(check), 4) or min(len(rest), 4)
+    for index, story in enumerate(ordered, 1):
+        story["no"], story["cover"] = index, index <= cover_count
+        story["extra"] = len(story.get("same_story") or []) + len(story.get("same_topic") or [])
+    by_category = metrics.get("by_category") or {}
+    tone = metrics.get("own_by_tone") or {}
+    own_count = int(by_category.get("own") or 0)
+    chips = [("own", "당사", own_count), ("pos", "긍정", int(tone.get("positive") or 0)),
+             ("neu", "중립", int(tone.get("neutral") or 0)), ("neg", "부정", int(metrics.get("own_negative") or 0)),
+             ("chk", "주의", len(check) + int(tone.get("caution") or 0))]
+    fields = [("당사", own_count, "own"), ("정책·감독", int(by_category.get("regulation") or 0), "reg"),
+              ("보험업계", int(by_category.get("industry") or 0), "ins"), ("GA업계", int(by_category.get("competitor") or 0), "ga")]
+    if by_category.get("sponsorship"):
+        fields.append(("스폰서십", int(by_category["sponsorship"]), "spon"))
+    slot = str(window.get("slot") or "")
+    raw_day = str(window.get("edition_date") or window.get("end") or "")[:10]
+    day = date.fromisoformat(raw_day) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_day) else (today or datetime.now(KST).date())
+    hour = f" {int(slot)}시" if slot.isdigit() else ""
+    return {"own": own, "check": check, "rest": rest, "rest_on_card": not (own or check), "groups": [group for group in groups if group[1]],
+            "cover_count": cover_count, "chips": chips, "fields": fields,
+            "field_total": max(int(metrics.get("total_after_cluster") or 0), sum(field[1] for field in fields), 1),
+            "industry": [(name, len(rows)) for name, rows in groups[:3]],
+            "title": f"{day.month}월 {day.day}일{hour} 브리핑",
+            "sent": f"{day:%Y.%m.%d}({EDITION_WEEKDAYS[day.weekday()]}){' ' + slot + ':00' if slot.isdigit() else ''}",
+            "window_short": str(window.get("label") or "").replace("당일 ", "")}
+
+
+def _attach_same_topics(rows: list[dict]) -> list[dict]:
+    """Fold stories of one risk topic (two insurance-fraud cases) under the first one shown."""
+    kept: list[dict] = []
+    for row in rows:
+        actions = issue_events.evidence(row)["actions"] & EDITION_TOPIC_ACTIONS
+        host = None
+        if actions and not edition_own(row):
+            for candidate in kept:
+                if not edition_own(candidate) and issue_events.evidence(candidate)["actions"] & actions:
+                    host = candidate
+                    break
+        if host is None:
+            kept.append(row)
+            continue
+        index = kept.index(host)
+        kept[index] = {**host, "_same_topic": [*(host.get("_same_topic") or []), row]}
+    return kept
+
+
+def restore_truncated_headlines(rows: list[dict], fetch=None) -> list[dict]:
+    """Replace a feed's cut headline ("…") with the publisher page title when the page proves it."""
+    from concurrent.futures import ThreadPoolExecutor
+    from article_aliases import verified_full_headline
+
+    if os.getenv("REPORT_RESTORE_HEADLINES", "true").lower() not in {"1", "true", "yes"}:
+        return rows
+
+    def get(url: str) -> tuple[str, str]:
+        import requests
+        response = requests.get(url, timeout=4, headers={"User-Agent": "Mozilla/5.0 (compatible; NewsMonitor/1.0)"})
+        response.raise_for_status()
+        return response.text, response.url
+
+    fetch = fetch or get
+    cut = lambda row: (re.search(r"(?:…|\.{3})\s*$", publisher_identity.display_headline(row))
+                       and not publisher_identity.is_portal(str(row.get("link") or "")))
+    targets = [item for row in rows for item in [row, *(row.get("_same_story") or [])] if cut(item)]
+
+    def restore(row: dict) -> tuple[str, str]:
+        try:
+            document, url = fetch(row["link"])
+            return row["link"], verified_full_headline(row, document, url)
+        except Exception:
+            return row["link"], ""
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        found = {link: title for link, title in pool.map(restore, targets[:24]) if title}
+    fix = lambda row: {**row, "title": found[row.get("link")]} if row.get("link") in found else row
+    return [{**fix(row), "_same_story": [fix(item) for item in row["_same_story"]]} if row.get("_same_story") else fix(row)
+            for row in rows]
 
 
 _EDITION_INSURANCE = re.compile(r"보험|실손|설계사|손해율|손해사정|모집수수료|판매수수료|분급제|계약체결비용|(?<![a-z])GA(?![a-z])", re.I)
@@ -853,7 +970,8 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
                 if not _SOURCE_INSURANCE_FACT.search(lead) or analyzer.is_incidental_insurance_mention_noise_article(article):
                     continue
         tier = 0 if edition_own_negative(article) else 1 if own else 2 if title_scope else 3
-        rank = (tier, tone not in {"negative", "caution"}, own and not _COMPANY_LEAD.match(title),
+        rank = (tier, not (own and tone in {"negative", "caution"}) and not edition_caution(article),
+                own and not _COMPANY_LEAD.match(title),
                 not own and category != "regulation",
                 article.get("_report_id") not in refs, -int(article.get("_score") or 0))
         ranked.append((rank, article, title, own))
@@ -925,26 +1043,6 @@ def strip_ref_marks(text: str) -> str:
 def compact_text(text: str, limit: int) -> str:
     cleaned = " ".join((text or "").split())
     return cleaned if len(cleaned) <= limit else cleaned[: limit - 1].rstrip() + "…"
-
-
-def build_daily_source_rows(clustered: list[dict], limit: int = 6) -> list[dict]:
-    counts: Counter[str] = Counter()
-    for article in clustered:
-        source = report_source_label(article)
-        if not source or source == publisher_identity.UNKNOWN:
-            continue
-        counts[source] += 1
-
-    top = counts.most_common(limit)
-    max_count = top[0][1] if top else 1
-    return [
-        {
-            "source": source,
-            "count": count,
-            "width": max(8, round(count / max_count * 100)),
-        }
-        for source, count in top
-    ]
 
 
 def report_source_label(article: dict) -> str:

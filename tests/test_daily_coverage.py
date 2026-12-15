@@ -77,7 +77,10 @@ class DailyCoverageTests(unittest.TestCase):
             [portal, same_source, below_cut, delayed, second_outlet], window(end), [])
         self.assertEqual(result, [delayed, second_outlet])
         self.assertEqual(delayed["_late_publication"], "12.10 12:58")
-        self.assertIn("[추가 확인 12.10 12:58]", ai_briefing.edition_story_view(delayed)["title"])
+        view = ai_briefing.edition_story_view(delayed)
+        # The late stamp is a badge next to the headline, never part of the headline text.
+        self.assertEqual(view["late"], "12.10 12:58")
+        self.assertNotIn("추가 확인", view["title"])
         self.record(end, result, result)
         self.assertEqual(collector.reconcile_daily_articles(result, window(end + timedelta(hours=14)), []), [])
 

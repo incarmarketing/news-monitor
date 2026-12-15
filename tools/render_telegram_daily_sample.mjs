@@ -66,27 +66,14 @@ try {
       .period-cover{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif;margin:0}
     ` });
   } else await page.addStyleTag({ content: fonts + `
-    :root{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif}
-    .toolbar,.report-only,.related{display:none!important}.telegram-only{display:inline}
-    .edition-cover{display:flex;flex-direction:column;margin:0;padding:12px 14px 14px}
-    .edition-cover header{order:1}.report-grid{display:block;order:2}.counts{order:3;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 0}
-    .counts [data-kpi=risk],.counts [data-kpi=regulation],.counts [data-kpi=market]{display:none}
-    .counts [data-kpi=analyzed]{border-left:0}.counts dt{font-size:13px}.counts dd{font-size:22px}
-    .window{margin-bottom:9px}.stories{border-top:1px solid var(--ink)}.stories li:last-child{border:0}
-    .news-row{display:grid;grid-template-columns:22px max-content minmax(0,1fr);align-items:baseline;column-gap:6px;row-gap:2px;padding:8px 0}
-    .copy{display:contents}.serial{grid-area:1/1/2/2;display:block;align-self:baseline;text-align:left}
-    .headline{grid-area:1/2/2/4;word-break:keep-all;overflow-wrap:anywhere;font:800 16px/1.4 var(--sans)}
-    .labels{grid-area:2/2/3/3;flex-direction:row;gap:4px;font-size:12px}.category{order:-1}
-    .tone{background:none!important;padding:0}.tone:before{content:"· ";color:var(--muted)}
-    .byline{grid-area:2/3/3/4;font-size:12px;font-weight:500}.byline:before,.byline:after{content:none}
-    .supporting{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--ink);padding:5px 0;color:var(--brand)}
-    .supporting small{font-size:12px}.stories li:first-child{border-bottom:1px solid var(--ink)}
-    [data-story="1"]{grid-template-columns:max-content minmax(0,1fr);gap:4px 7px;padding:11px 0}
-    [data-story="1"] .serial{display:none}.lead-kicker{grid-area:1/1;font-size:13px;font-weight:bold;color:var(--brand)}
-    [data-story="1"] .labels{grid-area:1/2;justify-self:start;border-left:1px solid var(--line);padding-left:7px}
-    [data-story="1"] .headline{grid-area:2/1/3/-1;font:800 27px/1.28 var(--serif);padding:3px 0}
-    [data-story="1"] .byline{grid-area:3/1/4/-1}
-    ${options.includes("--published") ? "" : '.mast time::after{content:" · 테스트"}'}` });
+    :root{--sans:EditionSans,sans-serif}
+    body{background:white}.toolbar,.report-only{display:none!important}.telegram-only{display:block}
+    .edition-cover{margin:0;border-radius:0;box-shadow:none;padding:16px 14px 16px}
+    h1{font-size:21px}h1 small{font-size:12.5px}.chips{margin:12px 0 16px}
+    .sec+.sec{margin-top:16px}.sec h2{font-size:15px}.item{padding:9px 0}.item:last-child{border-bottom:0}
+    .sec ol{border-bottom:1px solid var(--line)}.sub{display:none}.empty{padding:8px 0}.headline{font-size:14.5px}.mt{font-size:12px}
+    .mt .rel{display:inline;margin-left:auto;background:#eef1fb}.mt .rel::before{content:none}
+    ${options.includes("--published") ? "" : '.top .brand::after{content:" · 테스트"}'}` });
   await cover.evaluate(async el => {
     await Promise.race([document.fonts.ready, new Promise((_, reject) =>
       setTimeout(() => reject(new Error("Font loading timed out")), 10000))]);
