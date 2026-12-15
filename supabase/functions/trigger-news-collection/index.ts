@@ -648,31 +648,40 @@ async function buildOpsBoard(health: OpsBoardHealth) {
     return now < due + 20 * 60_000 ? "🔄 진행 중" : "❌ 미발송";
   };
   const daily = ["08", "13", "18"].map((slot) =>
-    `${slot}시 ${slotLabel(slot, ["daily_report", "daily_report_manual"], dailyNotificationTitle(today, slot))}`
-  ).join(" · ");
+    `${slot}시  ${slotLabel(slot, ["daily_report", "daily_report_manual"], dailyNotificationTitle(today, slot))}`
+  );
   const { weekday, day } = kstNowParts();
   const period: string[] = [];
-  if (weekday === 1) period.push(`주간 ${slotLabel("07", ["weekly_report", "weekly_report_manual"])}`);
-  if (day === 1) period.push(`월간 ${slotLabel("07", ["monthly_report", "monthly_report_manual"])}`);
+  if (weekday === 1) period.push(`주간  ${slotLabel("07", ["weekly_report", "weekly_report_manual"])}`);
+  if (day === 1) period.push(`월간  ${slotLabel("07", ["monthly_report", "monthly_report_manual"])}`);
   const alerts = sends.filter((row) => row.message_type === "negative_alert" && row.status === "success").length;
   const failures = health.source_failures || {};
   const lastScan = health.last_scan_at
-    ? `마지막 ${kstClock(health.last_scan_at)} (${health.scan_age_minutes}분 전)`
+    ? `마지막 실행 ${kstClock(health.last_scan_at)} (${health.scan_age_minutes}분 전)`
     : "실행 기록 없음";
   const degraded = (failures.Naver || 0) + (failures.Google || 0) + (failures[ALL_SOURCES] || 0) > 0;
   const icon = health.problems.length ? "🔴" : degraded ? "🟡" : "🟢";
   const problems = opsProblemKeys(health.problems);
+  // Telegram renders in a proportional font, so the layout uses one fact per line and
+  // bold section titles instead of space-padded columns.
+  const html = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const watchState = health.problems.includes("negative_scan_stale") ? "멈춤" : "정상";
   return [
-    `${icon} 뉴스모니터 운영현황 · ${kstStamp(now)} 갱신`,
+    `${icon} <b>뉴스모니터 운영현황</b>`,
+    `${kstStamp(now)} 갱신`,
     "",
-    `■ 부정기사 감시: ${health.problems.includes("negative_scan_stale") ? "멈춤" : "정상"} · ${lastScan}`,
-    `  최근 24시간 ${runs.length}회 (정상 ${count("success", "alert_sent")} · 부분 ${count("partial")} · 실패 ${count("failed")})`,
-    `  수집 연속 실패: 네이버 ${failures.Naver || 0} · 구글 ${failures.Google || 0}`,
-    `■ 정기보고서 (오늘)`,
-    `  ${daily}`,
-    ...(period.length ? [`  ${period.join(" · ")}`] : []),
-    `■ 당사 부정 경보: 오늘 ${alerts}건 발송`,
-    `■ 시스템 경보: ${problems.length ? problems.map((key) => describeOpsProblem(key, health)).join(" / ") : "없음"}`,
+    `<b>🛰 부정기사 감시 · ${watchState}</b>`,
+    lastScan,
+    `24시간 ${runs.length}회 · 정상 ${count("success", "alert_sent")} / 부분 ${count("partial")} / 실패 ${count("failed")}`,
+    `연속 실패 · 네이버 ${failures.Naver || 0} / 구글 ${failures.Google || 0}`,
+    "",
+    "<b>📰 정기보고서 (오늘)</b>",
+    ...daily,
+    ...period,
+    "",
+    `<b>🚨 당사 부정 경보</b> · 오늘 ${alerts}건`,
+    `<b>⚙️ 시스템 경보</b> · ${problems.length ? "" : "없음"}`,
+    ...problems.map((key) => "- " + html(describeOpsProblem(key, health))),
   ].join("\n");
 }
 
@@ -687,11 +696,11 @@ async function updateOpsBoard(health: OpsBoardHealth) {
   const state = (rows[0]?.details || {}) as Record<string, unknown>;
   const previous = state.chat === tag ? Number(state.message_id) || 0 : 0;
   if (previous) {
-    const edit = await telegramCall(chat, "editMessageText", { message_id: previous, text, disable_web_page_preview: true });
+    const edit = await telegramCall(chat, "editMessageText", { message_id: previous, text, parse_mode: "HTML", disable_web_page_preview: true });
     if (edit.ok || /not modified/i.test(edit.description)) return { updated: true, message_id: previous };
     if (!/not found|can't be edited|MESSAGE_ID_INVALID/i.test(edit.description)) throw new Error(`telegram_${edit.status}`);
   }
-  const sent = await telegramCall(chat, "sendMessage", { text, disable_notification: true, disable_web_page_preview: true });
+  const sent = await telegramCall(chat, "sendMessage", { text, parse_mode: "HTML", disable_notification: true, disable_web_page_preview: true });
   if (!sent.ok || !sent.messageId) throw new Error(`telegram_${sent.status}`);
   // Pinning needs the bot to be an admin with pin rights; without it the operator pins once by hand.
   const pin = await telegramCall(chat, "pinChatMessage", { message_id: sent.messageId, disable_notification: true })

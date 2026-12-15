@@ -500,18 +500,21 @@ test("one silent status message is posted once, then edited in place on every he
   assert.equal(post.method, "sendMessage");
   assert.equal(post.disable_notification, true);
   assert.equal(pin.method, "pinChatMessage");
-  assert.match(post.text, /^🟢 뉴스모니터 운영현황 · 12-15 10:37 갱신/);
-  assert.match(post.text, /08시 ✅ 08:02 · 13시 ⏳ 대기 · 18시 ⏳ 대기/);
-  assert.match(post.text, /최근 24시간 2회 \(정상 1 · 부분 1 · 실패 0\)/);
-  assert.match(post.text, /당사 부정 경보: 오늘 1건 발송/);
-  assert.match(post.text, /시스템 경보: 없음/);
+  assert.match(post.text, /^🟢 <b>뉴스모니터 운영현황<\/b>\n12-15 10:37 갱신\n/);
+  assert.equal(post.parse_mode, "HTML");
+  assert.match(post.text, /\n08시  ✅ 08:02\n13시  ⏳ 대기\n18시  ⏳ 대기\n/);
+  assert.match(post.text, /24시간 2회 · 정상 1 \/ 부분 1 \/ 실패 0/);
+  assert.match(post.text, /당사 부정 경보<\/b> · 오늘 1건/);
+  assert.match(post.text, /시스템 경보<\/b> · 없음/);
+  assert.doesNotMatch(post.text, /\n {2}/);
   assert.equal(o.sent.length, 0);
   await o.call("2026-12-15T10:47:00", [["partial", NAVER_ONLY], ["partial", NAVER_ONLY], ["partial", NAVER_ONLY]], reports);
   const edit = o.board.at(-1);
   assert.equal(edit.method, "editMessageText");
   assert.equal(edit.message_id, post.id);
   assert.match(edit.text, /^🔴 /);
-  assert.match(edit.text, /네이버 수집 3회 연속 실패/);
+  assert.match(edit.text, /\n- 네이버 수집 3회 연속 실패/);
+  assert.equal(edit.parse_mode, "HTML");
   assert.equal(o.board.filter(item => item.method === "sendMessage").length, 1);
   assert.equal(o.sent.length, 1);
 });
@@ -534,5 +537,5 @@ test("a late daily report shows as missing on the board after 20 minutes", async
   await o.call("2026-12-15T13:25:00", [["success"]], [
     { title: "언론 동향 2026-12-15 08", message_type: "daily_report", status: "success", sent_at: "2026-12-14T23:02:09Z" },
   ]);
-  assert.match(o.board[0].text, /13시 ❌ 미발송/);
+  assert.match(o.board[0].text, /13시  ❌ 미발송/);
 });
