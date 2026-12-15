@@ -630,8 +630,13 @@ async function buildOpsBoard(health: OpsBoardHealth) {
   // Everything here is read from execution and delivery records, never from accepted requests.
   const now = Date.now();
   const since = new Date(now - 24 * 3600_000).toISOString();
-  const runs = await selectRows("negative_watch_runs", `select=status&scanned_at=gte.${encodeURIComponent(since)}&limit=1000`);
-  const count = (...statuses: string[]) => runs.filter((row) => statuses.includes(String(row.status))).length;
+  const runs = await selectRows("negative_watch_runs", `select=status,message&scanned_at=gte.${encodeURIComponent(since)}&limit=1000`);
+  // A scan that failed without naming a source lost every source.
+  const failedIn = (row: Record<string, unknown>) => {
+    if (row.status !== "partial" && row.status !== "failed") return [];
+    const named = failedSources(row.message);
+    return row.status === "failed" && !named.length ? ["Naver", "Google"] : named;
+  };
   const bounds = kstDayBoundsIso();
   const sends = await selectRows(
     "notification_sends",
@@ -657,8 +662,16 @@ async function buildOpsBoard(health: OpsBoardHealth) {
   const alerts = sends.filter((row) => row.message_type === "negative_alert" && row.status === "success").length;
   const failures = health.source_failures || {};
   const lastScan = health.last_scan_at
-    ? `마지막 실행 ${kstClock(health.last_scan_at)} (${health.scan_age_minutes}분 전)`
+    ? `마지막 확인 ${kstClock(health.last_scan_at)} (${health.scan_age_minutes}분 전)`
     : "실행 기록 없음";
+  const limits = Object.fromEntries(sourceFailureLimits());
+  const sourceLine = (source: string, label: string) => {
+    const streak = (failures[source] || 0) + (failures[ALL_SOURCES] || 0);
+    const total = runs.filter((row) => failedIn(row).includes(source)).length;
+    if (streak >= limits[source]) return `${label} ❌ 연속 실패 ${streak}회`;
+    if (total) return `${label} ⚠️ 간헐 실패 (24시간 ${runs.length}회 중 ${total}회)`;
+    return `${label} ✅ 정상`;
+  };
   const degraded = (failures.Naver || 0) + (failures.Google || 0) + (failures[ALL_SOURCES] || 0) > 0;
   const icon = health.problems.length ? "🔴" : degraded ? "🟡" : "🟢";
   const problems = opsProblemKeys(health.problems);
@@ -672,8 +685,8 @@ async function buildOpsBoard(health: OpsBoardHealth) {
     "",
     `<b>🛰 부정기사 감시 · ${watchState}</b>`,
     lastScan,
-    `24시간 ${runs.length}회 · 정상 ${count("success", "alert_sent")} / 부분 ${count("partial")} / 실패 ${count("failed")}`,
-    `연속 실패 · 네이버 ${failures.Naver || 0} / 구글 ${failures.Google || 0}`,
+    sourceLine("Naver", "네이버"),
+    sourceLine("Google", "구글"),
     "",
     "<b>📰 정기보고서 (오늘)</b>",
     ...daily,

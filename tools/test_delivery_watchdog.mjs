@@ -503,7 +503,7 @@ test("one silent status message is posted once, then edited in place on every he
   assert.match(post.text, /^🟢 <b>뉴스모니터 운영현황<\/b>\n12-15 10:37 갱신\n/);
   assert.equal(post.parse_mode, "HTML");
   assert.match(post.text, /\n08시  ✅ 08:02\n13시  ⏳ 대기\n18시  ⏳ 대기\n/);
-  assert.match(post.text, /24시간 2회 · 정상 1 \/ 부분 1 \/ 실패 0/);
+  assert.match(post.text, /마지막 확인 10:35 \(2분 전\)\n네이버 ✅ 정상\n구글 ⚠️ 간헐 실패 \(24시간 2회 중 1회\)\n/);
   assert.match(post.text, /당사 부정 경보<\/b> · 오늘 1건/);
   assert.match(post.text, /시스템 경보<\/b> · 없음/);
   assert.doesNotMatch(post.text, /\n {2}/);
@@ -514,6 +514,7 @@ test("one silent status message is posted once, then edited in place on every he
   assert.equal(edit.message_id, post.id);
   assert.match(edit.text, /^🔴 /);
   assert.match(edit.text, /\n- 네이버 수집 3회 연속 실패/);
+  assert.match(edit.text, /\n네이버 ❌ 연속 실패 3회\n구글 ✅ 정상\n/);
   assert.equal(edit.parse_mode, "HTML");
   assert.equal(o.board.filter(item => item.method === "sendMessage").length, 1);
   assert.equal(o.sent.length, 1);
