@@ -205,7 +205,7 @@ class TelegramTests(unittest.TestCase):
         self.post.assert_called_once()
         self.assertEqual(self.post.call_args.kwargs["files"]["photo"][0], "incar-news.png")
         data = self.post.call_args.kwargs["data"]
-        self.assertNotIn("[테스트]", data["caption"])
+        self.assertNotIn("caption", data)
         buttons = json.loads(data["reply_markup"])["inline_keyboard"][0]
         self.assertTrue(buttons[0]["url"].endswith("2026-12-10-08.html"))
         self.assertTrue(get.call_args.args[0].startswith(buttons[0]["url"] + "?v="))

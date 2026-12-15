@@ -158,8 +158,9 @@ def _send_card(token: str, chat_id: str, photo: bytes | None, caption: str, labe
             "chat_id": chat_id, "text": caption, "reply_markup": keyboard,
             "link_preview_options": {"is_disabled": True},
         })
-    data = {"chat_id": chat_id, "caption": caption,
-            "reply_markup": json.dumps(keyboard, ensure_ascii=False)}
+    data = {"chat_id": chat_id, "reply_markup": json.dumps(keyboard, ensure_ascii=False)}
+    if caption:
+        data["caption"] = caption
     return _deliver(token, chat_id, "sendPhoto", data=data,
                     files={"photo": (filename, photo, "image/png")})
 
@@ -215,7 +216,8 @@ def send_daily(report_id: str, card: Path | None = None) -> None:
         raise ValueError("Invalid daily report image")
     verify_public_report_link(link + f"?v={int(generated.timestamp())}", label="Telegram daily",
                               expected_marker=report_window.edition_marker(report), attempts=30)
-    accepted = _send_report_once("daily_report", token, chat_id, title, caption, link, photo)
+    # The card already shows the edition title and time; the photo goes out without a caption line.
+    accepted = _send_report_once("daily_report", token, chat_id, title, caption, link, photo, photo_caption="")
     if accepted:
         elapsed = accepted - due
         result = "late" if elapsed > DAILY_DELIVERY_TARGET else "on time"
@@ -233,7 +235,7 @@ def operator_confirmed_missing() -> bool:
 
 
 def _send_report_once(message_type: str, token: str, chat_id: str, title: str, caption: str,
-                      link: str, photo: bytes | None = None) -> datetime | None:
+                      link: str, photo: bytes | None = None, photo_caption: str | None = None) -> datetime | None:
     import supabase_store as store
     key = store.notification_dedupe_key(message_type, title, channel="telegram")
     if operator_confirmed_missing():
@@ -250,7 +252,8 @@ def _send_report_once(message_type: str, token: str, chat_id: str, title: str, c
                 reclaim = True  # an earlier run may have left a clear temporary failure to retry
                 continue
             raise RuntimeError(HELD)
-        status, error = _send_card(token, chat_id, photo, caption, "보고서 열기", link,
+        shown = photo_caption if photo is not None and photo_caption is not None else caption
+        status, error = _send_card(token, chat_id, photo, shown, "보고서 열기", link,
                                    MONITOR_URL.split("&tone=")[0], filename=REPORT_PHOTO_NAME)
         sends += 1
         # A lost response is not proof of rejection: only clear temporary failures are retried,
