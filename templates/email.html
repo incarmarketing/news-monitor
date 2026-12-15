@@ -82,7 +82,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
 }
 </style></head>
 <body>
-<nav class="toolbar report-only" aria-label="보고서 도구"><a href="{{ dashboard_url }}">통합 대시보드 ↗</a><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></nav>
+<nav class="toolbar report-only" aria-label="보고서 도구"><a href="{{ dashboard_url }}">통합 대시보드</a><button type="button" onclick="window.print()">인쇄 / PDF 저장</button></nav>
 <main class="page edition-cover" data-edition="{{ edition_date|replace('.', '-') }}-{{ window.slot }}" data-cover-count="{{ cover_count }}">
   <header>
     <div class="top"><i class="mark" aria-hidden="true"></i><span class="brand">언론 모니터링</span><span class="sent">{{ sent }} 발송</span></div>
