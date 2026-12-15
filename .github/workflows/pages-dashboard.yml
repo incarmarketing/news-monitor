@@ -50,7 +50,6 @@ on:
       - "stock_collector.py"
       - "regulator_collector.py"
       - "refresh_regulator_releases.py"
-      - "refresh_ga_competitor_intel.py"
       - "report_link.py"
       - "telegram_notify.py"
       - "supabase_store.py"
@@ -202,15 +201,6 @@ jobs:
         env:
           FSS_API_AUTH_KEY: ${{ secrets.FSS_API_AUTH_KEY }}
           FSS_OPENAPI_AUTH_KEY: ${{ secrets.FSS_OPENAPI_AUTH_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-
-      - name: Refresh GA competitor intel
-        if: github.event_name == 'workflow_dispatch' && inputs.refresh_external == true && inputs.ui_only != true
-        run: |
-          timeout 240s python refresh_ga_competitor_intel.py --stand-mm 202512 --top 10 --revenue-start-year 2021 --revenue-end-year 2025 || \
-            echo "::warning::GA competitor refresh did not finish; publishing with last successful data."
-        env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 

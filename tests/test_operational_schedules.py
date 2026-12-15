@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -506,3 +508,31 @@ class OperationalScheduleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WatchDependencyTests(unittest.TestCase):
+    """The watch installs a short package list; it must stay enough and in step."""
+
+    @staticmethod
+    def pins(name: str) -> dict[str, str]:
+        rows = (ROOT / name).read_text(encoding="utf-8").splitlines()
+        return dict(row.split("==", 1) for row in rows if row.strip() and not row.startswith("#"))
+
+    def test_watch_packages_are_a_pinned_subset_of_the_full_list(self) -> None:
+        full, watch = self.pins("requirements.txt"), self.pins("requirements-watch.txt")
+        self.assertNotIn("google-generativeai", watch)
+        for package, version in watch.items():
+            self.assertEqual(full.get(package), version, package)
+
+    def test_watch_workflow_installs_and_caches_the_watch_list(self) -> None:
+        source = (ROOT / ".github/workflows/negative-watch.yml").read_text(encoding="utf-8")
+        self.assertIn("pip install -r requirements-watch.txt", source)
+        self.assertIn("cache-dependency-path: requirements-watch.txt", source)
+        self.assertNotIn("-r requirements.txt", source)
+
+    def test_watch_modules_import_without_the_gemini_sdk(self) -> None:
+        code = ("import sys; sys.modules['google'] = None; sys.modules['google.generativeai'] = None; "
+                "import negative_watch, telegram_notify, job_ledger, ops_alert")
+        result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+

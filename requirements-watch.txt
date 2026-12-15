@@ -1,0 +1,9 @@
+# Negative watch only (.github/workflows/negative-watch.yml). Keep versions equal to requirements.txt.
+# The Gemini SDK is left out on purpose: the watch classifies with rules (AI_CONTEXT_CLASSIFICATION=rules)
+# and requests its risk drafts over plain HTTP. If the watch ever imports ai_fallback or ai_briefing,
+# add google-generativeai here (tests/test_operational_schedules.py checks the import closure).
+feedparser==6.0.11
+requests==2.31.0
+python-dotenv==1.0.0
+rich==13.7.1
+jinja2==3.1.4

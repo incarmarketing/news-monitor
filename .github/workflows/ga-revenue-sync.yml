@@ -19,15 +19,8 @@ on:
         description: "Last annual revenue year"
         required: false
         default: "2025"
-  push:
-    branches:
-      - main
-    paths:
-      - "refresh_ga_competitor_intel.py"
-      - "supabase_store.py"
-      - ".github/workflows/ga-revenue-sync.yml"
-  schedule:
-    - cron: "20 22 * * 0" # 07:20 KST Monday
+  # Paused 2026-12-15: the GA competitor screen is not shown. Run by hand to refresh;
+  # restore the push and weekly schedule triggers when the screen comes back.
 
 permissions:
   contents: read
