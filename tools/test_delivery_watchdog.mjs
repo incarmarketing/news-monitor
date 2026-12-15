@@ -372,39 +372,61 @@ test("a source that keeps failing makes health fail even though partial scans ke
   assert.deepEqual((await failed.json()).problems, ["source_failing:전체"]);
 });
 
-function ops(t, { telegramOk = true, dbDown = false } = {}) {
-  // Health calls with an operator chat configured; the alert state lives in one job_runs row.
+function ops(t, { telegramOk = true, dbDown = false, editMissing = false } = {}) {
+  // Health calls with an operator chat configured. Alert and status-board state each live in one job_runs row.
   Object.assign(envVars, { TELEGRAM_BOT_TOKEN: "123:secret", TELEGRAM_OPS_CHAT_ID: "-100ops" });
   t.after(() => { delete envVars.TELEGRAM_BOT_TOKEN; delete envVars.TELEGRAM_OPS_CHAT_ID; });
   const sent = [];
-  let state = null;
+  const board = [];
+  const states = new Map();
   let scans = [];
+  let sends = [];
   let now = 0;
+  let nextId = 100;
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (url, init) => {
     const { hostname, pathname, searchParams } = new URL(url);
     if (hostname === "api.telegram.org") {
+      const method = pathname.split("/").at(-1);
+      assert.doesNotMatch(init.body, /secret/);
       const body = JSON.parse(init.body);
       assert.equal(body.chat_id, "-100ops");
-      if (!telegramOk) return Response.json({ ok: false }, { status: 502 });
-      sent.push(body.text);
-      return Response.json({ ok: true, result: { message_id: sent.length } });
+      if (!telegramOk) return Response.json({ ok: false, description: "Bad Gateway" }, { status: 502 });
+      if (method === "editMessageText") {
+        if (editMissing) return Response.json({ ok: false, description: "Bad Request: message to edit not found" }, { status: 400 });
+        board.push({ method, ...body });
+        return Response.json({ ok: true, result: { message_id: body.message_id } });
+      }
+      if (method === "pinChatMessage") {
+        board.push({ method, ...body });
+        return Response.json({ ok: false, description: "Bad Request: not enough rights" }, { status: 400 });
+      }
+      assert.equal(method, "sendMessage");
+      const id = nextId++;
+      if (body.text.includes("운영현황")) board.push({ method, id, ...body });
+      else sent.push(body.text);
+      return Response.json({ ok: true, result: { message_id: id } });
     }
     if (dbDown) return new Response(null, { status: 503 });
     const table = pathname.split("/").at(-1);
     if (table === "negative_watch_runs") return Response.json(scans);
-    if (table === "notification_sends") return Response.json([{ id: 1 }]);
+    if (table === "notification_sends") {
+      return Response.json(searchParams.has("created_at") ? sends : [{ id: 1 }]);
+    }
     if (table === "job_runs" && init.method === "POST") {
       const [row] = JSON.parse(init.body);
-      assert.equal(row.run_key, "ops_alert:state");
-      state = row;
+      assert.ok(["ops_alert:state", "ops_status:board"].includes(row.run_key));
+      assert.doesNotMatch(JSON.stringify(row), /-100ops/);
+      states.set(row.run_key, row);
       return new Response(null, { status: 201 });
     }
-    if (searchParams.get("run_key") === "eq.ops_alert:state") return Response.json(state ? [{ details: state.details }] : []);
+    const key = (searchParams.get("run_key") || "").slice(3);
+    if (states.has(key)) return Response.json([{ details: states.get(key).details }]);
     return Response.json([]);
   });
-  async function call(kst, statuses) {
+  async function call(kst, statuses, todaySends = []) {
     now = Date.parse(kst + "+09:00");
+    sends = todaySends;
     scans = statuses.map(([status, message = ""], index) => ({
       scanned_at: new Date(now - 120000 - index * 600000).toISOString(), status, message,
     }));
@@ -413,7 +435,7 @@ function ops(t, { telegramOk = true, dbDown = false } = {}) {
     }));
     return { status: res.status, body: await res.json() };
   }
-  return { call, sent, state: () => state };
+  return { call, sent, board, state: () => states.get("ops_alert:state") || null, boardState: () => states.get("ops_status:board") || null };
 }
 
 test("operators get one Telegram alert per new problem, a reminder while it lasts, and one recovery", async t => {
@@ -462,4 +484,55 @@ test("without an operator chat, health behaves exactly as before", async t => {
   const res = await health(t, "2026-12-14T10:27:00", { scanAt: "2026-12-14T10:01:30+09:00" });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).ops_alert.reason, "ops_chat_not_configured");
+});
+
+test("one silent status message is posted once, then edited in place on every health check", async t => {
+  const o = ops(t);
+  const reports = [
+    { title: "언론 동향 2026-12-15 08", message_type: "daily_report", status: "success", sent_at: "2026-12-14T23:02:09Z" },
+    { title: "x", message_type: "negative_alert", status: "success", sent_at: "2026-12-15T00:10:00Z" },
+  ];
+  const first = await o.call("2026-12-15T10:37:00", [["success"], ["partial", GOOGLE_ONLY]], reports);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.ops_board.created, true);
+  assert.equal(first.body.ops_board.pinned, false);
+  const [post, pin] = o.board;
+  assert.equal(post.method, "sendMessage");
+  assert.equal(post.disable_notification, true);
+  assert.equal(pin.method, "pinChatMessage");
+  assert.match(post.text, /^🟢 뉴스모니터 운영현황 · 12-15 10:37 갱신/);
+  assert.match(post.text, /08시 ✅ 08:02 · 13시 ⏳ 대기 · 18시 ⏳ 대기/);
+  assert.match(post.text, /최근 24시간 2회 \(정상 1 · 부분 1 · 실패 0\)/);
+  assert.match(post.text, /당사 부정 경보: 오늘 1건 발송/);
+  assert.match(post.text, /시스템 경보: 없음/);
+  assert.equal(o.sent.length, 0);
+  await o.call("2026-12-15T10:47:00", [["partial", NAVER_ONLY], ["partial", NAVER_ONLY], ["partial", NAVER_ONLY]], reports);
+  const edit = o.board.at(-1);
+  assert.equal(edit.method, "editMessageText");
+  assert.equal(edit.message_id, post.id);
+  assert.match(edit.text, /^🔴 /);
+  assert.match(edit.text, /네이버 수집 3회 연속 실패/);
+  assert.equal(o.board.filter(item => item.method === "sendMessage").length, 1);
+  assert.equal(o.sent.length, 1);
+});
+
+test("a deleted status message is replaced, and the board never decides the health answer", async t => {
+  const o = ops(t, { editMissing: true });
+  await o.call("2026-12-15T10:37:00", [["success"]]);
+  const firstId = o.boardState().details.message_id;
+  await o.call("2026-12-15T10:47:00", [["success"]]);
+  assert.notEqual(o.boardState().details.message_id, firstId);
+  t.mock.restoreAll();
+  const down = ops(t, { telegramOk: false });
+  const res = await down.call("2026-12-15T10:37:00", [["success"]]);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ops_board.updated, false);
+});
+
+test("a late daily report shows as missing on the board after 20 minutes", async t => {
+  const o = ops(t);
+  await o.call("2026-12-15T13:25:00", [["success"]], [
+    { title: "언론 동향 2026-12-15 08", message_type: "daily_report", status: "success", sent_at: "2026-12-14T23:02:09Z" },
+  ]);
+  assert.match(o.board[0].text, /13시 ❌ 미발송/);
 });

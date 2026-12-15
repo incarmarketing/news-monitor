@@ -59,7 +59,9 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "trigger_failed", detail: boundedError(error), ops_alert: opsAlert }, 500);
       }
       const opsAlert = await notifyOps(health).catch((error) => ({ sent: false, reason: boundedError(error) }));
-      return jsonResponse({ ...health, ops_alert: opsAlert }, health.ok ? 200 : 503);
+      // The pinned status message is a convenience: its failure never changes the health answer.
+      const opsBoard = await updateOpsBoard(health).catch((error) => ({ updated: false, reason: boundedError(error) }));
+      return jsonResponse({ ...health, ops_alert: opsAlert, ops_board: opsBoard }, health.ok ? 200 : 503);
     }
     const workflow = sanitizeWorkflow(body.workflow || Deno.env.get("GITHUB_WORKFLOW_FILE") || "news-briefing.yml");
     const inputs = sanitizeWorkflowInputs(workflow, body.inputs);
@@ -587,15 +589,124 @@ function kstStamp(ms: number) {
   return `${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-async function sendOpsTelegram(chat: { token: string; chatId: string }, text: string) {
-  const response = await fetchWithTimeout(`https://api.telegram.org/bot${chat.token}/sendMessage`, {
+type TelegramReply = { ok: boolean; status: number; description: string; messageId: number };
+
+async function telegramCall(chat: { token: string; chatId: string }, method: string, params: Record<string, unknown>): Promise<TelegramReply> {
+  const response = await fetchWithTimeout(`https://api.telegram.org/bot${chat.token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chat.chatId, text, disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chat.chatId, ...params }),
   }, 10_000);
   const body = await response.json().catch(() => null);
   // Never echo the URL: it carries the bot token.
-  if (!response.ok || body?.ok !== true) throw new Error(`telegram_${response.status}`);
+  return {
+    ok: response.ok && body?.ok === true,
+    status: response.status,
+    description: String(body?.description || ""),
+    messageId: Number(body?.result?.message_id) || 0,
+  };
+}
+
+async function sendOpsTelegram(chat: { token: string; chatId: string }, text: string) {
+  const reply = await telegramCall(chat, "sendMessage", { text, disable_web_page_preview: true });
+  if (!reply.ok) throw new Error(`telegram_${reply.status}`);
+}
+
+const OPS_BOARD_KEY = "ops_status:board";
+type OpsBoardHealth = OpsHealth & { last_scan_at: string | null };
+
+async function chatTag(chatId: string) {
+  // Remember which chat the pinned message lives in without storing the chat ID itself.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(chatId));
+  return [...new Uint8Array(digest)].slice(0, 6).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function kstClock(iso: unknown) {
+  const ms = Date.parse(String(iso || ""));
+  return Number.isFinite(ms) ? kstStamp(ms).slice(6) : "";
+}
+
+async function buildOpsBoard(health: OpsBoardHealth) {
+  // Everything here is read from execution and delivery records, never from accepted requests.
+  const now = Date.now();
+  const since = new Date(now - 24 * 3600_000).toISOString();
+  const runs = await selectRows("negative_watch_runs", `select=status&scanned_at=gte.${encodeURIComponent(since)}&limit=1000`);
+  const count = (...statuses: string[]) => runs.filter((row) => statuses.includes(String(row.status))).length;
+  const bounds = kstDayBoundsIso();
+  const sends = await selectRows(
+    "notification_sends",
+    `select=title,message_type,status,sent_at&channel=eq.telegram&created_at=gte.${encodeURIComponent(bounds.start)}&created_at=lt.${encodeURIComponent(bounds.end)}&limit=500`,
+  );
+  const today = kstDate();
+  const slotLabel = (slot: string, types: string[], title?: string) => {
+    const rows = sends.filter((row) => types.includes(String(row.message_type)) && (!title || row.title === title));
+    const done = rows.find((row) => row.status === "success");
+    if (done) return `✅ ${kstClock(done.sent_at)}`;
+    if (rows.some((row) => row.status === "unknown" || row.status === "pending")) return "⚠️ 발송 확인 필요";
+    const due = Date.parse(expectedAtIso(slot));
+    if (now < due) return "⏳ 대기";
+    return now < due + 20 * 60_000 ? "🔄 진행 중" : "❌ 미발송";
+  };
+  const daily = ["08", "13", "18"].map((slot) =>
+    `${slot}시 ${slotLabel(slot, ["daily_report", "daily_report_manual"], dailyNotificationTitle(today, slot))}`
+  ).join(" · ");
+  const { weekday, day } = kstNowParts();
+  const period: string[] = [];
+  if (weekday === 1) period.push(`주간 ${slotLabel("07", ["weekly_report", "weekly_report_manual"])}`);
+  if (day === 1) period.push(`월간 ${slotLabel("07", ["monthly_report", "monthly_report_manual"])}`);
+  const alerts = sends.filter((row) => row.message_type === "negative_alert" && row.status === "success").length;
+  const failures = health.source_failures || {};
+  const lastScan = health.last_scan_at
+    ? `마지막 ${kstClock(health.last_scan_at)} (${health.scan_age_minutes}분 전)`
+    : "실행 기록 없음";
+  const degraded = (failures.Naver || 0) + (failures.Google || 0) + (failures[ALL_SOURCES] || 0) > 0;
+  const icon = health.problems.length ? "🔴" : degraded ? "🟡" : "🟢";
+  const problems = opsProblemKeys(health.problems);
+  return [
+    `${icon} 뉴스모니터 운영현황 · ${kstStamp(now)} 갱신`,
+    "",
+    `■ 부정기사 감시: ${health.problems.includes("negative_scan_stale") ? "멈춤" : "정상"} · ${lastScan}`,
+    `  최근 24시간 ${runs.length}회 (정상 ${count("success", "alert_sent")} · 부분 ${count("partial")} · 실패 ${count("failed")})`,
+    `  수집 연속 실패: 네이버 ${failures.Naver || 0} · 구글 ${failures.Google || 0}`,
+    `■ 정기보고서 (오늘)`,
+    `  ${daily}`,
+    ...(period.length ? [`  ${period.join(" · ")}`] : []),
+    `■ 당사 부정 경보: 오늘 ${alerts}건 발송`,
+    `■ 시스템 경보: ${problems.length ? problems.map((key) => describeOpsProblem(key, health)).join(" / ") : "없음"}`,
+  ].join("\n");
+}
+
+async function updateOpsBoard(health: OpsBoardHealth) {
+  // One status message in the operator chat, rewritten on every health check. Edits are silent;
+  // only the first message (or a replacement for a deleted one) is posted, also silently.
+  const chat = opsChat();
+  if (!chat) return { updated: false, reason: "ops_chat_not_configured" };
+  const text = await buildOpsBoard(health);
+  const tag = await chatTag(chat.chatId);
+  const rows = await selectRows("job_runs", `select=details&run_key=eq.${encodeURIComponent(OPS_BOARD_KEY)}&limit=1`);
+  const state = (rows[0]?.details || {}) as Record<string, unknown>;
+  const previous = state.chat === tag ? Number(state.message_id) || 0 : 0;
+  if (previous) {
+    const edit = await telegramCall(chat, "editMessageText", { message_id: previous, text, disable_web_page_preview: true });
+    if (edit.ok || /not modified/i.test(edit.description)) return { updated: true, message_id: previous };
+    if (!/not found|can't be edited|MESSAGE_ID_INVALID/i.test(edit.description)) throw new Error(`telegram_${edit.status}`);
+  }
+  const sent = await telegramCall(chat, "sendMessage", { text, disable_notification: true, disable_web_page_preview: true });
+  if (!sent.ok || !sent.messageId) throw new Error(`telegram_${sent.status}`);
+  // Pinning needs the bot to be an admin with pin rights; without it the operator pins once by hand.
+  const pin = await telegramCall(chat, "pinChatMessage", { message_id: sent.messageId, disable_notification: true })
+    .catch(() => ({ ok: false } as TelegramReply));
+  const iso = new Date().toISOString();
+  await recordJobRun({
+    run_key: OPS_BOARD_KEY,
+    job_type: "watchdog",
+    provider: "supabase_health",
+    triggered_by: "health",
+    status: "success",
+    last_seen_at: iso,
+    details: { message_id: sent.messageId, chat: tag, created_at: iso, pinned: pin.ok },
+  });
+  return { updated: true, created: true, message_id: sent.messageId, pinned: pin.ok };
 }
 
 async function notifyOps(health: OpsHealth) {
