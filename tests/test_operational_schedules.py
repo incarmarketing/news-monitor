@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -530,7 +531,10 @@ class WatchDependencyTests(unittest.TestCase):
         self.assertIn("cache-dependency-path: requirements-watch.txt", source)
         self.assertNotIn("-r requirements.txt", source)
 
+    @unittest.skipUnless(importlib.util.find_spec("feedparser"), "the watch packages are not installed here")
     def test_watch_modules_import_without_the_gemini_sdk(self) -> None:
+        # Sync External Cron runs this file with only its own packages; the watch import check
+        # needs the watch packages and runs in the full test environment.
         code = ("import sys; sys.modules['google'] = None; sys.modules['google.generativeai'] = None; "
                 "import negative_watch, telegram_notify, job_ledger, ops_alert")
         result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
