@@ -56,6 +56,8 @@ NOTICE = re.compile(r"^\s*\[(?:프로필|인사|부고|동정|포토|게시판|�
 DAY = 86400.0
 _JOSA = re.compile(r"(?:에서는|으로는|으로|에서|까지|부터|에게|에도|은|는|이|가|을|를|의|에|와|과)$")
 _EXTRA_NAMED = re.compile(r"[가-힣a-z0-9]{2,24}(?:농협|축협|에셋|금융그룹|사업단|사업국|복지관|인슈어런스)")
+# A release's exact tally ("155건") travels unchanged across outlets; two-digit minimum avoids chance hits.
+_COUNT = re.compile(r"(^|[^\d.])(\d{2,}(?:건|명|곳|개사|가구))")
 _PERIODS = [("year", r"20\d{2}\s*년"), ("month", r"\d{1,2}\s*월"), ("quarter", r"[1-4]\s*분기"),
             ("half", r"상반기|하반기"), ("day", r"\d{1,2}\s*월\s*\d{1,2}\s*일")]
 
@@ -95,6 +97,7 @@ def evidence(article: dict) -> dict:
     grams = {compact[index:index + 3] for index in range(max(0, len(compact) - 2))}
     actions = {key for key, rule in ACTION_RULES if re.search(rule, headline)}
     facts = set(re.findall(r"\d+(?:\.\d+)?(?:억|조|만|%)", canonical))
+    counts = {match.group(2) for match in _COUNT.finditer(canonical)}
     periods = {key: {re.sub(r"\s", "", match) for match in re.findall(rule, headline)} for key, rule in _PERIODS}
     series = re.search(r"\[([^\]]{4,60}?)[\s-]*([①-⑳]|\d{1,2})\s*\]", headline)
     subject = re.search(r"\[[^\]]*(?:M\s*/\s*S|실적)[^\]]*\]\s*([가-힣A-Za-z0-9]+)(?:[,…]|\.{2,})", headline, re.I)
@@ -102,7 +105,7 @@ def evidence(article: dict) -> dict:
     brand_risk = brand and bool(re.search(r"보험사기|횡령|제재|불법|과징금|영업정지|압수수색|기소|유출|논란|의혹|적자", headline))
     return {
         "canonical": canonical, "compact": compact, "tokens": tokens, "grams": grams, "named": named,
-        "actions": actions, "facts": facts, "periods": periods, "brand": brand, "brand_risk": brand_risk,
+        "actions": actions, "facts": facts, "counts": counts, "periods": periods, "brand": brand, "brand_risk": brand_risk,
         "report_subject": subject.group(1) if subject else "",
         "daily": bool(re.search(r"마감시황|업앤다운|자사주.{0,25}매수\s*신청|시즌\s*우승자\s*명단", headline)),
         "series": ":".join([normalize_title(series.group(1)), series.group(2)]) if series else "",
@@ -157,6 +160,10 @@ def same_event(a: dict, b: dict) -> bool:
             and not a["risk"] and not b["risk"] and not a["brand"] and not a["notice"] and not b["notice"]):
         if (a["actions"] & b["actions"] and (shared_facts or shared)) or shared >= 2:
             return True
+    # A regulator or industry release names no company, but every outlet keeps its exact tally.
+    if (age is not None and age <= 1 and not a["named"] and not b["named"] and not a["notice"] and not b["notice"]
+            and not a["brand"] and a["actions"] & b["actions"] and a["counts"] & b["counts"]):
+        return True
     # A topic or company alone is only a search bucket, never proof of the same event.
     if age is None or age > 3 or not a["actions"] & b["actions"]:
         return False
