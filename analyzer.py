@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r83"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r84"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1049,6 +1049,13 @@ def normalize_ai_bool(value: object) -> bool | None:
 
 _STOCK_UP = re.compile(r"급등|상승|강세|신고가|상한가|반등|↑|오름|올라|껑충|뛰")
 _STOCK_DOWN = re.compile(r"급락|하락|약세|신저가|하한가|↓|내림|내려|떨어|폭락|뚝|최저")
+# 주가가 올라도 원인이 경영권 개입·분쟁·이상 급등이면 긍정이 아니라 주의다.
+_STOCK_RISE_RISK_CAUSE = re.compile(
+    r"행동주의|경영권|지분\s*매집|공개\s*매수|적대적|주주\s*제안|위임장|표\s*대결|"
+    r"이사회\s*(?:개편|교체|진입)|이사\s*선임\s*요구|감사\s*선임|소액\s*주주\s*연대|주주\s*행동|"
+    r"투자\s*(?:경고|위험|주의)\s*종목|이상\s*(?:급등|과열)|시세\s*조종|작전|테마주|불공정\s*거래|"
+    r"매각설|인수설|피인수|풍문|조회\s*공시|단기\s*과열|M&A"
+)
 
 
 def own_stock_move_tone(article: dict) -> str:
@@ -1064,6 +1071,8 @@ def own_stock_move_tone(article: dict) -> str:
             continue
         up, down = bool(_STOCK_UP.search(clause)), bool(_STOCK_DOWN.search(clause))
         if up != down:
+            if up and _STOCK_RISE_RISK_CAUSE.search(" ".join(deterministic_risk.source_values(article)) + " " + title):
+                return "caution"
             return "positive" if up else "caution"
     return ""
 

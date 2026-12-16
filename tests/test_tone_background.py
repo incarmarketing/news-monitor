@@ -112,6 +112,20 @@ class ToneBackgroundTests(unittest.TestCase):
         self.assertEqual(analyzer.own_stock_move_tone({"title": "[19일 보험주 마감시황] 인카 4.48% 급등·미래에셋생명 4.48% 급락"}), "positive")
         self.assertEqual(analyzer.own_stock_move_tone({"title": "인카금융서비스, 상반기 순이익 증가"}), "")
 
+    def test_stock_rise_caused_by_activist_or_control_fight_is_caution(self):
+        cases = [
+            ("인카금융서비스 주가 12% 급등…행동주의 펀드 지분 매입 선언",
+             "행동주의 펀드가 인카금융서비스 지분을 공개매수하겠다고 밝히면서 주가가 급등했다."),
+            ("인카금융서비스 주가 급등…경영권 분쟁 가능성", "인카금융서비스 지분 매집이 이어지며 경영권 분쟁 가능성이 제기됐다."),
+            ("인카금융서비스 주가 상한가…투자경고 종목 지정", "인카금융서비스가 이상 급등으로 투자경고 종목으로 지정됐다."),
+        ]
+        for title, description in cases:
+            with self.subTest(title=title):
+                self.assertEqual(classify(title, description, "인카금융", "own")["tone"], "caution")
+        good = classify("인카금융서비스 주가 8% 급등…3분기 최대 실적",
+                        "인카금융서비스가 3분기 사상 최대 실적을 내며 주가가 올랐다.", "인카금융", "own")
+        self.assertEqual(good["tone"], "positive")
+
 
 if __name__ == "__main__":
     unittest.main()
