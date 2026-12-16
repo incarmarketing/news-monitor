@@ -1,0 +1,150 @@
+[
+  {
+    "rule_key": "det_risk_consumer_harm",
+    "label": "당사 소비자 피해 사건",
+    "category": "own",
+    "tone": "negative",
+    "trigger_terms": [
+      "소비자 피해",
+      "불완전판매",
+      "부당승환",
+      "보장 공백",
+      "민원 급증",
+      "민원 증가",
+      "고객정보 유출",
+      "고객 DB 유출"
+    ],
+    "required_terms": [
+      "인카금융서비스",
+      "인카금융"
+    ],
+    "exclude_terms": [
+      "피해 없음",
+      "피해 미발생",
+      "피해 지원",
+      "소비자 보호 강화"
+    ],
+    "trigger_mode": "any",
+    "required_mode": "any",
+    "priority": 3,
+    "enabled": true,
+    "rule_group": "risk_event:consumer_harm",
+    "rule_type": "guardrail",
+    "decision": "alert_direct_own_risk"
+  },
+  {
+    "rule_key": "include_insurance_ga_sales_conduct",
+    "label": "보험/GA 판매질서 문맥",
+    "category": "regulation",
+    "tone": "caution",
+    "trigger_terms": [
+      "1200%",
+      "1200%룰",
+      "판매수수료",
+      "모집수수료",
+      "정착지원금",
+      "부당승환",
+      "승환계약",
+      "불완전판매"
+    ],
+    "required_terms": [
+      "보험",
+      "보험사",
+      "GA",
+      "보험GA",
+      "보험설계사",
+      "설계사",
+      "보험대리점",
+      "법인보험대리점",
+      "보험계약"
+    ],
+    "exclude_terms": [
+      "카드",
+      "증권",
+      "은행",
+      "가상자산",
+      "코인",
+      "주식수익률"
+    ],
+    "trigger_mode": "any",
+    "required_mode": "any",
+    "priority": 12,
+    "enabled": true,
+    "rule_group": "sales_conduct",
+    "rule_type": "classify",
+    "decision": "regulation_caution"
+  },
+  {
+    "rule_key": "include_own_positive_quality_award",
+    "label": "당사 품질/성과 보도",
+    "category": "own",
+    "tone": "positive",
+    "trigger_terms": [
+      "인카금융서비스",
+      "인카금융",
+      "우수인증설계사",
+      "최다",
+      "1위",
+      "수상",
+      "선정",
+      "배출"
+    ],
+    "required_terms": [
+      "인카금융",
+      "인카금융서비스"
+    ],
+    "exclude_terms": [
+      "스포츠",
+      "포토",
+      "단순 순위표 후순위"
+    ],
+    "trigger_mode": "any",
+    "required_mode": "any",
+    "priority": 13,
+    "enabled": true,
+    "rule_group": "own_quality",
+    "rule_type": "classify",
+    "decision": "own_positive"
+  },
+  {
+    "rule_key": "tree_pass25_insurance_regulation_caution",
+    "label": "보험 제도·수수료 규제 신호",
+    "category": "regulation",
+    "tone": "caution",
+    "trigger_terms": [
+      "도수치료",
+      "판매수수료",
+      "모집수수료",
+      "불완전판매",
+      "1200%",
+      "부당승환",
+      "미스터리 쇼핑",
+      "보험 불판",
+      "소비자 신뢰",
+      "수수료"
+    ],
+    "required_terms": [
+      "보험",
+      "실손보험",
+      "보험설계사",
+      "GA",
+      "보험대리점",
+      "법인보험대리점",
+      "금감원",
+      "금융위"
+    ],
+    "exclude_terms": [
+      "증권",
+      "키움증권",
+      "IRP",
+      "퇴직연금"
+    ],
+    "trigger_mode": "any",
+    "required_mode": "any",
+    "priority": 75,
+    "enabled": true,
+    "rule_group": "classification_tree_pass21_26",
+    "rule_type": "classify",
+    "decision": "regulation_caution"
+  }
+]

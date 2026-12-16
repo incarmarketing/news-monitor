@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v16-insurance-impact-2026-12-10-r81"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v17-tone-background-2026-12-16-r82"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1957,7 +1957,9 @@ def insurance_headline_focus(article: dict) -> tuple[str, str] | None:
                 and re.search(r"(?:보험대리점|보험회사|보험사에)[^.!?]{0,35}(?:보안규율|보안\s*의무|보안\s*규제)[^.!?]{0,15}(?:적용|부과|확대)", lead)
                 and not re.search(r"적용\s*(?:제외|대상이\s*아니)|면제", lead)):
             return "regulation", "caution"
-    if (ga or material) and (_POLICY_ACT.search(title)
+    # 수수료 개편이 인사·전략 기사의 배경으로만 나오면 정책 기사로 보지 않는다.
+    policy_title = _FEE_TERM.sub(" ", title) if fee_mention_is_background(title, lead) else title
+    if (ga or material) and (_POLICY_ACT.search(policy_title)
             or (regulator and re.search(r"보험사기|유의|주의보|실태|제3자|분쟁|반성문|부당|검사|점검|보험료.{0,25}받았", title))):
         return "regulation", "neutral" if "위험계수" in title and "낮" in title else "caution"
     if (re.search(r"(?:보험약관|실손보험금|보험료).{0,32}(?:간소화|찾아준|찾아주기|환급금\s*찾기)", title)
@@ -3057,6 +3059,78 @@ def is_stock_listing_noise(article: dict) -> bool:
     return True
 
 
+# 좋은 소식(불완전판매·민원·손해율이 줄거나 개선)은 위험 신호가 아니다.
+_IMPROVEMENT_PHRASE = re.compile(
+    r"(?:불완전\s*판매|민원|손해율|해지율|부당\s*승환)"
+    r"(?:\s*(?:비율|비중|건수|계약률|률|발생|관련\s*민원|민원))?"
+    r"\s*(?:이|가|은|는|도|을|를)?\s*(?:전년\s*(?:대비|보다|동기\s*대비)\s*)?"
+    r"(?:\d[\d.,]*\s*(?:%p|%|％|건|포인트|배)\s*)?"
+    r"(?:감소|줄|개선|낮아|낮은|낮았|하락|감축|완화|0\s*건|제로|최저|최소)"
+)
+_FEE_TERM = re.compile(r"(?:판매|모집|수입|유지관리|선지급|초년도)?\s*수수료|1200\s*[%％]\s*룰?|분급제?")
+_FEE_MATERIAL_ACTION = re.compile(
+    r"규제|한도|상한|제한|강화|개편안|개정|감독규정|제동|축소|삭감|깎|인하|인상|조정|감소|환수|"
+    r"반발|청원|헌법소원|부글|폭발|충돌|공방|위반|부당|과열|절판|논란|갑질|리베이트|공시|불확실"
+)
+_FEE_BACKGROUND_FRAME = re.compile(r"대비|앞두고|앞둔|맞춰|맞춘|대응|시행을\s*앞")
+_NON_INSURANCE_FEE = re.compile(r"가맹점|카드\s*수수료|카드사|배달|플랫폼|증권|은행|환전|송금|랩어카운트|펀드|중개\s*수수료")
+_CLAUSE_SPLIT = re.compile(r"…|⋯|\.{2,}|[,;|]|\s-\s")
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?다])\s+|\n|…|⋯")
+
+
+def _fee_clause_material(clause: str, *, headline: bool) -> bool:
+    if not _FEE_TERM.search(clause) or _NON_INSURANCE_FEE.search(clause):
+        return False
+    if _FEE_MATERIAL_ACTION.search(clause):
+        return not (not headline and _FEE_BACKGROUND_FRAME.search(clause))
+    return headline and not _FEE_BACKGROUND_FRAME.search(clause)
+
+
+def fee_mention_is_background(title: str, description: str) -> bool:
+    """수수료가 기사 주제가 아니라 배경(인사·전략·통계)으로만 나오는지."""
+    title, description = str(title or ""), str(description or "")
+    if not _FEE_TERM.search(title + " " + description):
+        return False
+    if any(_fee_clause_material(c, headline=True) for c in _CLAUSE_SPLIT.split(title)):
+        return False
+    return not any(_fee_clause_material(s, headline=False) for s in _SENTENCE_SPLIT.split(description))
+
+
+def _tone_text(value: str, strip_fee: bool) -> str:
+    value = _IMPROVEMENT_PHRASE.sub(" ", str(value or ""))
+    return _FEE_TERM.sub(" ", value) if strip_fee else value
+
+
+def tone_view(article: dict) -> dict:
+    """논조 계산용 사본: 개선 표현과 배경성 수수료 언급을 판정 근거에서 뺀다."""
+    title = str(article.get("title") or "")
+    description = str(article.get("description") or "")
+    strip_fee = fee_mention_is_background(title, description)
+    new_title = _tone_text(title, strip_fee)
+    new_description = _tone_text(description, strip_fee)
+    if new_title == title and new_description == description:
+        return article
+    view = {**article, "title": new_title, "description": new_description}
+    raw = article.get("raw")
+    if isinstance(raw, dict):
+        view["raw"] = {**raw, **{key: _tone_text(raw[key], strip_fee)
+                                 for key in ("description", "body", "summary") if isinstance(raw.get(key), str)}}
+    for key in ("body", "summary"):
+        if isinstance(article.get(key), str):
+            view[key] = _tone_text(article[key], strip_fee)
+    return view
+
+
+def _positive_title_hits(title: str) -> int:
+    hits = 0
+    for word in POSITIVE_WORDS:
+        if word == "완전판매":
+            hits += bool(re.search(r"(?<!불)완전\s*판매", title))
+        elif word in title:
+            hits += 1
+    return hits
+
+
 def analyze_tone(article: dict) -> str:
     title = article.get("title", "")
     text = title + " " + article.get("description", "")
@@ -3072,6 +3146,9 @@ def analyze_tone(article: dict) -> str:
         return routine_ga_channel_performance_tone(article)
     if is_preventive_security_article(article):
         return "neutral"
+    article = tone_view(article)
+    title = article.get("title", "")
+    text = title + " " + article.get("description", "")
     if is_own_direct_negative_article(article):
         return "negative"
     if is_confirmed_shareholder_return(article) and not deterministic_risk.classify(article)["review_required"]:
@@ -3124,7 +3201,7 @@ def analyze_tone(article: dict) -> str:
         caution_score += 6
 
     positive_score += sum(2 for word in POSITIVE_RANKING_WORDS if word in title)
-    positive_score += sum(1 for word in POSITIVE_WORDS if word in title)
+    positive_score += _positive_title_hits(title)
     positive_score += sum(1 for word in CSR_CONTEXT_WORDS if word in text)
 
     if is_zero_misconduct_positive_article(article) and is_own_positive_focus_article(article):
