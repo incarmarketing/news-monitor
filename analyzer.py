@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r84"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r85"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1065,6 +1065,10 @@ def own_stock_move_tone(article: dict) -> str:
         return ""
     if not (deterministic_risk.MARKET_ONLY_PATTERN.search(title)
             or re.search(r"마감시황|업앤다운|특징주|보험주|\d+(?:\.\d+)?\s*%\s*(?:↑|↓)|[↑↓]", title)):
+        return ""
+    # 임원·주주의 지분 변동 공시는 주가 등락이 아니다.
+    if (re.search(r"지분|소유\s*주식|보유\s*주식|주식\s*수량|\d\s*주\s*(?:↓|↑|감소|증가|매도|매수|처분|취득)|장내\s*매[도수]", title)
+            and not re.search(r"주가|시황|업앤다운|특징주|상한가|하한가|보험주", title)):
         return ""
     for clause in re.split(r"…|⋯|\.{2,}|·|,|;|\|", title):
         if not (deterministic_risk.OWN_PATTERN.search(clause) or re.search(r"(?<![가-힣])인카(?![가-힣])", clause)):

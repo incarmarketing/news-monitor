@@ -65,6 +65,9 @@ export function issueEventEvidence(article = {}) {
   const facts = new Set([...normalizeTitle(headline).matchAll(/\d+(?:\.\d+)?(?:억|조|만|%)/g)].map(match => match[0]));
   // A release's exact tally ("155건") travels unchanged across outlets; two-digit minimum avoids chance hits.
   const counts = new Set([...canonical.matchAll(/(^|[^\d.])(\d{2,}(?:건|명|곳|개사|가구))/g)].map(match => match[2]));
+  // An insider holding filing ("최동락 상무 1800주 감소") keeps the exact share count in every rewrite.
+  const shares = /지분|주식|소유|보유|처분|취득|장내\s*매[도수]/.test(headline)
+    ? new Set([...canonical.matchAll(/(?<![\d.만])((?:\d+만)?\d{2,})주(?![가-힣])/g)].map(match => match[1])) : new Set();
   const periods = {};
   for (const [key, rule] of [["year", /20\d{2}\s*년/g], ["month", /\d{1,2}\s*월/g], ["quarter", /[1-4]\s*분기/g], ["half", /상반기|하반기/g], ["day", /\d{1,2}\s*월\s*\d{1,2}\s*일/g]]) {
     periods[key] = new Set([...headline.matchAll(rule)].map(match => match[0].replace(/\s/g, "")));
@@ -75,7 +78,7 @@ export function issueEventEvidence(article = {}) {
   const brandRisk = brand && /보험사기|횡령|제재|불법|과징금|영업정지|압수수색|기소|유출|논란|의혹|적자/.test(headline);
   const date = String(article.date || article.pubDate || article.pub_date || "");
   const timestamp = /^\d{4}-\d{2}-\d{2}/.test(date) ? Date.parse(date.slice(0, 10)) : Date.parse(date);
-  const evidence = { canonical, compact, tokens, grams, named, actions, facts, counts, periods, brand, brandRisk,
+  const evidence = { canonical, compact, tokens, grams, named, actions, facts, counts, shares, periods, brand, brandRisk,
     reportSubject, daily: /마감시황|업앤다운|자사주.{0,25}매수\s*신청|시즌\s*우승자\s*명단/.test(headline),
     series: series ? [normalizeTitle(series[1]), series[2]].join(":") : "",
     timestamp: Number.isFinite(timestamp) ? timestamp : null,
@@ -99,6 +102,8 @@ export function sameIssueEvent(a, b) {
   if ((a.daily || b.daily) && age !== 0) return false;
   const sharedNamed = commonCount(a.named, b.named);
   if (a.named.size && b.named.size && !sharedNamed) return false;
+  if (age !== null && age <= 3 && sharedNamed && commonCount(a.shares, b.shares) && !a.daily && !b.daily
+      && commonCount(a.tokens, b.tokens) >= 2) return true;
   const sharedFacts = commonCount(a.facts, b.facts);
   if (a.facts.size && b.facts.size && !sharedFacts) return false;
   if (a.compact === b.compact && a.compact.length >= 16) return true;
