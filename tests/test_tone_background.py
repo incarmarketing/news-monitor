@@ -84,6 +84,34 @@ class ToneBackgroundTests(unittest.TestCase):
         self.assertFalse(analyzer.fee_mention_is_background("GA 인사", "당국이 판매수수료 한도를 낮추는 규제를 확정했다."))
         self.assertFalse(analyzer.fee_mention_is_background("삼성화재 인사", ""))
 
+    def test_inspection_stages_and_sanction(self):
+        """검사 착수·종료(제재 미정)는 주의, 제재가 공개되면 부정 경보."""
+        pending = [
+            ("금감원, 대형 GA 정기검사 착수…인카금융서비스 포함",
+             "금융감독원이 대형 법인보험대리점을 대상으로 정기검사에 착수했다. 인카금융서비스도 대상에 포함됐으며 제재 여부는 정해지지 않았다."),
+            ("금감원, 인카금융서비스 정기검사 착수", "금융감독원은 인카금융서비스에 대한 정기검사를 시작했다고 밝혔다."),
+            ("인카금융서비스 현장검사 종료…제재 수위 미정",
+             "금융감독원의 인카금융서비스 현장검사가 마무리됐다. 제재 여부와 수위는 추후 결정된다."),
+        ]
+        for title, description in pending:
+            with self.subTest(title=title):
+                result = classify(title, description, "인카금융", "own")
+                self.assertEqual(result["tone"], "caution")
+                self.assertFalse(result["alert_eligible"])
+        sanctioned = classify("금감원, 인카금융서비스에 과태료 53억 부과",
+                              "금융위원회는 인카금융서비스에 보험업법 위반으로 과태료 53억원을 부과했다.", "인카금융", "own")
+        self.assertEqual(sanctioned["tone"], "negative")
+        self.assertTrue(sanctioned["alert_eligible"])
+
+    def test_own_stock_rise_is_positive_and_fall_is_caution(self):
+        rise = classify("인카금융서비스 주가 8% 급등…자사주 소각 기대", "인카금융서비스 주가가 8% 넘게 올랐다.", "인카금융", "own")
+        fall = classify("인카금융서비스 주가 7% 급락", "인카금융서비스 주가가 7% 하락 마감했다.", "인카금융", "own")
+        self.assertEqual((rise["tone"], fall["tone"]), ("positive", "caution"))
+        self.assertEqual(analyzer.own_stock_move_tone({"title": "[업앤다운]보험주 하락…현대해상↓·인카금융서비스↑"}), "positive")
+        self.assertEqual(analyzer.own_stock_move_tone({"title": "[업앤다운]보험주 상승 우세…인카금융 3.57% 하락 전환"}), "caution")
+        self.assertEqual(analyzer.own_stock_move_tone({"title": "[19일 보험주 마감시황] 인카 4.48% 급등·미래에셋생명 4.48% 급락"}), "positive")
+        self.assertEqual(analyzer.own_stock_move_tone({"title": "인카금융서비스, 상반기 순이익 증가"}), "")
+
 
 if __name__ == "__main__":
     unittest.main()

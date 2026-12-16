@@ -109,6 +109,14 @@ REVIEW_PATTERN = re.compile(
     re.I,
 )
 
+PENDING_SANCTION_PATTERN = re.compile(
+    r"(?:제재|행정\s*처분|징계)(?:\s*(?:여부|수위|수준|규모))?"
+    r"(?:\s*(?:와|과|및|·)\s*(?:여부|수위|수준|규모))?(?:는|은|가|이|도)?\s*"
+    r"(?:아직\s*)?(?:미정|미확정|검토(?:\s*중)?|정해지지\s*않|결정되지\s*않|확정되지\s*않|"
+    r"추후\s*(?:결정|확정|정해)|결정\s*전|확정\s*전)",
+    re.I,
+)
+
 NEGATION_PATTERN = re.compile(
     r"혐의\s*(?:없음|없다)|문제\s*(?:없음|없다)|피해\s*(?:없음|없다|미발생)|"
     r"위반\s*(?:아님|아니다)|제재\s*(?:아님|대상\s*아님)|사실\s*무근|"
@@ -777,8 +785,8 @@ def _event_context(sentence: str) -> str:
     if re.search(r"(?:검찰|경찰|수사기관).{0,12}무혐의(?:로)?\s*(?:종결|처분|결정)(?:했다|됐다)?[.\s]*$", sentence):
         if not re.search(r"별도|일부|추가|또\s*다른|반면|불복|항고|기대|촉구", sentence):
             return "closed"
-    if re.search(r"(?:검사|점검|조사|소명)", sentence) and re.search(
-            r"(?:제재|행정\s*처분)(?:\s*여부)?\s*(?:미정|검토(?:\s*중)?|미확정)[.\s]*$", sentence):
+    if PENDING_SANCTION_PATTERN.search(sentence):
+        # 검사 착수·종료 뒤 제재 여부·수위가 정해지지 않은 단계는 주의(검토)이지 부정이 아니다.
         if not re.search(r"적발|위반|사기|횡령|배임|허위|확인|불법|조작|혐의|피해", sentence):
             return "pending"
     tail = sentence[own.end():]

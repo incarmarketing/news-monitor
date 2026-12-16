@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v17-tone-background-2026-12-16-r82"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r83"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1047,6 +1047,27 @@ def normalize_ai_bool(value: object) -> bool | None:
     return None
 
 
+_STOCK_UP = re.compile(r"급등|상승|강세|신고가|상한가|반등|↑|오름|올라|껑충|뛰")
+_STOCK_DOWN = re.compile(r"급락|하락|약세|신저가|하한가|↓|내림|내려|떨어|폭락|뚝|최저")
+
+
+def own_stock_move_tone(article: dict) -> str:
+    """당사 주가 등락 제목: 오르면 긍정, 내리면 주의. 당사가 제목에 없거나 방향이 섞이면 판단하지 않는다."""
+    title = str(article.get("title") or "")
+    if not deterministic_risk.OWN_PATTERN.search(title) and not re.search(r"(?<![가-힣])인카(?![가-힣])", title):
+        return ""
+    if not (deterministic_risk.MARKET_ONLY_PATTERN.search(title)
+            or re.search(r"마감시황|업앤다운|특징주|보험주|\d+(?:\.\d+)?\s*%\s*(?:↑|↓)|[↑↓]", title)):
+        return ""
+    for clause in re.split(r"…|⋯|\.{2,}|·|,|;|\|", title):
+        if not (deterministic_risk.OWN_PATTERN.search(clause) or re.search(r"(?<![가-힣])인카(?![가-힣])", clause)):
+            continue
+        up, down = bool(_STOCK_UP.search(clause)), bool(_STOCK_DOWN.search(clause))
+        if up != down:
+            return "positive" if up else "caution"
+    return ""
+
+
 def apply_context_safety_guardrails(article: dict, context: dict | None = None) -> dict:
     """Apply non-negotiable company-risk rules after rules or AI classification."""
     result = normalized_ai_context(article, context)
@@ -1285,6 +1306,13 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
         result["tone"] = "neutral"
     if result["tone"] == "positive" and result["category"] == "own" and not is_own_positive_focus_article(article):
         result["tone"] = "neutral" if rule_tone != "caution" else "caution"
+
+    stock_tone = own_stock_move_tone(article)
+    if (stock_tone and not article.get("_feedback_applied") and not quality_decision["alert_eligible"]
+            and not quality_decision["review_required"]):
+        result.update(category="own", tone=stock_tone, own_mentioned=True, negative_target="none",
+                      provider="rules:own-stock-move-v1", evidence=original_article_title(article)[:500],
+                      reason="당사 주가 상승 보도" if stock_tone == "positive" else "당사 주가 하락 보도")
 
     capacity_evidence = deterministic_risk.security_capacity_evidence(article)
     if capacity_evidence and not deterministic_risk.classify(article).get("alert_eligible"):
