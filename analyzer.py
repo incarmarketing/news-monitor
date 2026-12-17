@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-17-r86"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-17-r87"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -3165,17 +3165,15 @@ def tone_view(article: dict) -> dict:
     strip_fee = fee_mention_is_background(title, description)
     new_title = _tone_text(title, strip_fee)
     new_description = _tone_text(description, strip_fee)
-    if new_title == title and new_description == description:
-        return article
     view = {**article, "title": new_title, "description": new_description}
     raw = article.get("raw")
     if isinstance(raw, dict):
         view["raw"] = {**raw, **{key: _tone_text(raw[key], strip_fee)
-                                 for key in ("description", "body", "summary") if isinstance(raw.get(key), str)}}
-    for key in ("body", "summary"):
+                                 for key in ("title", "description", "body", "summary", "content") if isinstance(raw.get(key), str)}}
+    for key in ("body", "summary", "content"):
         if isinstance(article.get(key), str):
             view[key] = _tone_text(article[key], strip_fee)
-    return view
+    return article if view == article else view
 
 
 def _positive_title_hits(title: str) -> int:

@@ -10,8 +10,10 @@ from tools.audit_classification_drift import current_classification
 RULES = json.loads((Path(__file__).parent / "fixtures" / "tone_background_rules.json").read_text(encoding="utf-8"))
 
 
-def classify(title, description, keyword="보험", keyword_category=None):
+def classify(title, description, keyword="보험", keyword_category=None, body=None):
     raw = {"description": description}
+    if body:
+        raw.update(body=body, content=body)
     if keyword_category:
         raw["keyword_category"] = keyword_category
     row = {"id": 1, "article_hash": str(abs(hash(title))), "title": title, "source": "테스트",
@@ -140,6 +142,14 @@ class ToneBackgroundTests(unittest.TestCase):
             with self.subTest(title=title):
                 result = classify(title, description, "인카금융", "own")
                 self.assertEqual((result["tone"], result["alert_eligible"]), ("negative", True))
+
+    def test_insider_share_sale_with_article_body_is_neutral(self):
+        body = ("인카금융서비스 최동락 상무가 보유하고 있던 자사 주식 1800주를 전량 장내매도했다.\n17일 금융감독원 "
+                "전자공시시스템에 따르면 최 상무는 공시상 변동일 기준 지난 7일 4주, 10일 1796주를 각각 처분했다.\n"
+                "이에 따라 최 상무의 보유 주식은 1800주에서 0주로 줄었으며 지분율도 기존 0.004%에서 0%로 낮아졌다.")
+        result = classify("[보험가] 인카금융 최동락 상무, 보유주식 전량 매도", body.replace("\n", " ")[:120] + "...",
+                          "인카금융", "own", body=body)
+        self.assertEqual((result["tone"], result["alert_eligible"]), ("neutral", False))
 
 
 if __name__ == "__main__":
