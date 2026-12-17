@@ -126,6 +126,21 @@ class ToneBackgroundTests(unittest.TestCase):
                         "인카금융서비스가 3분기 사상 최대 실적을 내며 주가가 올랐다.", "인카금융", "own")
         self.assertEqual(good["tone"], "positive")
 
+    def test_insider_share_sale_is_neutral_but_regulatory_disposition_alerts(self):
+        sale = classify("[보험가] 인카금융 최동락 상무, 보유주식 전량 매도",
+                        "인카금융서비스 최동락 상무가 보유하고 있던 자사 주식 1800주를 전량 장내매도했다.17일 금융감독원 "
+                        "전자공시시스템에 따르면 최 상무는 공시상 변동일 기준 지난 7일 4주, 10일 1796주를 각각 처분했다."
+                        "이에 따라 최 상무의 보유 주식은 1800주에서 0주로 줄었으며 지분율도 기존 0.004%에서 0%로 낮아졌다.",
+                        "인카금융", "own")
+        self.assertEqual((sale["tone"], sale["alert_eligible"]), ("neutral", False))
+        block = classify("인카금융서비스 대표, 보유 지분 5만주 처분", "인카금융서비스 대표이사가 5만주를 처분했다.", "인카금융", "own")
+        self.assertEqual((block["tone"], block["alert_eligible"]), ("neutral", False))
+        for title, description in (("금감원, 인카금융서비스에 기관경고 처분", "금융감독원은 인카금융서비스에 기관경고 처분을 내렸다."),
+                                   ("인카금융서비스, 영업정지 처분 받아", "인카금융서비스가 금융당국으로부터 영업정지 처분을 받았다.")):
+            with self.subTest(title=title):
+                result = classify(title, description, "인카금융", "own")
+                self.assertEqual((result["tone"], result["alert_eligible"]), ("negative", True))
+
 
 if __name__ == "__main__":
     unittest.main()

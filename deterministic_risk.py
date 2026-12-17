@@ -639,8 +639,8 @@ def _event_in_sentence(sentence: str) -> tuple[str, str, re.Match[str]] | None:
     # Asset disposal is not an administrative sanction; keep offsets unchanged.
     sentence = re.sub(r"처분(?=\s*(?:손익|손실|이익|대금|가액|금액))", "매각", sentence)
     sentence = re.sub(
-        r"((?:주식|지분|자산|증권|부동산|토지)(?:을|를)?\s*)처분"
-        r"(?!\s*(?:명령|요구|조치|의무)|하(?:라|도록))(?=했|하|해|할|한|\s|[.,])",
+        r"((?:주식|지분|자산|증권|부동산|토지|\d\s*만?\s*주)(?:을|를)?\s*(?:각각|모두|전량|일부|전부)?\s*)처분"
+        r"(?!\s*(?:명령|요구|조치|의무)|하(?:라|도록))(?=했|하|해|할|한|\s|[.,…]|$)",
         r"\1매각", sentence,
     )
     # A zero/improving rate is a quality statistic, not a newly harmed customer.

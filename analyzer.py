@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-16-r85"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-17-r86"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1047,6 +1047,14 @@ def normalize_ai_bool(value: object) -> bool | None:
     return None
 
 
+def is_insider_holding_filing(title: str) -> bool:
+    """임원·주주의 보유 주식 변동 공시 제목(주가 기사 아님)."""
+    title = str(title or "")
+    return bool(re.search(r"지분|소유\s*주식|보유\s*주식|주식\s*수량|\d\s*만?\s*주\s*(?:↓|↑|감소|증가|매도|매수|처분|취득)|"
+                          r"장내\s*매[도수]|전량\s*매[도각]", title)
+                and not re.search(r"주가|시황|업앤다운|특징주|상한가|하한가|보험주", title))
+
+
 _STOCK_UP = re.compile(r"급등|상승|강세|신고가|상한가|반등|↑|오름|올라|껑충|뛰")
 _STOCK_DOWN = re.compile(r"급락|하락|약세|신저가|하한가|↓|내림|내려|떨어|폭락|뚝|최저")
 # 주가가 올라도 원인이 경영권 개입·분쟁·이상 급등이면 긍정이 아니라 주의다.
@@ -1067,8 +1075,7 @@ def own_stock_move_tone(article: dict) -> str:
             or re.search(r"마감시황|업앤다운|특징주|보험주|\d+(?:\.\d+)?\s*%\s*(?:↑|↓)|[↑↓]", title)):
         return ""
     # 임원·주주의 지분 변동 공시는 주가 등락이 아니다.
-    if (re.search(r"지분|소유\s*주식|보유\s*주식|주식\s*수량|\d\s*주\s*(?:↓|↑|감소|증가|매도|매수|처분|취득)|장내\s*매[도수]", title)
-            and not re.search(r"주가|시황|업앤다운|특징주|상한가|하한가|보험주", title)):
+    if is_insider_holding_filing(title):
         return ""
     for clause in re.split(r"…|⋯|\.{2,}|·|,|;|\|", title):
         if not (deterministic_risk.OWN_PATTERN.search(clause) or re.search(r"(?<![가-힣])인카(?![가-힣])", clause)):
@@ -3137,8 +3144,17 @@ def fee_mention_is_background(title: str, description: str) -> bool:
     return not any(_fee_clause_material(s, headline=False) for s in _SENTENCE_SPLIT.split(description))
 
 
+# 지분 매각(처분)과 전자공시 출처 표기는 제재·감독 행위가 아니다.
+_SHARE_DISPOSAL = re.compile(
+    r"((?:주식|지분|증권|\d\s*만?\s*주)(?:을|를)?\s*(?:각각|모두|전량|일부|전부)?\s*)처분"
+    r"(?!\s*(?:명령|요구|조치|의무)|하(?:라|도록))"
+)
+_DISCLOSURE_SYSTEM = re.compile(r"(?:금융감독원|금감원)\s*(?=전자\s*공시|다트|DART)", re.I)
+
+
 def _tone_text(value: str, strip_fee: bool) -> str:
     value = _IMPROVEMENT_PHRASE.sub(" ", str(value or ""))
+    value = _DISCLOSURE_SYSTEM.sub("", _SHARE_DISPOSAL.sub(r"\1매각", value))
     return _FEE_TERM.sub(" ", value) if strip_fee else value
 
 
@@ -3815,6 +3831,8 @@ def is_preventive_security_article(article: dict) -> bool:
 def is_investment_downgrade_article(article: dict) -> bool:
     if not is_own_article(article):
         return False
+    if is_insider_holding_filing(article.get("title", "")):
+        return False
     text = article.get("title", "") + " " + article.get("description", "")
     has_market_context = any(word in text for word in INVESTMENT_DOWNGRADE_CONTEXT_WORDS)
     has_downgrade_signal = any(word in text for word in INVESTMENT_DOWNGRADE_WORDS)
@@ -3823,6 +3841,8 @@ def is_investment_downgrade_article(article: dict) -> bool:
 
 def is_stock_decline_article(article: dict) -> bool:
     if not is_own_article(article):
+        return False
+    if is_insider_holding_filing(article.get("title", "")):
         return False
     text = article.get("title", "") + " " + article.get("description", "")
     has_market_context = any(word in text for word in STOCK_DECLINE_CONTEXT_WORDS)
