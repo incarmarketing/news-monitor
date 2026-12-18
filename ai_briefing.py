@@ -840,9 +840,11 @@ def edition_story_view(row: dict) -> dict:
             "source": report_source_label(row), "own": own,
             "own_negative": edition_own_negative(row),
             "category": EDITION_CATEGORY_LABELS.get(classification_normalizer.article_category(row), "기타"),
-            "tone": shown_tone}
+            "tone": shown_tone, "caution_tone": TONE_LABELS.get(tone, "") if tone in {"negative", "caution"} else ""}
 
 
+EDITION_CHECK_MIN = 5
+EDITION_CARD_MAX = 8
 EDITION_GROUPS = (("정책", "정책·감독"), ("보험", "보험업계"), ("GA", "GA업계"))
 EDITION_WEEKDAYS = "월화수목금토일"
 
@@ -851,6 +853,12 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     """Order stories company → needs-check → industry and derive every number the edition shows."""
     own = [story for story in stories if story.get("own")]
     check = [story for story in stories if not story.get("own") and story.get("tone")]
+    # 제목에 위험 신호가 있는 기사가 적으면 나머지 주의 기사로 최소 EDITION_CHECK_MIN건까지 채운다(보도 순서 유지).
+    if len(check) < EDITION_CHECK_MIN:
+        extra = [story for story in stories if not story.get("own") and not story.get("tone") and story.get("caution_tone")]
+        for story in extra[:EDITION_CHECK_MIN - len(check)]:
+            story["tone"] = story["caution_tone"]
+        check = [story for story in stories if not story.get("own") and story.get("tone")]
     rest = [story for story in stories if story not in own and story not in check]
     labels = dict(EDITION_GROUPS)
     groups = [(name, [story for story in rest if story.get("category") == key]) for key, name in EDITION_GROUPS]
@@ -859,7 +867,8 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     rest = [story for _, rows in groups for story in rows]
     ordered = own + check + rest
     # A quiet edition still shows its leading industry stories on the card instead of an empty list.
-    cover_count = min(len(own) + len(check), 4) or min(len(rest), 4)
+    # 카드만 봐도 알 수 있게: 당사 보도 + 확인 필요 기사를 최대 EDITION_CARD_MAX건까지 카드에 싣는다.
+    cover_count = min(len(own) + len(check), EDITION_CARD_MAX) or min(len(rest), 4)
     for index, story in enumerate(ordered, 1):
         story["no"], story["cover"] = index, index <= cover_count
         story["extra"] = len(story.get("same_story") or []) + len(story.get("same_topic") or [])
@@ -972,7 +981,9 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
                 if not _SOURCE_INSURANCE_FACT.search(lead) or analyzer.is_incidental_insurance_mention_noise_article(article):
                     continue
         tier = 0 if edition_own_negative(article) else 1 if own else 2 if title_scope else 3
-        rank = (tier, not (own and tone in {"negative", "caution"}) and not edition_caution(article),
+        flagged = (own and tone in {"negative", "caution"}) or edition_caution(article)
+        # 확인 필요 기사를 최소 건수 채울 수 있도록 나머지 주의 기사도 일반 기사보다 앞에 둔다.
+        rank = (tier, 0 if flagged else 1 if tone in {"negative", "caution"} else 2,
                 own and not _COMPANY_LEAD.match(title),
                 not own and category != "regulation",
                 article.get("_report_id") not in refs, -int(article.get("_score") or 0))

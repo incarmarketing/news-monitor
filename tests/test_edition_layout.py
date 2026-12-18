@@ -91,5 +91,30 @@ class EditionLayoutTests(unittest.TestCase):
         self.assertEqual(failed[0]["title"], row["title"])
 
 
+class CheckMinimumTests(unittest.TestCase):
+    def test_check_list_fills_to_five_with_other_caution_stories_and_card_shows_them(self):
+        def story(title, tone="", caution="", own=False, category="정책"):
+            return {"title": title, "tone": tone, "caution_tone": caution, "own": own, "category": category,
+                    "link": "https://example.invalid/" + title, "source": "테스트"}
+        stories = [story("당사 기사", "중립", own=True, category="당사"),
+                   story("제재 기사", "주의", "주의"),
+                   story("수수료 한도 강화", "", "주의"), story("감독 규정 개정", "", "주의"),
+                   story("일반 기사 1"), story("시장 분석", "", "주의"), story("일반 기사 2"),
+                   story("배당 규제", "", "주의"), story("결산 기사", "", "주의")]
+        layout = ai_briefing.edition_layout(stories, {}, {"slot": "13", "edition_date": "2026-12-18"})
+        self.assertEqual([s["title"] for s in layout["check"]],
+                         ["제재 기사", "수수료 한도 강화", "감독 규정 개정", "시장 분석", "배당 규제"])
+        self.assertTrue(all(s["tone"] == "주의" for s in layout["check"]))
+        self.assertEqual(layout["cover_count"], 6)
+        self.assertIn("결산 기사", [s["title"] for s in layout["rest"]])
+
+    def test_good_supervisory_evaluation_is_not_caution(self):
+        import analyzer
+        self.assertFalse(analyzer.should_mark_caution({"title": "DB생명, 금감원 소비자보호 평가 2회 연속 '양호'", "description": ""},
+                                                      "regulation", 0, 3))
+        self.assertTrue(analyzer.should_mark_caution({"title": "금감원 소비자보호 실태평가 결과 미흡 3곳", "description": ""},
+                                                     "regulation", 0, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

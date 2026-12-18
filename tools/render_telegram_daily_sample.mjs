@@ -80,7 +80,7 @@ try {
     const rows = [...el.querySelectorAll("[data-story]")].filter(row => row.getClientRects().length);
     const period = el.classList.contains("period-cover");
     if ([...document.fonts].some(f => f.status === "error") || el.scrollWidth > el.clientWidth ||
-        rows.length !== Number(el.dataset.coverCount) || rows.length > (period ? 3 : 4) ||
+        rows.length !== Number(el.dataset.coverCount) || rows.length > (period ? 3 : 8) ||
         [...el.querySelectorAll(".serial")].some(s => s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) + 1) ||
         rows.some((row, i) => Number(row.dataset.story) !== i + 1 || !row.querySelector(period ? "strong" : ".headline")?.textContent.trim()) ||
         (!rows.length && !el.querySelector(".empty"))) throw new Error("Invalid report cover");

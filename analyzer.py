@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-17-r87"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-18-r88"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -3279,9 +3279,18 @@ def analyze_tone(article: dict) -> str:
     return "neutral"
 
 
+_GOOD_EVALUATION = re.compile(
+    r"(?:평가|실태\s*평가|등급|검사\s*결과)\S{0,12}\s*(?:\S+\s*){0,3}?['‘’\"“”]?"
+    r"(?:양호|우수|최우수|1\s*등급|A\s*등급|최고\s*등급|만점|합격)"
+)
+
+
 def should_mark_caution(article: dict, category: str, severe_score: int, caution_score: int) -> bool:
     text = article.get("title", "") + " " + article.get("description", "")
     if is_preventive_security_article(article):
+        return False
+    # 감독당국 평가에서 좋은 등급을 받은 기사는 감독기관 이름이 나와도 주의가 아니다.
+    if severe_score == 0 and _GOOD_EVALUATION.search(article.get("title", "")):
         return False
     if is_relief_support_article(article):
         return False
