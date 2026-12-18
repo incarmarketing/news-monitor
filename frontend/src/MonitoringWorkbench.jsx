@@ -71,6 +71,12 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
   };
   const apply = (event) => { event?.preventDefault(); onApply(); setDatesOpen(false); if (datesOpen) dateTrigger.current?.focus({ preventScroll: true }); };
   const toggleDates = event => { dateTrigger.current = event.currentTarget; setDatesOpen(value => !value); };
+  const goToPage = (next, size = pageSize) => {
+    setPage(next);
+    setPageSize(size);
+    setExpanded(null);
+    if (phone) categoryTabs.current?.scrollIntoView({ block: "start", inline: "nearest" });
+  };
   const reset = () => { onReset(); setDatesOpen(false); setSelected(new Set()); setPage(1); setExpanded(null); };
   const clearScope = () => {
     reset();
@@ -149,7 +155,15 @@ export default function MonitoringWorkbench({ rows, exportRows, categoryCounts, 
         </table>
         {!pageRows.length && <div className="monitor-empty" role="status"><Search/><strong>{isUpdating ? "기사를 불러오고 있습니다." : "검색 조건에 맞는 기사가 없습니다."}</strong>{!isUpdating && <button className="monitor-command" type="button" onClick={reset}><RotateCcw/>초기화</button>}</div>}
       </div>
-      <footer className="monitor-pagination"><span>{paginated.first} - {paginated.last} / {rows.length.toLocaleString("ko-KR")}{filters.viewMode === "related" ? "개 묶음" : "건"}</span><nav aria-label="기사 페이지"><button type="button" className="monitor-icon" aria-label="이전 페이지" disabled={paginated.current === 1} onClick={() => { setPage(paginated.current - 1); setExpanded(null); }}><ChevronLeft/></button>{pageNumbers.map(n => <button key={n} type="button" aria-label={`${n}페이지`} aria-current={paginated.current === n ? "page" : undefined} onClick={() => { setPage(n); setExpanded(null); }}>{n}</button>)}<button type="button" className="monitor-icon" aria-label="다음 페이지" disabled={paginated.current === paginated.pages} onClick={() => { setPage(paginated.current + 1); setExpanded(null); }}><ChevronRight/></button></nav><AppSelect aria-label="페이지당 기사 수" value={pageSize} onChange={event => setPageSize(Number(event.target.value))}>{[10, 20, 50].map(n => <option key={n} value={n}>{n}개씩 보기</option>)}</AppSelect></footer>
+      <footer className="monitor-pagination">
+        <span>{paginated.first} - {paginated.last} / {rows.length.toLocaleString("ko-KR")}{filters.viewMode === "related" ? "개 묶음" : "건"}</span>
+        <nav aria-label="기사 페이지">
+          <button type="button" className="monitor-icon" aria-label="이전 페이지" disabled={paginated.current === 1} onClick={() => goToPage(paginated.current - 1)}><ChevronLeft/></button>
+          {pageNumbers.map(n => <button key={n} type="button" aria-label={`${n}페이지`} aria-current={paginated.current === n ? "page" : undefined} onClick={() => goToPage(n)}>{n}</button>)}
+          <button type="button" className="monitor-icon" aria-label="다음 페이지" disabled={paginated.current === paginated.pages} onClick={() => goToPage(paginated.current + 1)}><ChevronRight/></button>
+        </nav>
+        <AppSelect aria-label="페이지당 기사 수" value={pageSize} onChange={event => goToPage(1, Number(event.target.value))}>{[10, 20, 50].map(n => <option key={n} value={n}>{n}개씩 보기</option>)}</AppSelect>
+      </footer>
     </section>
   </main>;
 }

@@ -71,13 +71,19 @@ try {
     const menu = page.getByRole("button", { name: "더보기", exact: true });
     await menu.click();
     const sheet = page.getByRole("dialog", { name: "더보기" });
+    await sheet.waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden", "menu must lock background scroll");
     assert.deepEqual(await sheet.locator("[data-mobile-section]").evaluateAll(nodes => nodes.map(n => n.dataset.mobileSection).sort()), ["regulators", "reports", "scraps", "stocks"]);
     assert.ok(await sheet.getByRole("button", { name: "닫기" }).isVisible());
     assert.equal(await sheet.getByRole("button", { name: /운영\s*관리/ }).count(), 0);
     await page.keyboard.press("Escape");
     await page.locator('.mobile-more-trigger[aria-expanded="false"]').waitFor();
     assert.equal(await menu.getAttribute("aria-expanded"), "false");
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden", "menu left the page locked");
     for (const { id } of sections) {
+      // The dock stays visible even when the previous workspace is scrolled to the bottom.
+      const moving = await page.locator(".app-shell").getAttribute("data-active-section") !== id;
+      if (moving) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await navigateSection(page, id);
       const main = page.locator(`.app-shell[data-active-section="${id}"] main.workspace:visible:not(.workspace-loading)`).first();
       const folder = main.locator("[data-mobile-folder]:visible").first();
@@ -100,6 +106,14 @@ try {
       }, id);
       const metrics = await sample.jsonValue();
       await sample.dispose();
+      if (moving) assert.equal(await page.evaluate(() => scrollY), 0, id + " inherited the previous page offset");
+      const scrollTraps = await main.evaluate(root => [...root.querySelectorAll("*")].filter(node => {
+        if (!node.clientHeight || node.closest("dialog,textarea,[role=listbox]")) return false;
+        const style = getComputedStyle(node);
+        return /^(auto|scroll)$/.test(style.overflowY) &&
+          (node.scrollHeight > node.clientHeight + 1 || style.overscrollBehaviorY !== "auto");
+      }).map(node => node.className || node.tagName));
+      assert.deepEqual(scrollTraps, [], id + " contains a nested vertical scroller: " + scrollTraps.join(", "));
       assert.equal(metrics.color, indigo, id);
       assert.equal(metrics.tab, indigo, id + " tab");
       assert.equal(metrics.marker, "rgb(255, 222, 0)", id + " marker");
@@ -169,6 +183,7 @@ try {
     await navigateSection(page, "overview");
     await page.locator("main.workspace:visible .mobile-action-strip").first().click();
     await page.locator('.app-shell[data-active-section="reports"] .newspaper-report-sheet.daily:visible').waitFor();
+    assert.equal(await page.evaluate(() => scrollY), 0, "home report shortcut inherited its scroll offset");
     if (width === 390) {
       await page.emulateMedia({ media: "print" });
       const printed = await page.locator('.report-workspace .newspaper-masthead').first().evaluate(el => getComputedStyle(el).backgroundColor);

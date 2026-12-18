@@ -4,6 +4,9 @@
 .clipping-filter-folder { display: contents; }
 
 @media screen and (max-width: 760px) {
+  html:has(.mobile-menu-sheet[open], .desk-dialog[open], .modal-backdrop) { overflow: hidden; }
+  .mobile-menu-sheet, .desk-dialog, .modal-backdrop { overscroll-behavior-y: contain; }
+  .modal-backdrop { overflow-y: auto; align-items: safe center; }
   .app-shell {
     --mobile-folder: #27398C;
     --folder-text: #fff;

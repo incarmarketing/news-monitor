@@ -50,6 +50,12 @@ async function checkPhoneMediaScroll(page, ready) {
 
   await page.locator('[data-section="monitoring"]').click();
   await page.locator(".monitoring-workspace:visible .monitor-table-scroll").waitFor();
+  assert.equal(await page.evaluate(() => scrollY), 0, "monitoring inherited the keyword scroll offset");
+  const nextPage = page.getByRole("button", { name: "다음 페이지", exact: true });
+  await nextPage.tap();
+  await page.locator('.monitor-pagination [aria-label="2페이지"][aria-current="page"]').waitFor();
+  const article = await page.locator(".monitor-article-row").first().boundingBox();
+  assert.ok(article.y >= 0 && article.y + article.height < page.viewportSize().height, "the first article of page 2 is off screen");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   assert.ok(await page.evaluate(() => scrollY > 0), "monitoring needs a nonzero scroll offset");
   await page.locator('[data-section="media"]').click();

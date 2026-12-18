@@ -531,7 +531,7 @@ function App() {
 
   // Phone tabs share the document scroller, including the lazy route placeholder.
   React.useLayoutEffect(() => {
-    if (activeSection === "media" && window.matchMedia(PHONE_VIEWPORT).matches) {
+    if (window.matchMedia(PHONE_VIEWPORT).matches) {
       window.scrollTo(0, 0);
     }
   }, [activeSection]);
