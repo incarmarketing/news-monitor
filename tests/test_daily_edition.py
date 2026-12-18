@@ -83,7 +83,7 @@ class DailyEditionTests(unittest.TestCase):
         # Industry stories are grouped by field, so the policy story leads its 정책·감독 group.
         self.assertIn(policy["link"], [link for _, link in parsed.report])
         self.assertNotIn(unrelated["link"], html)
-        self.assertEqual(parsed.stories, parsed.report[:4])
+        self.assertEqual(parsed.stories, parsed.report[:5])
 
     def test_archive_identity_aliases_and_reviewed_order_are_in_the_actual_cover(self):
         own = row("original", "인카금융서비스, 신계약 확대 실적 발표", "own", pub_date="2026-12-11T10:25:00+09:00")
@@ -121,7 +121,7 @@ class DailyEditionTests(unittest.TestCase):
                 html = ai_briefing.build_html_report("", articles, {}, None)
                 parsed = CoverLinks(html)
                 self.assertEqual(len(parsed.report), min(n, 12))
-                self.assertEqual(parsed.stories, parsed.report[:4])
+                self.assertEqual(parsed.stories, parsed.report[:5])
                 self.assertNotIn("<details", html)
                 self.assertEqual(html.count("data-kpi="), 5)
                 for heading in ("일일 언론 브리핑", "분야별 기사량", "확인 필요 기사"):

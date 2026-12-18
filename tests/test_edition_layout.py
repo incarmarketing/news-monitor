@@ -45,15 +45,16 @@ class EditionLayoutTests(unittest.TestCase):
         layout = ai_briefing.edition_layout(stories, metrics, {"slot": "13", "edition_date": "2026-12-15",
                                                                "label": "당일 08:00~13:00"})
         self.assertEqual([story["title"] for story in layout["own"] + layout["check"] + layout["rest"]],
-                         ["인카금융서비스, 설계사 교육 확대", "금감원, 보험사기 특별신고 155건 접수", "보험 제도 개편", "GA 소식"])
+                         ["인카금융서비스, 설계사 교육 확대", "금감원, 보험사기 특별신고 155건 접수", "GA 소식", "보험 제도 개편"])
         self.assertEqual([story["no"] for story in layout["own"] + layout["check"] + layout["rest"]], [1, 2, 3, 4])
-        self.assertEqual(layout["cover_count"], 2)
+        # 확인 필요가 5건이 안 돼 중립 기사로 채우므로 네 건 모두 카드에 오른다.
+        self.assertEqual(layout["cover_count"], 4)
         self.assertEqual(dict((key, count) for key, _, count in layout["chips"]),
                          {"own": 3, "pos": 2, "neu": 0, "neg": 0, "chk": 2})
         self.assertEqual(layout["title"], "12월 15일 13시 브리핑")
         self.assertEqual(layout["sent"], "2026.12.15(화) 13:00")
         self.assertEqual(layout["window_short"], "08:00~13:00")
-        self.assertEqual(layout["industry"], [("정책·감독", 1), ("보험업계", 0), ("GA업계", 1)])
+        self.assertEqual(layout["industry"], [("정책·감독", 0), ("보험업계", 0), ("GA업계", 0)])
 
     def test_archive_rebuild_never_fetches_publisher_pages(self):
         from datetime import datetime, timedelta
@@ -69,12 +70,14 @@ class EditionLayoutTests(unittest.TestCase):
         finally:
             os.environ["REPORT_RESTORE_HEADLINES"] = "false"
 
-    def test_quiet_edition_puts_leading_industry_stories_on_the_card(self):
+    def test_quiet_edition_fills_the_check_list_with_leading_neutral_stories(self):
         stories = [ai_briefing.edition_story_view(article(f"보험 제도 개편 {i}", tone="neutral")) for i in range(6)]
         layout = ai_briefing.edition_layout(stories, {}, {"slot": "08", "edition_date": "2026-12-15"})
-        self.assertTrue(layout["rest_on_card"])
-        self.assertEqual(layout["cover_count"], 4)
-        self.assertEqual([story["cover"] for story in layout["rest"]], [True] * 4 + [False] * 2)
+        self.assertFalse(layout["rest_on_card"])
+        self.assertEqual([story["title"] for story in layout["check"]], [f"보험 제도 개편 {i}" for i in range(5)])
+        self.assertEqual({story["tone"] for story in layout["check"]}, {"중립"})
+        self.assertEqual(layout["cover_count"], 5)
+        self.assertEqual([story["cover"] for story in layout["rest"]], [False])
 
     def test_cut_headline_is_restored_only_from_the_publisher_page(self):
         row = article("[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투...", link="https://www.fins.co.kr/news/articleView.html?idxno=1",
@@ -107,6 +110,18 @@ class CheckMinimumTests(unittest.TestCase):
         self.assertTrue(all(s["tone"] == "주의" for s in layout["check"]))
         self.assertEqual(layout["cover_count"], 6)
         self.assertIn("결산 기사", [s["title"] for s in layout["rest"]])
+
+    def test_check_list_uses_neutral_stories_when_caution_runs_out(self):
+        def story(title, tone="", caution=""):
+            return {"title": title, "tone": tone, "caution_tone": caution, "own": False, "category": "보험",
+                    "link": "https://example.invalid/" + title, "source": "테스트"}
+        stories = [story("제재 기사", "주의", "주의"), story("일반 1"), story("주의 기사", "", "주의"), story("일반 2"),
+                   story("일반 3"), story("일반 4")]
+        layout = ai_briefing.edition_layout(stories, {}, {"slot": "13", "edition_date": "2026-12-18"})
+        self.assertEqual([(s["title"], s["tone"]) for s in layout["check"]],
+                         [("제재 기사", "주의"), ("주의 기사", "주의"), ("일반 1", "중립"), ("일반 2", "중립"), ("일반 3", "중립")])
+        self.assertEqual(layout["cover_count"], 5)
+        self.assertEqual([s["title"] for s in layout["rest"]], ["일반 4"])
 
     def test_good_supervisory_evaluation_is_not_caution(self):
         import analyzer

@@ -853,12 +853,16 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     """Order stories company → needs-check → industry and derive every number the edition shows."""
     own = [story for story in stories if story.get("own")]
     check = [story for story in stories if not story.get("own") and story.get("tone")]
-    # 제목에 위험 신호가 있는 기사가 적으면 나머지 주의 기사로 최소 EDITION_CHECK_MIN건까지 채운다(보도 순서 유지).
-    if len(check) < EDITION_CHECK_MIN:
-        extra = [story for story in stories if not story.get("own") and not story.get("tone") and story.get("caution_tone")]
-        for story in extra[:EDITION_CHECK_MIN - len(check)]:
-            story["tone"] = story["caution_tone"]
-        check = [story for story in stories if not story.get("own") and story.get("tone")]
+    # 제목에 위험 신호가 있는 기사가 EDITION_CHECK_MIN건이 안 되면 다른 주의 기사, 그래도 부족하면
+    # 중립 기사로 채운다(각각 보도 순서 유지, 위험 기사 → 주의 → 중립 순).
+    for fill_tone in ("caution", "neutral"):
+        if len(check) >= EDITION_CHECK_MIN:
+            break
+        pool = [story for story in stories if not story.get("own") and story not in check
+                and (bool(story.get("caution_tone")) if fill_tone == "caution" else not story.get("caution_tone"))]
+        for story in pool[:EDITION_CHECK_MIN - len(check)]:
+            story["tone"] = story["caution_tone"] if fill_tone == "caution" else "중립"
+            check.append(story)
     rest = [story for story in stories if story not in own and story not in check]
     labels = dict(EDITION_GROUPS)
     groups = [(name, [story for story in rest if story.get("category") == key]) for key, name in EDITION_GROUPS]
@@ -877,7 +881,7 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     own_count = int(by_category.get("own") or 0)
     chips = [("own", "당사", own_count), ("pos", "긍정", int(tone.get("positive") or 0)),
              ("neu", "중립", int(tone.get("neutral") or 0)), ("neg", "부정", int(metrics.get("own_negative") or 0)),
-             ("chk", "주의", len(check) + int(tone.get("caution") or 0))]
+             ("chk", "주의", sum(story.get("tone") != "중립" for story in check) + int(tone.get("caution") or 0))]
     fields = [("당사", own_count, "own"), ("정책·감독", int(by_category.get("regulation") or 0), "reg"),
               ("보험업계", int(by_category.get("industry") or 0), "ins"), ("GA업계", int(by_category.get("competitor") or 0), "ga")]
     if by_category.get("sponsorship"):
