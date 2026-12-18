@@ -191,6 +191,7 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
   const retained = presented?.start === effectiveRange.start && presented?.end === effectiveRange.end;
   const visibleLoading = !retained && loadingRange;
   const visibleIssuesLoading = !retained && issuesLoading;
+  const detailLoading = visibleLoading || (phone && visibleIssuesLoading);
   const blockingError = retained ? "" : analysisError;
   const displayedArticles = retained ? presented.articles : deferredAnalysisArticles;
   // Publish a complete refresh atomically; never replace a usable view with intermediate work.
@@ -250,10 +251,10 @@ export default function MediaAnalysis({ data, onOpenMonitoring, operations, help
         <div className="media-keywords">
           <div className="newsroom-content-tabs" role="tablist" aria-label="기사량 집계 기준"><button type="button" role="tab" id="media-keywords-tab" aria-controls="media-detail-panel" aria-selected={detailTab === "keywords"} onClick={() => setDetailTab("keywords")}>주요 키워드</button><button type="button" role="tab" id="media-publishers-tab" aria-controls="media-detail-panel" aria-selected={detailTab === "publishers"} onClick={() => setDetailTab("publishers")}>언론사별 보도량</button></div>
           <div className="media-keyword-content" id="media-detail-panel" role="tabpanel" aria-labelledby={`media-${detailTab}-tab`}>
-          {detailTab === "keywords" ? visibleLoading ? <MediaSkeleton kind="keywords" /> : <div className="media-keyword-bars">
+          {detailTab === "keywords" ? detailLoading ? <MediaSkeleton kind="keywords" /> : <div className="media-keyword-bars">
             {keywordRows.filter(row => Number(row.value) > 0).slice(0, 10).map(row => <button type="button" key={row.keyword || row.name} onClick={() => openPeriodMonitoring({ query: row.keyword || row.name })}><b>{row.name}</b><span><i style={{ width: `${Math.max(1, Number(row.value) / maxKeywordCount * 100)}%` }} /></span><strong>{Number(row.value).toLocaleString("ko-KR")}건</strong></button>)}
             {!keywordRows.some(row => Number(row.value) > 0) && <p className="empty-list-note">{blockingError ? "선택 기간 조회를 완료하지 못했습니다." : "해당 기간의 키워드 기사가 없습니다."}</p>}
-          </div> : visibleLoading ? <MediaSkeleton kind="publishers" /> : blockingError ? <p className="empty-list-note">선택 기간 조회를 완료하지 못했습니다.</p> : <PressInfluence rows={mediaSummaryData.pressInfluence} onOpenMonitoring={openPeriodMonitoring} />}
+          </div> : detailLoading ? <MediaSkeleton kind="publishers" /> : blockingError ? <p className="empty-list-note">선택 기간 조회를 완료하지 못했습니다.</p> : <PressInfluence rows={mediaSummaryData.pressInfluence} onOpenMonitoring={openPeriodMonitoring} />}
           </div>
         </div>
         {!phone && issuePanel}

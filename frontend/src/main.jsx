@@ -94,7 +94,7 @@ import { toneChartSeries, tonePanelStats } from "./toneTrendModel.js";
 import { loadMediaArticleRange } from "./mediaRange.js";
 import { useWorkspaceState, useWorkspaceScroll } from "./workspaceState.js";
 import { MobileFacts, MobileMore, MobileNavIcon, MobileVolumeChart } from "./MobileNewsroom.jsx";
-import { usePhoneViewport } from "./phoneViewport.js";
+import { PHONE_VIEWPORT, usePhoneViewport } from "./phoneViewport.js";
 import "./mobile-newsroom.css";
 
 const loadManagement = () => import("./Management");
@@ -528,6 +528,13 @@ function App() {
     window.addEventListener("news-monitor:login-required", openLogin);
     return () => window.removeEventListener("news-monitor:login-required", openLogin);
   }, []);
+
+  // Phone tabs share the document scroller, including the lazy route placeholder.
+  React.useLayoutEffect(() => {
+    if (activeSection === "media" && window.matchMedia(PHONE_VIEWPORT).matches) {
+      window.scrollTo(0, 0);
+    }
+  }, [activeSection]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

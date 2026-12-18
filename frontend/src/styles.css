@@ -657,7 +657,7 @@ label > span { color: var(--muted); font-size: 14px; }
   .media-intel-board .dashboard-chart-label, .media-intel-board .dashboard-chart-y-label { font-size: 12px; }
   .media-intel-board { grid-template-columns: minmax(0, 1fr); }
   .media-intel-board > .media-keywords, .media-intel-board > .media-issues { grid-column: auto; border: 0; padding-inline: 0; }
-  .media-keyword-content { height: 360px; padding-right: 0; }
+  .media-keyword-content { height: auto; padding-right: 0; overflow: visible; scrollbar-gutter: auto; overscroll-behavior: auto; }
   .media-intel-board > .media-main-trend { min-height: 300px; }
   .media-intel-board .tone-trend { height: 400px; }
   .tone-panel > header > span { gap: 4px; }

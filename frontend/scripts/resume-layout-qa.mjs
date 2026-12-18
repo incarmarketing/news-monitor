@@ -17,10 +17,52 @@ const articles = Array.from({ length: 52 }, (_, index) => ({
   pub_date: new Date(now - index * 60000).toISOString(), report_date: today,
   link: `https://example.com/resume/${index}`, summary: "보험대리점 수수료 개편에 따른 보험설계사의 영업 관리 변화를 확인한다.",
 }));
-articles.push(...["교육센터 개소", "마이데이터 업무협약 체결", "사회공헌 후원금 전달", "설계사 전문교육 시행", "보험 비교 서비스 출시"].map((title, index) => ({
+articles[0].summary += " 생명보험 손해보험 보험상품 금융당국 수수료 규제 GA 정착지원금 메가금융서비스 글로벌금융판매";
+articles.push(...["교육센터 개소", "마이데이터 업무협약 체결", "사회공헌 후원금 전달", "설계사 전문교육 시행", "보험 비교 서비스 출시", "기업설명회 개최", "브랜드평판 1위"].map((title, index) => ({
   ...articles[index], article_hash: `resume-own-${index}`, title: `인카금융서비스 ${title}`,
   category: "own", own_mentioned: true, tone: "positive", summary: `인카금융서비스 ${title}`, link: `https://example.com/resume/own-${index}`,
 })));
+async function checkPhoneMediaScroll(page, ready) {
+  const stories = page.locator(".media-issue-entry");
+  const headlines = stories.locator(".media-issue-headline");
+  const firstPage = await headlines.allTextContents();
+  assert.equal(firstPage.length, 6, "the first six issues require no interaction");
+  const detail = page.locator(".media-keyword-content");
+  assert.equal(await detail.evaluate(el => getComputedStyle(el).overflowY), "visible");
+  const keyword = detail.locator("button").first();
+  await keyword.evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.6));
+  const session = await page.context().newCDPSession(page);
+  try {
+    for (const direction of [-1, 1]) {
+      const box = await keyword.boundingBox();
+      const start = await page.evaluate(() => scrollY);
+      const touch = (type, offset) => session.send("Input.dispatchTouchEvent", {
+        type, touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width / 2, y: box.y + box.height / 2 + offset }],
+      });
+      await touch("touchStart", 0);
+      for (let i = 1; i <= 6; i++) await touch("touchMove", direction * i * 15);
+      await touch("touchEnd", 0);
+      await page.waitForFunction(({ start, direction }) => (start - scrollY) * direction > 20, { start, direction });
+    }
+  } finally {
+    await session.detach();
+  }
+
+  await page.locator('[data-section="monitoring"]').click();
+  await page.locator(".monitoring-workspace:visible .monitor-table-scroll").waitFor();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  assert.ok(await page.evaluate(() => scrollY > 0), "monitoring needs a nonzero scroll offset");
+  await page.locator('[data-section="media"]').click();
+  await ready();
+  assert.equal(await page.evaluate(() => scrollY), 0, "media inherited the previous tab's scroll offset");
+  assert.deepEqual(await headlines.allTextContents(), firstPage);
+  const first = await stories.first().boundingBox();
+  assert.ok(first.y >= 0 && first.y + first.height < page.viewportSize().height);
+  await page.locator(".media-issues-more").click();
+  await stories.nth(firstPage.length).waitFor();
+  assert.deepEqual((await headlines.allTextContents()).slice(0, firstPage.length), firstPage);
+}
+
 await fs.mkdir(out, { recursive: true });
 const result = { rounds: [], errors: [], blockedWrites: [], counts: { changes: 0, snapshot: 0, range: 0 } };
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
@@ -28,7 +70,7 @@ let currentPage;
 try {
   for (const [width, height] of [[1440, 900], [1366, 768], [390, 844]]) {
     let revision = 1, rangeFails = false;
-    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width <= 760, reducedMotion: "reduce" });
     await context.addInitScript(({ now }) => {
       let visible = true, offset = 0;
       const NativeDate = Date, started = performance.now();
@@ -80,6 +122,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
     };
     await ready();
+    if (width <= 760 && !observeOnly) await checkPhoneMediaScroll(page, ready);
     await page.getByRole("button", { name: "90일", exact: true }).click(); await ready();
     if (width <= 760) await page.getByRole("button", { name: "기간 직접 선택" }).click();
     await page.getByRole("tab", { name: "언론사별 보도량" }).click();
