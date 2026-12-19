@@ -1,6 +1,6 @@
 {
   "status": "credit_depleted",
   "model": "gemini-2.5-pro",
-  "captured_at": "2026-12-18T04:00:36.260867+00:00",
+  "captured_at": "2026-12-19T09:00:21.804477+00:00",
   "error": "429 Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay."
 }
