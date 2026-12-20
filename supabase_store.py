@@ -1241,7 +1241,8 @@ def load_daily_observations(start: datetime, end: datetime) -> list[dict]:
     since = quote(start.isoformat(), safe="")
     until = quote(end.isoformat(), safe="")
     fields = ("title,link,source,keyword,description:raw->>description,pub_date,source_published_at,discovered_at,"
-              "portal:raw->>portal,keyword_category:raw->>keyword_category,storage_policy:raw->>storage_policy,"
+              "portal:raw->>portal,_original_url:raw->>_original_url,"
+              "keyword_category:raw->>keyword_category,storage_policy:raw->>storage_policy,"
               "articleAliases:raw->articleAliases")
     return request("GET", f"news_articles?select={fields}&report_slot=in.(watch,live)"
                    f"&pub_date=gte.{since}&pub_date=lt.{until}&discovered_at=gte.{since}&discovered_at=lt.{until}"
@@ -1280,6 +1281,28 @@ def load_recent_negative_articles(minutes_back: int, limit: int = 20) -> list[di
         if len(page) < limit:
             return rows
     raise RuntimeError("Watch candidate page limit reached")
+
+
+def load_publisher_history(articles: list[dict], since: datetime) -> list[dict]:
+    """Check unresolved RSS titles in batches, without fetching article bodies."""
+    if not articles or not is_enabled():
+        return []
+    keys = sorted({article_alert_identity(row) for row in articles} - {""})
+    history = []
+    try:
+        for offset in range(0, len(keys), 8):
+            encoded = quote(",".join(keys[offset:offset + 8]), safe=",")
+            rows = request("GET", "news_articles?select=source,title,link,pub_date,source_published_at,discovered_at"
+                           f"&alert_identity=in.({encoded})&pub_date=gte.{quote(since.isoformat(), safe='')}"
+                           "&raw->>_duplicate_of=is.null&limit=100", timeout=(2, 4)).json()
+            if not isinstance(rows, list) or len(rows) >= 100:
+                # A partial history cannot establish a unique original.
+                return []
+            history.extend(rows)
+    except (requests.RequestException, ValueError) as exc:
+        print(f"Publisher history unavailable ({type(exc).__name__}); keeping unresolved articles.")
+        return []
+    return history
 
 
 def load_article_observation_index(articles: list[dict], chunk_size: int = 40) -> dict[str, dict]:

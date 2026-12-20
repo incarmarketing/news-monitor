@@ -29,7 +29,8 @@ import publisher_identity
 import article_body
 from article_quality import is_non_article_result, is_media_url, is_fragment_title
 from article_aliases import (canonical_article_link, canonicalize_collected_article,
-                             collapse_portal_article_aliases, portal_duplicate_key, verified_full_headline)
+                             collapse_portal_article_aliases, portal_duplicate_key, publication_timestamp,
+                             replay_headline, verified_full_headline)
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -407,7 +408,7 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
         articles = reconcile_daily_articles(articles, window, observed)
     else:
         articles = apply_collection_window_filter(articles, window)
-        articles = supabase_store.resolve_stored_article_aliases(articles)
+        articles = resolve_collected_articles(articles, not_before=window["start"])
     enrich_sensitive_article_bodies(articles)
     after_window = len(articles)
 
@@ -1621,6 +1622,48 @@ def _observed_article(row: dict) -> dict:
     return article
 
 
+def resolve_collected_articles(articles: list[dict], *, not_before: datetime | None = None) -> list[dict]:
+    """Reject old Google re-indexes without merging or rewriting the historical article."""
+    rows = supabase_store.resolve_stored_article_aliases(articles)
+    # A registered alias can resolve to an old publisher record after the initial time check.
+    if not_before is not None:
+        rows = [r for r in rows if not r.get("_portal_link")
+                or (publication_timestamp(r) or not_before) >= not_before]
+    candidates = []
+    for row in rows:
+        if publisher_identity.host_of(row.get("link")) not in {"news.google.com", "news.google.co.kr"}:
+            continue
+        if row.get("_original_pub_date") or row.get("source_published_at"):
+            continue
+        if key := replay_headline(row):
+            candidates.append((row, key, publication_timestamp(row)))
+    if not candidates:
+        return rows
+    since = min(feed for _, _, feed in candidates) - timedelta(days=30)
+    history = supabase_store.load_publisher_history([r for r, _, _ in candidates], since)
+    if not history:
+        return rows
+    originals = {}
+    for row in [*history, *rows]:
+        if not publisher_identity.is_portal(row.get("link")) and (key := replay_headline(row)):
+            originals.setdefault(key, {})[canonical_article_link(row["link"])] = row
+    stale = set()
+    for row, key, feed in candidates:
+        matches = originals.get(key, {})
+        if len(matches) != 1:
+            continue
+        original = next(iter(matches.values()))
+        target = row.get("_original_url") or row.get("original_url")
+        if target and not publisher_identity.is_portal(target) and canonical_article_link(target) not in matches:
+            continue
+        published = parse_pub_date(original.get("source_published_at") or original.get("pub_date"))
+        discovered = parse_pub_date(original.get("discovered_at"))
+        if published and discovered and max(published, discovered) <= feed - timedelta(hours=24):
+            row["_excluded_reason"] = "google_reexposure_of_stored_original"
+            stale.add(row["link"])
+    return [row for row in rows if row.get("link") not in stale]
+
+
 def reconcile_daily_articles(articles: list[dict], window: dict, observations: list[dict]) -> list[dict]:
     """Supplement a fixed edition without replaying yesterday's lower-ranked stories."""
     start, end = window["start"], window["end"]
@@ -1654,7 +1697,7 @@ def reconcile_daily_articles(articles: list[dict], window: dict, observations: l
     pending = apply_collection_window_filter(pending, {**window, "start": since})
     # Resolving a portal copy may change both the URL and the publication time.
     eligible = []
-    for row in supabase_store.resolve_stored_article_aliases(pending):
+    for row in resolve_collected_articles(pending):
         keys = archiver.collection_keys(row)
         if keys & previous:
             continue

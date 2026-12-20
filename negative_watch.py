@@ -36,7 +36,6 @@ from supabase_store import (
     load_recent_negative_articles,
     notification_already_sent,
     negative_alert_link_already_sent,
-    resolve_stored_article_aliases,
     save_dashboard_articles,
     save_negative_watch_run,
     save_risk_response_drafts,
@@ -488,7 +487,8 @@ def collect_recent_company_news(minutes_back: int, *, started: datetime | None =
             started=started,
         )
     ]
-    articles = resolve_stored_article_aliases(articles)
+    articles = news_collector.resolve_collected_articles(
+        articles, not_before=started - timedelta(minutes=risk_minutes_back))
     news_collector.enrich_sensitive_article_bodies(articles)
     return articles
 

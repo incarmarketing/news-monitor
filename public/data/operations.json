@@ -1094,13 +1094,13 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 93,
-        "total_after_cluster": 58,
+        "total_after_cluster": 56,
         "own_negative": 0,
-        "own_total": 2,
+        "own_total": 1,
         "by_category": {
-          "own": 2,
+          "own": 1,
           "other": 0,
-          "industry": 34,
+          "industry": 33,
           "competitor": 7,
           "regulation": 15,
           "sponsorship": 0
@@ -1108,13 +1108,13 @@
         "by_tone": {
           "caution": 8,
           "exclude": 0,
-          "neutral": 50,
+          "neutral": 48,
           "negative": 0,
           "positive": 0
         },
         "own_by_tone": {
           "caution": 0,
-          "neutral": 2,
+          "neutral": 1,
           "negative": 0,
           "positive": 0
         }
@@ -21006,30 +21006,6 @@
       "status": "new"
     },
     {
-      "id": "f1313162ce04c9102ba32d0f4a613f3fe60fbb859d5ebed1f6f69cc68ef097ff",
-      "date": "2026-12-21",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "인카금융서비스, 심두섭 각자대표 선임…영업 추진·관리 조직 분리 - 전자신문",
-      "link": "https://news.google.com/rss/articles/CBMi1gZBVV95cUxOeUxwMGxlUk03UmdYVE9TVnM3X3NhTk5wSG5fUEpTZkkwUC1yaVdHcDlUS2tSTkxVWWQxa19HUXVnRGE2dk9xZW9RRHctT1JjSDNiT3VhX09FX2NwYXNNc0dYQWpYY2FVaDN3cUlvcXg2eC16aHVHWnNzR3F2Wi1pd005UEVzTVU4MlpJaUxITUhEN3NxV00xUkxLTXVSME9pV3N2Sng1TlNXaHlDdmo1eW5wSmR0SkR6ejI4VkdDUGRyaVY3dDJLamw3VWRYamdHUm8tWno0UWJFZFV6VDl2cTNBT1Q3bW9lWFdTTGtiejN5OW9IbDZCamN6UzJTMEppSldpaElmRzNlaXhHYVY1YXA5WEt4aXJCVVFnZ1loa1RNNFYxeVdMUXl1ZjhKQlpic2psNFBFRVpNX2phQVlaUTJsMWFaX3VIdV9JTTBFT1djbF9fVUFWc2xycEhRb2FNNDBIQ01FX1pXeFR5MkpsVEtscXlsOWJPbVJhVkNmd3VPMUpIRDAteEhSc0NoQl82QUVlUTc5X010ODhrbDhMTE5RSUFGdTZpVlh5bnd4MnJ3TDZlb0E1dTBGekhlUG42dW1USVpjUmJSemE3ZlUxZnQ2UTUzRS1JNXNXOG9SXzhOMlhWU01uZ01CSjdQeUJiSTdwcGJoSFloSWpvME4wSGNSTjQzN2pKNm1CVlJPQS1OSC1ud3YwSTBJcWprSHlDLXUwZU8xcVY4czlEYldOWldVRy01NTcyYjNMNmVRbVRUMVlVR191ZVFpU3gwQ3QwNkd3cmZSTjl1VWwyWHNOZDFRVjVjb3BDSkNHa3pnRU9XemRSU0F2ZnhTQUY2Xy1ycW45M1c4RE1KbDlJQUlhLXdBYkpTSm43WV9Xcnp4d0NuRThQT1FLV0RBbV9UUHEtUlVpUmI5RXk5TlQ3ZUtjMnI5bGg2amdmZUwzNDNoRWVYejl6UXpZSmNUNXhDYWJ3NllGbkVhWG9xTWdEMnJNYzR3WWJHNUZwX1JOM0h0TDhabThYYjFBdXRzMmZoY2pDWjFYSzEwd2pDTzJUTnF5d1dYeVVxOW9TZS1XUEMySE1NNHlXVWIyZ2w0OHZWRW9NUmdZVU80ekU0T2c1djFxMUNacldGZw?oc=5",
-      "source": "전자신문",
-      "keyword": "인카금융",
-      "summary": "인카금융 관련 당사 언급 기사로, 원문에서 성과·리스크·단순 언급 여부를 구분해 확인합니다.",
-      "discovered_at": "2026-12-20T14:03:26.957535+00:00",
-      "pub_date": "2026-12-20T04:16:30+00:00",
-      "score": 18,
-      "category": "own",
-      "category_label": "당사 보도",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": true,
-      "negative_target": "none",
-      "classification_reason": "정기 인사 및 조직 운영 소식으로, 분급제 대비나 역량 강화 문구와 구분했습니다.",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "7bd904763493ca08299c358bba1e16062e6014c2de22d0c02245b9e42b440d77",
       "date": "2026-12-21",
       "window": "전일 18:00~당일 08:00",
@@ -21334,30 +21310,6 @@
           "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE5meVpQNGZ5MTJxbW1PTDVBc3p3ZzBtVk44M09Ob2tDZW9KUHp4Q2pNUnBoekwzQ3F5MmlUOHNQemhFVkpwXzdtRWZ4RDZUaU94QWdNTUR2ZDEzc2llbllMUTYyc3JfZTlHc0tv?oc=5"
         }
       ]
-    },
-    {
-      "id": "836f2fcece71b454d31e81b565ef2b4d0f5e42bfc72e524d51e8fa275fb8b871",
-      "date": "2026-12-21",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "뱅크샐러드, '3000명' 토스인슈 설계사 키운 영업총괄 영입 - 머니투데이",
-      "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTFBFV0FLZldZQ0ZJd21FOTRWcVpKaFNlVGlSaXlDME10aUduSUVISDJqcERaSHQ4T1otM0RlOGhkaWNGc2UyNmpSSDAwLTFLRUhZU0lVZ3NZOVptQzVqR0diV1N6TUU0SEhqTnBV0gFwQVVfeXFMTnlqSm5oc2xoU2xvaEw3TkYycnFxRGt3VmNyRGE2V2x2TVV4R0RjQWhwZmJ3U2hJRkdRaFJKZk5RRDc5UEl2dzROM2xLOXVGYk9JbG9lNXlGMVpWNThmRXduYzEwazZwQ0VXV3piRUhCbw?oc=5",
-      "source": "머니투데이",
-      "keyword": "설계사",
-      "summary": "설계사 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-20T23:00:54.164456+00:00",
-      "pub_date": "2026-12-20T10:00:25+00:00",
-      "score": 11,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
     },
     {
       "id": "06aa28c630c6e99ab39c57eb97b157f56f83fa43a744fc58245f139d765ba7d4",

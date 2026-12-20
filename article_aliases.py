@@ -260,6 +260,15 @@ def portal_duplicate_key(row: dict) -> tuple | None:
     return entry["source"], entry["minute"], entry["normalized"]
 
 
+def replay_headline(row: dict) -> tuple[str, str] | None:
+    """Across dates require the entire distinctive headline, never a prefix or topic."""
+    entry = _entry(row, 0)
+    if (not entry or not entry["stamp"] or entry["truncated"] or len(entry["prefix"]) < MIN_PREFIX_LENGTH
+            or EDITION_MARKER.search(entry["title"]) or MONTHLY_TABLE.match(entry["title"])):
+        return None
+    return entry["source"], entry["normalized"]
+
+
 def portal_alias_targets(rows: list[dict], *, stored_count: int = 0) -> dict[int, int]:
     # Explicit URL associations survive headline edits, publication-date corrections
     # and archived rows with no usable timestamp. Never choose between two originals.

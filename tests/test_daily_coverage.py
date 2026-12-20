@@ -107,6 +107,76 @@ class DailyCoverageTests(unittest.TestCase):
         watched["source_published_at"] = (NOON - timedelta(days=5)).isoformat()
         self.assertEqual(collector.reconcile_daily_articles([fresh.copy()], window(end), [watched]), [])
 
+    def test_morning_rejects_reindexed_originals_but_keeps_genuine_late_hits(self):
+        end = NOON.replace(day=21, hour=8)
+        cases = [
+            ("전자신문", "인카금융서비스, 심두섭 각자대표 선임…영업 추진·관리 조직 분리",
+             "https://www.etnews.com/20261201000427", "2026-12-01T17:02:00+09:00", "2026-12-20T13:16:30+09:00"),
+            ("머니투데이", "뱅크샐러드, '3000명' 토스인슈 설계사 키운 영업총괄 영입",
+             "https://www.mt.co.kr/finance/2026/12/19/2026121714063948319",
+             "2026-12-19T07:10:00+09:00", "2026-12-20T19:00:25+09:00"),
+        ]
+        originals, feeds = [], []
+        for i, (source, title, url, published, feed) in enumerate(cases):
+            originals.append(dict(source=source, title=title, link=url, pub_date=published, discovered_at=published))
+            feeds.append({**article(end), "title": f"{title} - {source}", "source": source, "pub_date": feed,
+                          "portal": "google", "link": f"https://news.google.com/rss/articles/{i}",
+                          "discovered_at": "2026-12-20T23:03:26+09:00"})
+        late = {**feeds[0], "title": "인카금융서비스, 심두섭 각자대표 선임 후 첫 회의 개최 - 전자신문",
+                "link": "https://news.google.com/rss/articles/new"}
+        with (patch.object(store, "is_enabled", return_value=True),
+              patch.object(store, "resolve_stored_article_aliases", side_effect=lambda rows: rows),
+              patch.object(store, "request", return_value=Mock(json=lambda: originals)) as get):
+            result = collector.reconcile_daily_articles([feeds[1]], window(end), [feeds[0], late])
+        self.assertEqual([row["link"] for row in result], [late["link"]])
+        self.assertEqual(result[0]["_late_publication"], "12.20 13:16")
+        self.assertEqual(get.call_count, 1)
+        self.assertIn("alert_identity=in.", get.call_args.args[1])
+
+    def test_registered_portal_cannot_refresh_an_old_publisher_record(self):
+        old = {**article(NOON - timedelta(days=19)), "_portal_link": "https://news.google.com/rss/articles/old"}
+        current = {**article(NOON - timedelta(hours=24), 2), "_portal_link": "https://news.google.com/rss/articles/current"}
+        with patch.object(store, "resolve_stored_article_aliases", return_value=[old, current]):
+            kept = collector.resolve_collected_articles([article(NOON)], not_before=NOON - timedelta(hours=24))
+        self.assertEqual(kept, [current])
+
+    def test_replay_check_preserves_other_outlets_updates_and_uncertain_history(self):
+        title = "인카금융서비스, 보험설계사 교육 지원 사업 전국 지점 확대 계획 발표"
+        original = {**article(NOON - timedelta(days=10)), "title": title}
+        feed = {**article(NOON), "title": title, "link": "https://news.google.com/rss/articles/late"}
+        other = article(NOON - timedelta(days=5), number=2)
+        with patch.object(store, "load_publisher_history", return_value=[original]):
+            self.assertEqual(collector.resolve_collected_articles([feed.copy()]), [])
+        for changes, history in [
+            ({"source": "다른신문"}, [original]),
+            ({"title": feed["title"] + " 후속"}, [original]),
+            ({"_original_pub_date": NOON.isoformat()}, [original]),
+            ({"_original_url": other["link"]}, [original]),
+            ({}, [original, {**other, "title": original["title"]}]),
+            ({}, [{**original, "discovered_at": NOON.isoformat()}]),
+            ({}, [{**original, "link": "https://news.google.com/rss/articles/old"}]),
+            ({}, [original] * 100),
+        ]:
+            row = {**feed, **changes}
+            with (self.subTest(changes=changes, count=len(history)),
+                  patch.object(store, "is_enabled", return_value=True),
+                  patch.object(store, "resolve_stored_article_aliases", return_value=[row]),
+                  patch.object(store, "request", return_value=Mock(json=lambda: history))):
+                self.assertEqual(collector.resolve_collected_articles([row]), [row])
+
+    def test_replay_check_skips_ambiguous_titles_and_fails_open_on_timeout(self):
+        feed = {**article(NOON), "title": "인카금융서비스, 보험설계사 교육 지원 사업 전국 지점 확대 계획 발표",
+                "link": "https://news.google.com/rss/articles/late"}
+        with (patch.object(store, "is_enabled", return_value=True),
+              patch.object(store, "resolve_stored_article_aliases", side_effect=lambda rows: rows),
+              patch.object(store, "request", side_effect=requests.Timeout) as get):
+            for title in ("보험업계 동향", feed["title"] + "...", "[속보] " + feed["title"], "② " + feed["title"]):
+                row = {**feed, "title": title}
+                self.assertEqual(collector.resolve_collected_articles([row]), [row])
+            get.assert_not_called()
+            self.assertEqual(collector.resolve_collected_articles([feed]), [feed])
+            self.assertEqual(get.call_count, 1)
+
     def test_confirmed_late_insurance_lending_result_not_an_own_or_bank_story(self):
         delayed = article(NOON - timedelta(seconds=97))
         delayed.update(title="보험권 11월 가계대출 2000억원으로 둔화…당국, 은행 고위험 주담대 위험가중치 최대 4배 상향 - 보험저널",

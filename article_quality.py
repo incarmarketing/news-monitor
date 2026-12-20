@@ -4,6 +4,8 @@ import html
 import re
 from urllib.parse import unquote, urlparse
 
+import publisher_identity
+
 
 def is_media_url(value: str) -> bool:
     try:
@@ -24,7 +26,13 @@ def is_photo_caption(title: str) -> bool:
 
 
 def is_non_article_result(article: dict) -> bool:
-    return is_media_url(article.get("link", "")) or is_photo_caption(article.get("title", ""))
+    link = article.get("link", "")
+    if is_media_url(link) or is_photo_caption(article.get("title", "")):
+        return True
+    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+    target = article.get("_original_url") or article.get("original_url") or raw.get("_original_url")
+    # A corrected publisher link takes precedence over an old portal redirect.
+    return bool(target and publisher_identity.is_portal(link) and is_media_url(target))
 
 
 def is_fragment_title(value: object) -> bool:

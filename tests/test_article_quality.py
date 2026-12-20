@@ -132,6 +132,16 @@ class ArticleQualityTests(unittest.TestCase):
         self.assertTrue(is_media_url("http://[invalid"))
         self.assertFalse(is_media_url("https://regulator.test/disclosure.pdf"))
 
+    def test_google_wrapper_does_not_hide_a_resolved_image_popup(self):
+        row = {"title": "인카금융서비스, 심두섭 각자대표 선임…영업 추진·관리 조직 분리 - 전자신문",
+               "link": "https://news.google.com/rss/articles/example", "source": "전자신문"}
+        popup = "https://www.etnews.com/tools/image_popup.html?v=abc"
+        self.assertTrue(is_non_article_result({**row, "_original_url": popup}))
+        self.assertTrue(is_non_article_result({**row, "raw": {"_original_url": popup}}))
+        self.assertFalse(is_non_article_result({**row, "_original_url": "https://www.etnews.com/20261201000427"}))
+        self.assertFalse(is_non_article_result({**row, "link": "https://www.etnews.com/20261201000427",
+                                                "raw": {"_original_url": popup}}))
+
     def test_company_caution_cannot_be_crowded_out_by_brand_references(self):
         routine = {"title": "보험사 브랜드평판 1위", "link": "https://press.test/1", "_category": "industry", "_tone": "neutral", "_report_id": 1}
         risk = {"title": "GA 보안인력 부족", "description": "인카금융서비스 보안인력 부족", "link": "https://press.test/2", "_category": "own", "_tone": "caution", "_report_id": 2}
