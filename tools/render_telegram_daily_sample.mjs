@@ -63,7 +63,7 @@ try {
   if (isPeriod) {
     await page.addStyleTag({ content: fonts + `
       .toolbar,.sheet{display:none!important}
-      .period-cover{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif;margin:0}
+      html body .period-cover{--sans:EditionSans,sans-serif;--serif:EditionSerif,EditionSans,serif;margin:0}
     ` });
   } else await page.addStyleTag({ content: fonts + `
     :root{--sans:EditionSans,sans-serif}
@@ -79,6 +79,9 @@ try {
       setTimeout(() => reject(new Error("Font loading timed out")), 10000))]);
     const rows = [...el.querySelectorAll("[data-story]")].filter(row => row.getClientRects().length);
     const period = el.classList.contains("period-cover");
+    // The runner has no Korean system fonts: every card must render with the embedded faces only.
+    const families = [el, ...el.querySelectorAll("h1, strong, .headline, p, dd")].map(node => getComputedStyle(node).fontFamily);
+    if (families.some(family => !/^"?Edition(Sans|Serif)/.test(family))) throw new Error("Card text is not using the embedded fonts");
     if ([...document.fonts].some(f => f.status === "error") || el.scrollWidth > el.clientWidth ||
         rows.length !== Number(el.dataset.coverCount) || rows.length > (period ? 3 : 8) ||
         [...el.querySelectorAll(".serial")].some(s => s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) + 1) ||
