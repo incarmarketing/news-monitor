@@ -1,0 +1,67 @@
+name: Google Redirect Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/google-redirect-audit.yml"
+      - "tools/google_redirect_audit/**"
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: google-redirect-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: github.repository == 'incarmarketing/news-monitor' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      finished: ${{ steps.save.outputs.finished || steps.prepare.outputs.finished }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/google_redirect_audit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Read private checkpoint
+        id: prepare
+        run: node tools/google_redirect_audit/transfer.cjs prepare
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Install browser driver
+        if: steps.prepare.outputs.ready != '0'
+        run: npm install --prefix "$RUNNER_TEMP/redirect-driver" --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright-core@1.56.1
+      - name: Inspect up to 20 public redirects
+        if: steps.prepare.outputs.ready != '0'
+        id: probe
+        run: NODE_PATH="$RUNNER_TEMP/redirect-driver/node_modules" node tools/google_redirect_audit/probe.cjs
+      - name: Save progress and publish counts only
+        if: ${{ !cancelled() && (steps.probe.outcome == 'success' || steps.probe.outcome == 'failure') }}
+        id: save
+        run: node tools/google_redirect_audit/transfer.cjs save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+  finish:
+    needs: inspect
+    if: needs.inspect.outputs.finished == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Stop this audit schedule after the frozen queue drains
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/google-redirect-audit.yml/disable"
