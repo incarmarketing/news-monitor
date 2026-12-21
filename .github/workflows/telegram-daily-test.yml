@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
-      - run: npm install --prefix .qa/telegram-fonts --package-lock=false --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 @fontsource/nanum-myeongjo@5.3.1
+      - run: npm install --prefix .qa/telegram-fonts --package-lock=false --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1 @fontsource/nanum-myeongjo@5.3.1 @fontsource/noto-sans-kr@5.3.2
       - name: Render and verify the published daily edition
         run: |
           node tools/render_telegram_daily_sample.mjs "$EDITION" "$RUNNER_TEMP/telegram-daily.png"
