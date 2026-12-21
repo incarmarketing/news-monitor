@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from media_byline import VERSION, extract_bylines
 from tools.backfill_publisher_identity import save_page_evidence
 from tools.resolve_news_original import resolve_google_original
-from article_quality import is_media_url
+from article_quality import is_feed_url, is_media_url
 import publisher_identity
 import supabase_store
 
@@ -46,6 +46,8 @@ def public_url(url):
 def fetch_document(url, before_request=None, deadline=None):
     deadline = min(deadline or float("inf"), time.monotonic() + 20)
     for _ in range(5):
+        if is_feed_url(url):
+            raise ValueError("publisher_feed")
         if time.monotonic() >= deadline:
             raise ValueError("article_fetch_limit")
         public_url(url)
@@ -88,7 +90,7 @@ def inspect_article(row):
         url = resolve_google_original(url)
         if url:
             result["evidence_url"] = url
-    if not url or is_media_url(url) or (publisher_identity.is_portal(url) and not publisher_identity.is_daum_article(url)):
+    if not url or is_feed_url(url) or is_media_url(url) or (publisher_identity.is_portal(url) and not publisher_identity.is_daum_article(url)):
         result["status"] = "needs_original"
         return result
     host = urlparse(url).netloc

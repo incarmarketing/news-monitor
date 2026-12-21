@@ -21,6 +21,7 @@ import archiver
 import ai_fallback
 import analyzer
 import classification_normalizer
+from article_quality import is_feed_post
 import gemini_helper
 from article_aliases import article_link_aliases, collapse_portal_article_aliases, indexed_article_url
 
@@ -126,7 +127,7 @@ def build_archive_articles(archives: list[dict]) -> list[dict]:
         date = archive.get("date", "")
         window = archive.get("window", {})
         metrics = archive.get("metrics", {})
-        archive_articles = archive.get("articles", [])
+        archive_articles = [a for a in archive.get("articles", []) if not is_feed_post(a)]
         supabase_store.apply_classification_feedback_to_articles(archive_articles, feedback_index)
         archive_articles = classification_normalizer.normalize_articles(archive_articles)
         for index, article in enumerate(archive_articles, 1):
@@ -539,7 +540,7 @@ def _public_headline_evidence(row: dict) -> dict:
 
 
 def _dashboard_rows(rows: list[dict]) -> list[dict]:
-    rows = classification_normalizer.normalize_articles(rows)
+    rows = classification_normalizer.normalize_articles([r for r in rows if not is_feed_post(r)])
     articles = []
     for row in rows:
         if not classification_normalizer.is_reviewed_classification(row) and analyzer.is_non_business_noise(row):

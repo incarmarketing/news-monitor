@@ -4,6 +4,19 @@ import { collapsePortalArticleAliases } from '../src/articleAliases.js';
 import { normalizeMonitoringSourceRows } from '../src/liveData.js';
 import { articleMatchesDeepLink } from '../src/routeUtils.js';
 
+test('publisher feed posts never enter live monitoring, but syndicated articles still do', () => {
+  const base = { title:'GA 수수료 체계 개편', category:'industry', tone:'neutral',
+    report_date:'2026-12-16', source:'쿠키뉴스', link:'https://news.google.com/rss/articles/news' };
+  const feed = 'https://www.kukinews.com/feed/kuk202612110157';
+  for (const row of [{link:feed}, {link:feed.replace('/feed/', '/%66eed/')},
+    {raw:{_original_url:feed}}, {status:'excluded_feed'}]) {
+    assert.equal(normalizeMonitoringSourceRows([{...base,...row}]).length, 0);
+  }
+  for (const link of [base.link, 'https://www.kukinews.com/article/view/kuk202611100178?ref=/feed/']) {
+    assert.equal(normalizeMonitoringSourceRows([{...base,link}]).length, 1);
+  }
+});
+
 test('one Fins article across watch and scheduled collection, including saved IDs and portal aliases', () => {
   const daily = { article_hash:'daily', title:'피델리티는 현대해상, 머스트는 인카금융…보험株 주목하는 기관들',
     source:'보험매일', link:'https://www.fins.co.kr/news/articleView.html?idxno=110948',

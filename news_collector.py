@@ -27,7 +27,7 @@ import report_window
 import supabase_store
 import publisher_identity
 import article_body
-from article_quality import is_non_article_result, is_media_url, is_fragment_title
+from article_quality import is_feed_post, is_feed_url, is_non_article_result, is_media_url, is_fragment_title
 from article_aliases import (canonical_article_link, canonicalize_collected_article,
                              collapse_portal_article_aliases, portal_duplicate_key, publication_timestamp,
                              matches_publisher_headline, replay_headline, verified_full_headline)
@@ -410,6 +410,7 @@ def collect_news(*, press_cache: dict | None = None) -> list[dict]:
         articles = apply_collection_window_filter(articles, window)
         articles = resolve_collected_articles(articles, not_before=window["start"])
     enrich_sensitive_article_bodies(articles)
+    articles = [row for row in articles if not is_feed_post(row)]
     after_window = len(articles)
 
     print_collection_stats(stats, before, after_dedup, after_relevance, after_exclude, after_window, window["label"])
@@ -1117,6 +1118,9 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
 
         enriched += 1
         html, final_url = fetch_article_html(article.get("link", ""), timeout=6)
+        if is_feed_url(final_url):
+            article["_original_url"] = final_url
+            continue
         if not html:
             continue
 
@@ -1125,7 +1129,13 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
         publisher_identity.enrich_from_html(article, html, source_url)
         original_url = extract_original_article_url(html, final_url)
         if original_url and original_url != article.get("link"):
+            if is_feed_url(original_url):
+                article["_original_url"] = original_url
+                continue
             original_html, original_final_url = fetch_article_html(original_url, timeout=6)
+            if is_feed_url(original_final_url):
+                article["_original_url"] = original_final_url
+                continue
             if original_html:
                 source_html = original_html
                 article["_original_url"] = original_final_url or original_url
@@ -1419,7 +1429,7 @@ def deduplicate(articles: list[dict]) -> list[dict]:
     unique = []
     for article in collapse_portal_article_aliases(articles):
         if is_non_article_result(article):
-            article["_excluded_reason"] = "media_asset_or_photo_caption"
+            article["_excluded_reason"] = "publisher_feed" if is_feed_post(article) else "media_asset_or_photo_caption"
             continue
         # Different publisher article URLs remain distinct; grouping by issue happens later.
         key = str(article.get("link") or "").split("#", 1)[0] or normalize_for_dedup(article.get("title", ""))
@@ -1644,6 +1654,7 @@ def _observed_article(row: dict) -> dict:
 def resolve_collected_articles(articles: list[dict], *, not_before: datetime | None = None) -> list[dict]:
     """Reject old Google re-indexes without merging or rewriting the historical article."""
     rows = supabase_store.resolve_stored_article_aliases(articles)
+    rows = [row for row in rows if not is_feed_post(row)]
     # A registered alias can resolve to an old publisher record after the initial time check.
     if not_before is not None:
         rows = [r for r in rows if not r.get("_portal_link")

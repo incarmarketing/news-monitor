@@ -1717,8 +1717,19 @@ export function normalizeMonitoringSourceRows(rows) {
   return Array.isArray(rows) ? deduplicateArticles(rows.map(normalizeArticle).filter(Boolean)) : [];
 }
 
+function isPublisherFeedPath(value) {
+  if (!value || !/feed|%/i.test(value)) return false;
+  try {
+    return /^\/+(?:ko\/|en\/)?feeds?(?:\/|$)/i.test(decodeURIComponent(new URL(value).pathname));
+  } catch {
+    return false;
+  }
+}
+
 function normalizeArticle(row) {
-  if (!row?.title) return null;
+  if (!row?.title || row.status === "excluded_feed") return null;
+  if (isPublisherFeedPath(row.link || row.url) ||
+      isPublisherFeedPath(row._original_url || row.original_url || row.raw?._original_url || row.raw?.original_url)) return null;
   if (isStockListingNoise(row)) return null;
   const publicationSource = row.pub_date || row.pub_date_raw || row.pubDate || row.published_at || row.published_date || "";
   const dateSource = publicationSource || row.date || row.report_date || "";

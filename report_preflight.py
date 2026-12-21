@@ -12,7 +12,7 @@ import requests
 import archiver
 from article_aliases import (article_link_aliases, collapse_portal_article_aliases,
                              matches_publisher_headline, publication_timestamp, publisher_story_id)
-from article_quality import is_media_url, is_non_article_result
+from article_quality import is_feed_url, is_kuki_portal, is_media_url, is_non_article_result
 import publisher_identity
 import report_window
 import supabase_store
@@ -42,13 +42,13 @@ def inspect_original(row: dict, target: str, deadline: float) -> dict | None:
     from news_collector import publisher_first_date
     from tools.sync_media_registry import fetch_document
 
-    if is_media_url(target):
+    if is_feed_url(target) or is_media_url(target):
         return None
     if not target or publisher_identity.is_portal(target) or time.monotonic() >= deadline:
         return row
     try:
         document, final = fetch_document(target, deadline=deadline)
-        if is_media_url(final):
+        if is_feed_url(final) or is_media_url(final):
             return None
         if publisher_identity.is_portal(final):
             return row
@@ -75,7 +75,7 @@ def inspect_original(row: dict, target: str, deadline: float) -> dict | None:
                            source_published_at=published.isoformat())
         return checked
     except ValueError as exc:
-        if str(exc) == "media_asset":
+        if str(exc) in {"media_asset", "publisher_feed"}:
             return None
     except (OSError, requests.RequestException):
         pass
@@ -108,6 +108,8 @@ def verify_destinations(rows: list[dict], budget: float = 18) -> list[dict]:
                     break  # Stop on the first failed Google lookup; never retry a rate limit.
             results[index] = inspect_original(rows[index], target, deadline)
 
+    # Prioritize known feed publishers without changing display order or budget.
+    google.sort(key=lambda item: not is_kuki_portal(rows[item[0]]))
     with ThreadPoolExecutor(max_workers=6) as pool:
         jobs = [pool.submit(check_host, google, True)] if google else []
         jobs.extend(pool.submit(check_host, batch) for batch in direct.values())

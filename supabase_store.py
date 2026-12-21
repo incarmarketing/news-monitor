@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 import analyzer
 import article_body
 import publisher_identity
-from article_quality import is_fragment_title
+from article_quality import is_feed_post, is_fragment_title
 from article_aliases import (alias_lookup_bounds, article_link_aliases, cached_full_headline, canonical_article_link,
                              canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies,
                              portal_alias_targets, publication_minute, publisher_story_id, TRUNCATED)
@@ -1659,6 +1659,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
 
 def save_news_article_rows(rows: list[dict]) -> None:
     """Persist articles without silently discarding classification metadata."""
+    rows = [row for row in rows if not is_feed_post(row)]
     # Older archives must not overwrite a repaired full headline with a fragment.
     valid_rows = [row for row in rows if not row.get("title") or not is_fragment_title(row["title"])]
     if len(valid_rows) != len(rows):
@@ -1669,6 +1670,8 @@ def save_news_article_rows(rows: list[dict]) -> None:
     rows = resolve_stored_article_aliases(rows)
     prepared = []
     for row in rows:
+        if is_feed_post(row):
+            continue
         saved = {key: value for key, value in row.items() if key in ARTICLE_COLUMNS}
         if row.get("articleAliases") or row.get("_portal_link"):
             raw = dict(row.get("raw") or {})

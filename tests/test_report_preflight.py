@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import archiver
+from article_quality import is_feed_post, is_non_article_result
 from article_aliases import collapse_portal_article_aliases
 import news_collector
 import report_preflight as check
@@ -65,6 +66,53 @@ class PublisherCheck(unittest.TestCase):
             self.assertEqual(check.check_daily_edition([self.article], self.window), [])
         with patch("tools.sync_media_registry.fetch_document", side_effect=TimeoutError):
             self.assertEqual(check.check_daily_edition([self.article], self.window), [self.article])
+
+    def test_feed_destination_not_rss_channel_or_regular_article(self):
+        feed = "https://www.kukinews.com/feed/kuk202612110157"
+        google = "https://news.google.com/rss/articles/story"
+        normal = "https://www.kukinews.com/article/view/kuk202611100178?from=/feed/"
+        article = {**self.article, "source": "쿠키뉴스", "link": google, "source_url": feed}
+        for url in (feed, feed.replace("/feed/", "/%66eed/"), "https://example.org/feeds/87?ref=rss"):
+            self.assertTrue(is_non_article_result({**article, "link": url}))
+            self.assertTrue(is_feed_post({**article, "raw": {"_original_url": url}}))
+            self.assertTrue(is_feed_post({**article, "original_url": url}))
+        for url in (google, normal, "https://example.org/news/feed-back", "https://example.org/articles/feed/1"):
+            self.assertFalse(is_feed_post({**article, "link": url, "title": "쿠키뉴스, 피드형 뉴스 출시"}))
+        post = {**article, "title": "보험업계의 절판 마케팅은 어제오늘 일이 아니죠. 보장이 줄어든다는 안내를 접하면 소비자들은 마음부터 조급해진다고 합니다. 꼭 필요한 보험인지 확인하려면 먼저 무엇을 생각할까요?"}
+        self.assertTrue(is_feed_post(post))
+        self.assertFalse(is_feed_post({**post, "_original_url": normal}))
+        self.assertFalse(is_feed_post({**post, "source": "다른 매체", "source_url": ""}))
+        self.assertEqual(news_collector.deduplicate([post, article]), [article])
+        self.assertEqual(check.check_daily_edition([post, article], self.window), [article])
+
+    def test_google_feed_rejected_even_if_site_denies_body(self):
+        self.enterContext(patch.dict(os.environ, {"VERIFY_DAILY_ORIGINALS": "1"}))
+        feed = "https://www.kukinews.com/feed/kuk202612110157"
+        google = {**self.article, "link": "https://news.google.com/rss/articles/story", "source":"쿠키뉴스"}
+        with patch("tools.resolve_news_original.resolve_google_original", return_value=feed), \
+                patch("tools.sync_media_registry.fetch_document") as fetch:
+            self.assertEqual(check.check_daily_edition([google], self.window), [])
+            fetch.assert_not_called()
+        with patch("tools.sync_media_registry.fetch_document", return_value=("", feed)):
+            self.assertEqual(check.check_daily_edition([self.article], self.window), [])
+        with patch("tools.sync_media_registry.fetch_document", side_effect=ValueError("publisher_feed")):
+            self.assertEqual(check.check_daily_edition([self.article], self.window), [])
+
+    def test_feed_excluded_from_monitoring_and_alert_paths_without_deleting_history(self):
+        import dashboard_builder
+        import negative_watch
+        import supabase_store
+        post = {**self.article, "status": "excluded_feed", "link": "https://news.google.com/rss/articles/post",
+                "_category": "own", "_tone": "negative", "alert_eligible": True}
+        self.assertFalse(negative_watch.should_persist_watch_article(post))
+        with patch.object(negative_watch, "notification_already_sent_for_article") as sent:
+            self.assertEqual(negative_watch.filter_unsent_negative_articles([post], set()), [])
+            sent.assert_not_called()
+        with patch.object(supabase_store, "resolve_stored_article_aliases") as lookup:
+            supabase_store.save_news_article_rows([post])
+            lookup.assert_not_called()
+        self.assertEqual(dashboard_builder._dashboard_rows([post]), [])
+        self.assertTrue(archiver.is_excluded_article(post))
 
     def test_old_post_with_a_recent_update_is_not_a_new_edition_story(self):
         self.enterContext(patch.dict(os.environ, {"VERIFY_DAILY_ORIGINALS": "1"}))

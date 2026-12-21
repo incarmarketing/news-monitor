@@ -23,6 +23,7 @@ from dotenv import load_dotenv
 
 import analyzer
 from article_aliases import article_link_aliases, collapse_portal_article_aliases
+from article_quality import is_feed_post
 import classification_normalizer
 import news_collector
 from supabase_store import (
@@ -490,7 +491,7 @@ def collect_recent_company_news(minutes_back: int, *, started: datetime | None =
     articles = news_collector.resolve_collected_articles(
         articles, not_before=started - timedelta(minutes=risk_minutes_back))
     news_collector.enrich_sensitive_article_bodies(articles)
-    return articles
+    return [row for row in articles if not is_feed_post(row)]
 
 
 def is_own_risk_query_article(article: dict) -> bool:
@@ -533,7 +534,7 @@ def find_negative_articles(articles: list[dict]) -> tuple[list[dict], dict]:
 
 
 def should_persist_watch_article(article: dict) -> bool:
-    if article.get("_stale_reexposure"):
+    if article.get("_stale_reexposure") or is_feed_post(article):
         return False
     if str(article.get("_tone") or article.get("tone") or "").lower() == "exclude":
         return False
@@ -580,7 +581,7 @@ def persist_watch_articles(articles: list[dict], metrics: dict, scanned_at: str,
 def collect_recent_db_negatives(minutes_back: int) -> list[dict]:
     lookback = max(minutes_back, int(os.getenv("NEGATIVE_WATCH_DB_LOOKBACK_MINUTES", "30")))
     rows = [row for row in load_recent_negative_articles(lookback)
-            if not (row.get("raw") or {}).get("_duplicate_of")]
+            if not (row.get("raw") or {}).get("_duplicate_of") and not is_feed_post(row)]
     articles = []
     for row in rows:
         stored_context = (row.get("raw") or {}).get("_ai_context") or (row.get("raw") or {}).get("ai_context") or {}
@@ -649,7 +650,7 @@ def merge_negative_candidates(*groups: list[dict]) -> list[dict]:
     merged: list[dict] = []
     for group in groups:
         for article in group:
-            if analyzer.is_relief_support_article(article):
+            if is_feed_post(article) or analyzer.is_relief_support_article(article):
                 continue
             if not analyzer.is_direct_own_negative_article(article):
                 continue
@@ -1063,6 +1064,8 @@ def notification_already_sent_for_article(article: dict) -> bool:
 def filter_unsent_negative_articles(articles: list[dict], sent_keys: set[str]) -> list[dict]:
     result = []
     for article in articles:
+        if is_feed_post(article):
+            continue
         key = article_key(article)
         legacy_key = legacy_article_key(article)
         if key in sent_keys or legacy_key in sent_keys:
