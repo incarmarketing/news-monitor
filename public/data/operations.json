@@ -2669,12 +2669,12 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 16,
-        "total_after_cluster": 14,
+        "total_after_cluster": 13,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "regulation": 3,
+          "regulation": 2,
           "competitor": 0,
           "industry": 10,
           "sponsorship": 0,
@@ -2682,7 +2682,7 @@
         },
         "by_tone": {
           "positive": 0,
-          "caution": 4,
+          "caution": 3,
           "neutral": 10,
           "negative": 0,
           "exclude": 0

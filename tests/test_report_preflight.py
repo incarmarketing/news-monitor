@@ -66,6 +66,16 @@ class PublisherCheck(unittest.TestCase):
         with patch("tools.sync_media_registry.fetch_document", side_effect=TimeoutError):
             self.assertEqual(check.check_daily_edition([self.article], self.window), [self.article])
 
+    def test_old_post_with_a_recent_update_is_not_a_new_edition_story(self):
+        self.enterContext(patch.dict(os.environ, {"VERIFY_DAILY_ORIGINALS": "1"}))
+        article = {**self.article, "title": "해외부동산 펀드 손실, 불완전판매시 금융사 책임인정",
+                   "link": "https://www.lawtalk.co.kr/posts/193581", "source": "로톡"}
+        page = (f'<meta property="og:title" content="{article["title"]} | 로톡">'
+                '<meta property="article:modified_time" content="2026-12-21T01:12:00Z">'
+                '<meta property="article:published_time" content="2026-10-07T07:55:51.722Z">')
+        with patch("tools.sync_media_registry.fetch_document", return_value=(page, article["link"])):
+            self.assertEqual(check.check_daily_edition([article], self.window), [])
+
     def test_rewritten_google_headline_uses_proven_publisher_id_not_page_date(self):
         link = "https://www.insjournal.co.kr/news/articleView.html?idxno=34510"
         feed = {**self.article, "title": "교통안전 시민감시단 출범", "source": "보험저널",
