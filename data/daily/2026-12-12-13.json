@@ -15,9 +15,9 @@
       "own": 0,
       "regulation": 2,
       "competitor": 2,
-      "industry": 15,
+      "industry": 16,
       "sponsorship": 0,
-      "other": 1
+      "other": 0
     },
     "by_tone": {
       "positive": 0,
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"수입수수료 10조원 돌파에도 커진 규제 부담…2026년 ‘G…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [3] 수입수수료 10조원 돌파에도 커진 규제 부담…2026…: ※유튜브 채널 '보험저널TV'를 구독하면 더 많은 영상을 보실 수 있습니다.(https://youtub…\n- [8] 상호금융 적기시정 기준 타 업권과 동일해진다: 2013년 출범한 이 협의회에는 금융위와 행정안전부·농림축산식품부·해양수산부·산림청 등 관계부처, 금융…\n\n## 지표 해석\n전체 수집 20건 중 분석 대상은 20건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 2건, 경쟁/업계 17건이며 전체 주의 2건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"수입수수료 10조원 돌파에도 커진 규제 부담…2026년 ‘G…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [3] 수입수수료 10조원 돌파에도 커진 규제 부담…2026…: ※유튜브 채널 '보험저널TV'를 구독하면 더 많은 영상을 보실 수 있습니다.(https://youtub…\n- [8] 상호금융 적기시정 기준 타 업권과 동일해진다: 2013년 출범한 이 협의회에는 금융위와 행정안전부·농림축산식품부·해양수산부·산림청 등 관계부처, 금융…\n\n## 지표 해석\n전체 수집 20건 중 분석 대상은 20건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 2건, 경쟁/업계 18건이며 전체 주의 2건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원",
   "articles": [
     {
       "title": "[11월 GA 생보사 실적 M/S] ABL생명…에이비에이금융 20%대 원톱 체제, 지에이코리아·한국보험금융 약진 뚜렷",
@@ -894,26 +894,28 @@
       "pub_date": "Fri, 11 Dec 2026 23:00:00 GMT",
       "_report_id": 20,
       "_score": 4,
-      "_category": "other",
+      "_category": "industry",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
+      "classification_provider": "rules:source-credit-v1",
       "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r81:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
+        "category": "industry",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "회사명은 자료협조·자료제공·사진 출처에만 있으며 당사를 다룬 본문 언급이 아닙니다.",
+        "reason": "보험 상품 및 보장 내용이 중심이며 당사 자료 출처는 직접 보도로 세지 않습니다.",
         "provider": "rules:source-credit-v1",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

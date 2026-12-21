@@ -21,7 +21,7 @@ import publisher_identity
 from article_quality import is_fragment_title
 from article_aliases import (alias_lookup_bounds, article_link_aliases, cached_full_headline, canonical_article_link,
                              canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies,
-                             portal_alias_targets, publication_minute, TRUNCATED)
+                             portal_alias_targets, publication_minute, publisher_story_id, TRUNCATED)
 
 load_dotenv()
 KST = timezone(timedelta(hours=9))
@@ -1556,11 +1556,18 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
         existing.extend(_registered_portal_parents(unresolved))
         existing = collapse_publisher_copies(existing)
         by_link = {entry["link"]: entry for entry in existing}
+        by_story = {key: entry for entry in existing if (key := publisher_story_id(entry.get("link")))}
         # A fresh original may have no aliases in its feed, even though its
         # previous stored version already owns receipts or manual feedback.
         combined = list(existing)
         for row in rows:
             stored = by_link.get(row.get("link"), {})
+            if not stored and (parent := by_story.get(publisher_story_id(row.get("link")))):
+                stored = parent
+                aliases = article_link_aliases(row)
+                aliases.append({"articleHash": article_hash(row), "link": row["link"]})
+                row = {**row, "link": parent["link"], "articleAliases": aliases,
+                       "article_hash": parent["article_hash"]}
             if stored.get("source_published_at"):
                 stamp = stored["source_published_at"]
                 row = {**row, "pub_date": stamp, "_original_pub_date": stamp, "source_published_at": stamp}
@@ -1894,7 +1901,7 @@ def load_article_consistency_overrides() -> list[dict]:
     raise ValueError("article_consistency_override_limit_reached")
 
 
-def load_report_run_archives(limit: int = 60) -> list[dict]:
+def load_report_run_archives(limit: int = 120) -> list[dict]:
     if not is_enabled():
         return []
     response = request(
@@ -1913,7 +1920,7 @@ def load_articles_for_report_slot(report_date: str, report_slot: str, limit: int
         return []
     base_fields = (
         "article_hash,report_date,report_slot,window_label,risk_level,title,link,source,"
-        "keyword,summary,pub_date,pub_date_raw,score,category,tone,cluster_size,status,"
+        "keyword,summary,pub_date,pub_date_raw,source_published_at,score,category,tone,cluster_size,status,"
         "_late_publication:raw->>_late_publication"
     )
 

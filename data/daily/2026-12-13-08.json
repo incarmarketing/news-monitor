@@ -10,19 +10,19 @@
   },
   "metrics": {
     "total_collected": 39,
-    "total_after_cluster": 37,
+    "total_after_cluster": 36,
     "by_category": {
       "own": 0,
       "regulation": 3,
       "competitor": 6,
-      "industry": 28,
+      "industry": 27,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
       "positive": 0,
       "caution": 6,
-      "neutral": 31,
+      "neutral": 30,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"보험대리점도 뚫렸다…금융당국 보안 강화 나섰지만 해킹 피해…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [9] 보험대리점도 뚫렸다…금융당국 보안 강화 나섰지만 해킹…: 글로벌금융판매는 11일 홈페이지에 사과문을 게시하고 내부 영업지원시스템인 '웹곰스'에 대한 외부 비인가…\n- [11] [월드 투데이] 칩은 30bp, 데이터센터는 118b…: 위험은 2008년 위기보다 닷컴 버블에 가깝지만, 손실이 사모대출을 타고 보험사·연기금·국부펀드로 번질.\n\n## 지표 해석\n전체 수집 39건 중 분석 대상은 37건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 3건, 경쟁/업계 34건이며 전체 주의 6건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n글로벌금융판매, 보험사, 금융감독원, 금융위원회, 손해보험",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"보험대리점도 뚫렸다…금융당국 보안 강화 나섰지만 해킹 피해…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [9] 보험대리점도 뚫렸다…금융당국 보안 강화 나섰지만 해킹…: 글로벌금융판매는 11일 홈페이지에 사과문을 게시하고 내부 영업지원시스템인 '웹곰스'에 대한 외부 비인가…\n- [11] [월드 투데이] 칩은 30bp, 데이터센터는 118b…: 위험은 2008년 위기보다 닷컴 버블에 가깝지만, 손실이 사모대출을 타고 보험사·연기금·국부펀드로 번질.\n\n## 지표 해석\n전체 수집 39건 중 분석 대상은 36건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 3건, 경쟁/업계 33건이며 전체 주의 6건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n글로벌금융판매, 보험사, 금융감독원, 금융위원회, 손해보험",
   "articles": [
     {
       "title": "[11월 생보사 GA M/S] 뉴니케보험대리점…메트라이프생명 51.3% 독주, 한화·삼성생명 비중 확대",
@@ -1518,49 +1518,6 @@
       "storage_policy": "standard"
     },
     {
-      "title": "[취재여담] 아픈 뒤 발견한 '보험료 미납'…되살렸다면 후속 치료는 보...",
-      "link": "https://biz.sbs.co.kr/article_hub/20000352255?division=NAVER",
-      "source": "SBS Biz",
-      "source_raw": "biz.sbs.co.kr",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "naver",
-      "publisher_resolution": {
-        "name": "SBS Biz",
-        "method": "original_domain",
-        "host": "biz.sbs.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "보험사",
-      "description": "하지만 보험사의 답변은 '거절'이었습니다. 부상과 관련된 치료 전체를 보장해 줄 수 없다는 게 보험사의 설명이었습니다. A씨는 \"아예 병원을 옮겨서 새로 진단을 받으면 보장해 줄 거냐\"고 물었지만 회사 측의 특별한...",
-      "_summary": "하지만 보험사의 답변은 '거절'이었습니다 부상과 관련된 치료 전체를 보장해 줄 수 없다는 게 보험사의 설명이었습니다 A씨는 \"아예 병원을 옮겨서 새로 진단을 받으면 보장해 줄 거냐\"고 물었지만 회사 측의 특별한.",
-      "pub_date": "Sun, 13 Dec 2026 06:00:00 +0900",
-      "_report_id": 35,
-      "_score": 4,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r81:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
       "title": "'그알' 처남 사망 사건 재판 중 사라진 매제…10년 뒤 아내는 유기치사...",
       "link": "https://www.slist.kr/news/articleView.html?idxno=789332",
       "source": "싱글리스트",
@@ -1580,7 +1537,7 @@
       "description": "처남은 보험사의 고발로 경찰이 수사를 벌이던 2015년 1월 숨졌다. 이 씨는 처남의 사망보험금을 청구하고 직접 보험사에 전화를 걸었다. 방송이 공개한 통화 녹음에서 보험사 측이 \"가지급금은 못 나갑니다\"라고 하자 이...",
       "_summary": "처남은 보험사의 고발로 경찰이 수사를 벌이던 2015년 1월 숨졌다 이 씨는 처남의 사망보험금을 청구하고 직접 보험사에 전화를 걸었다 방송이 공개한 통화 녹음에서 보험사 측이 \"가지급금은 못 나갑니다\"라고 하자 이.",
       "pub_date": "Sat, 12 Dec 2026 23:54:00 +0900",
-      "_report_id": 36,
+      "_report_id": 35,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1623,7 +1580,7 @@
       "description": "며칠 뒤 보험금 청구 서류를 살펴본 안재원 당시 보험조사관은 보험개발원 조회를 통해 다른 보험사에도... 방송은 보험 범죄를 의심한 보험사 다섯 곳이 합동으로 사고 조사에 나섰다고 전했다.",
       "_summary": "며칠 뒤 보험금 청구 서류를 살펴본 안재원 당시 보험조사관은 보험개발원 조회를 통해 다른 보험사에도. 방송은 보험 범죄를 의심한 보험사 다섯 곳이 합동으로 사고 조사에 나섰다고 전했다 '그알' 실명 보험금 8억6900만원…화상 사고 석 달 전 수익자가 여동생.",
       "pub_date": "Sat, 12 Dec 2026 23:42:00 +0900",
-      "_report_id": 37,
+      "_report_id": 36,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1646,5 +1603,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

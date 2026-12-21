@@ -12,26 +12,26 @@
     "total_collected": 131,
     "total_after_cluster": 43,
     "by_category": {
-      "own": 11,
-      "regulation": 16,
+      "own": 12,
+      "regulation": 15,
       "competitor": 5,
-      "industry": 10,
+      "industry": 11,
       "sponsorship": 0,
-      "other": 1
+      "other": 0
     },
     "by_tone": {
-      "positive": 1,
-      "caution": 16,
+      "positive": 0,
+      "caution": 17,
       "neutral": 26,
       "negative": 0,
       "exclude": 0
     },
     "own_negative": 0,
-    "own_total": 11,
+    "own_total": 12,
     "sponsorship_total": 0,
     "own_by_tone": {
-      "positive": 1,
-      "caution": 4,
+      "positive": 0,
+      "caution": 6,
       "neutral": 6,
       "negative": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스, 2027년 조직개편 및 정기 임원 인사 단행\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [7] 인카금융서비스, 2027년 조직개편 및 정기 임원 인…: 인카금융서비스가 보험 판매수수료 4년 분급제 시행에 선제적으로 대응하고 지속가능한 성장 기반을 확보하기…\n- [5] 인카금융서비스, 수수료 4년 분급 대비 조직 재편…영…: 사진=인카금융서비스. 인카금융서비스가 보험 판매수수료 지급 체계 개편에 대비해 영업 조직을 정비하고 종…\n\n## 지표 해석\n전체 수집 131건 중 분석 대상은 43건입니다. 당사 11건은 긍정 1, 주의 4, 중립 6, 부정 0건으로 나눕니다. 정책/규제 16건, 경쟁/업계 15건이며 전체 주의 16건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 보험설계사, 보험대리점",
+  "briefing": "## 최종 결론\n\"인카금융서비스, 수수료 4년 분급 대비 조직 재편…영업관리·…\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [5] 인카금융서비스, 수수료 4년 분급 대비 조직 재편…영…: 사진=인카금융서비스. 인카금융서비스가 보험 판매수수료 지급 체계 개편에 대비해 영업 조직을 정비하고 종…\n- [7] 인카금융서비스, 2027년 조직개편 및 정기 임원 인…: 인카금융서비스가 보험 판매수수료 4년 분급제 시행에 선제적으로 대응하고 지속가능한 성장 기반을 확보하기…\n\n## 지표 해석\n전체 수집 131건 중 분석 대상은 43건입니다. 당사 12건은 긍정 0, 주의 6, 중립 6, 부정 0건으로 나눕니다. 정책/규제 15건, 경쟁/업계 16건이며 전체 주의 17건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험설계사, 인카금융서비스, 보험대리점",
   "articles": [
     {
       "title": "인카금융, 심두섭 부회장 승진...수수료 분급제 대비 개편",
@@ -100,7 +100,7 @@
     },
     {
       "title": "[인사] 인카금융서비스 - IT조선",
-      "link": "https://news.google.com/rss/articles/CBMicEFVX3lxTE5kbGVDRTRSTnpUYTREdGJfdW1RSTYzS2tvUFVrWm4tcXM4bGlFbVRzMjltY3lISmE3UDZ4dDRwYnVXNERaLWRJWGRZQUJNZmtpRFJWbGxsUV9pOXVkSHBtSndqWUJlb08tZHVEZk44eFDSAXRBVV95cUxQQWZHOXRHX1lFM3pxdW83c1NfUXpXYTd6cWRUZzRUSmFicHRpTERyX0ZqcjFibS1rbGZKTjNNVWg1Z25LTDNCRDQ1cWctdGN1QUVGOU92RWs2WkNrU0R1VWppWGI0Zm91VEZvQlU4TkZ6Y0lfRA?oc=5",
+      "link": "https://it.chosun.com/news/articleView.html?idxno=3000000002312",
       "source": "IT조선",
       "source_raw": "IT조선",
       "rss_source_name": "IT조선",
@@ -312,7 +312,7 @@
     },
     {
       "title": "인카금융서비스, 2027년 조직개편 및 정기 임원 인사 단행",
-      "link": "http://www.fins.co.kr/news/articleView.html?idxno=110775",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=110775",
       "source": "보험매일",
       "source_raw": "fins.co.kr",
       "rss_source_name": "",
@@ -333,7 +333,7 @@
       "_report_id": 7,
       "_score": 18,
       "_category": "own",
-      "_tone": "positive",
+      "_tone": "caution",
       "_cluster_size": 2,
       "own_mentioned": true,
       "classification_provider": "",
@@ -342,7 +342,7 @@
       "_feedback_applied": false,
       "_ai_context": {
         "category": "own",
-        "tone": "positive",
+        "tone": "caution",
         "own_mentioned": true,
         "negative_target": "none",
         "reason": "",
@@ -504,26 +504,27 @@
       "pub_date": "Tue, 01 Dec 2026 06:50:19 GMT",
       "_report_id": 11,
       "_score": 18,
-      "_category": "other",
+      "_category": "own",
       "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": true,
-      "classification_provider": "",
+      "classification_provider": "news_articles_cache",
       "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
+        "category": "own",
         "tone": "caution",
         "own_mentioned": true,
         "negative_target": "none",
-        "reason": "",
+        "reason": "원문에 대응하는 전체 제목에서 당사 주가 하락을 직접 다룹니다.",
         "provider": "news_articles_cache",
         "own_role": "secondary",
         "risk_event_type": "market",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "인카금융서비스, 조직개편·정기 임원 인사 단행",
@@ -1106,7 +1107,7 @@
       "pub_date": "Tue, 01 Dec 2026 05:27:53 GMT",
       "_report_id": 25,
       "_score": 12,
-      "_category": "regulation",
+      "_category": "industry",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
@@ -1115,17 +1116,18 @@
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
+        "category": "industry",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
+        "reason": "여러 사업자의 실적과 지표를 비교한 업계 통계입니다.",
         "provider": "",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "금융위, AI 투자 늘리고 금융권 활용 규제 손질",
@@ -1901,5 +1903,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

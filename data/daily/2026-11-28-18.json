@@ -10,19 +10,19 @@
   },
   "metrics": {
     "total_collected": 25,
-    "total_after_cluster": 15,
+    "total_after_cluster": 14,
     "by_category": {
       "own": 0,
       "regulation": 1,
       "competitor": 0,
-      "industry": 14,
+      "industry": 13,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
       "positive": 0,
       "caution": 0,
-      "neutral": 15,
+      "neutral": 14,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"Scope 3 공시 3년 유예에도…대기업은 협력사 탄소 감축…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] Scope 3 공시 3년 유예에도…대기업은 협력사 탄…: 지난 7월 금융위원회가 지속가능성 공시 제도화 최종안을 통해 Scope 3 의무공시를 3년 유예했지만,…\n- [2] 운전자 10명 중 7명은 고령 운전자 면허 반납 의무…: 운전자 77.5% “고령 운전자로부터 사고 위험 느낀 적 있다” 사고 예방 대책 1순위는 ‘조건부 면허…\n\n## 지표 해석\n전체 수집 25건 중 분석 대상은 15건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 1건, 경쟁/업계 14건이며 전체 주의 0건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n금융위원회, 손해보험, 생명보험, 보험업계",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"Scope 3 공시 3년 유예에도…대기업은 협력사 탄소 감축…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] Scope 3 공시 3년 유예에도…대기업은 협력사 탄…: 지난 7월 금융위원회가 지속가능성 공시 제도화 최종안을 통해 Scope 3 의무공시를 3년 유예했지만,…\n- [2] 운전자 10명 중 7명은 고령 운전자 면허 반납 의무…: 운전자 77.5% “고령 운전자로부터 사고 위험 느낀 적 있다” 사고 예방 대책 1순위는 ‘조건부 면허…\n\n## 지표 해석\n전체 수집 25건 중 분석 대상은 14건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 1건, 경쟁/업계 13건이며 전체 주의 0건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n금융위원회, 손해보험, 생명보험, 보험업계",
   "articles": [
     {
       "title": "Scope 3 공시 3년 유예에도…대기업은 협력사 탄소 감축까지 평가",
@@ -357,49 +357,6 @@
       "storage_policy": "standard"
     },
     {
-      "title": "'챗GPT가 괜찮다는데'…정작 아플 때 '보험금' 못 받는 이유",
-      "link": "https://www.hankyung.com/article/202611200050i",
-      "source": "한국경제",
-      "source_raw": "hankyung.com",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "naver",
-      "publisher_resolution": {
-        "name": "한국경제",
-        "method": "original_domain",
-        "host": "hankyung.com"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "보험설계사",
-      "description": "보험설계사가 놀랄 만큼 구체적인 정보를 들고 오는 고객도 있다. 문제는 고지의무다. 과거 병력이나 약물 복용 이력 등을 보험사에 알리는 절차인데, 같은 질문에도 AI마다 다른 답을 내놓곤 한다. 더 우려되는 것은...",
-      "_summary": "보험설계사가 놀랄 만큼 구체적인 정보를 들고 오는 고객도 있다 문제는 고지의무다 과거 병력이나 약물 복용 이력 등을 보험사에 알리는 절차인데, 같은 질문에도 AI마다",
-      "pub_date": "Sat, 28 Nov 2026 14:02:00 +0900",
-      "_report_id": 8,
-      "_score": 4,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v8-source-evidence-2026-10-14-r1:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
       "title": "“의식을 안 할 수는 없지만, 자만하지 않으려고 노력중” 임동혁이 말...",
       "link": "https://www.mk.co.kr/article/12220712",
       "source": "매일경제",
@@ -419,7 +376,7 @@
       "description": "27일 KB손해보험과 홈경기에서는 28.37%의 점유율을 가져가며 50%의 성공률로 20득점 올리며 팀 승리에 기여했다. 경기 후 인터뷰를 가진 그는 “(토종 아포짓이라는 점을) 의식을 안 할 수는 없다. 국내 리그에서 자국 선수가...",
       "_summary": "27일 KB손해보험과 홈경기에서는 28.37%의 점유율을 가져가며 50%의 성공률로 20득점 올리며 팀 승리에 기여했다 경기 후 인터뷰를 가진 그는 “(토종 아포짓이라는 점을) 의식을 안 할 수는 없다 국내 리그에서 자국 선수가.",
       "pub_date": "Sat, 28 Nov 2026 17:01:00 +0900",
-      "_report_id": 9,
+      "_report_id": 8,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -462,7 +419,7 @@
       "description": "27일 보험업계에 따르면 삼성화재·현대해상·DB손해보험·메리츠화재 등 손해보험사 4곳이 지난해 비급여 주사료가 5만원 이상 발생한 독감 통원 진료에 지급한 실손보험금은 1253억원으로 집계됐다. 전년도(396억원)의...",
       "_summary": "27일 보험업계에 따르면 삼성화재·현대해상·DB손해보험·메리츠화재 등 손해보험사 4곳이 지난해 비급여 주사료가 5만원 이상 발생한 독감 통원 진료에 지급한 실손보험금은 1253억원으로 집계됐다 전년도(396억원)의. “내 아내는 9만5천원 받고 나는 왜 5만원?”…실손 세대 따라 보험금 달.",
       "pub_date": "Sat, 28 Nov 2026 14:34:00 +0900",
-      "_report_id": 10,
+      "_report_id": 9,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -505,7 +462,7 @@
       "description": "사람이 최종 판단…자동화 편향 경계 이승준 DB손해보험 수석은 전통 보험회사의 AI 위임 범위와 운영상 과제를 짚었다. 보험회사는 AI에 판단 지원과 검증을 맡기되 고객 권리와 직결되는 최종 의사결정은 직원이...",
       "_summary": "사람이 최종 판단…자동화 편향 경계 이승준 DB손해보험 수석은 전통 보험회사의 AI 위임 범위와 운영상 과제를 짚었다 보험회사는 AI에 판단 지원과 검증을 맡기되 고객 권리와 직결되는 최종 의사결정은 직원이. 자동차 보상 AI에 맡겼더니 보험금 확정까지 '단 1분'.",
       "pub_date": "Sat, 28 Nov 2026 14:00:00 +0900",
-      "_report_id": 11,
+      "_report_id": 10,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -548,7 +505,7 @@
       "description": "민주노총 선거관리위원회는 28일 iM라이프생명보험지부와 한화생명보험지부의 선거운동이 규정을 심각하게 위반했다며 지난 19~25일 진행된 임원 선거에서 해당 지부의 투표를 무효 처리한다고 공고했다. 두 지부는...",
       "_summary": "민주노총 선거관리위원회는 28일 iM라이프생명보험지부와 한화생명보험지부의 선거운동이 규정을 심각하게 위반했다며 지난 19~25일 진행된 임원 선거에서 해당 지부의 투표를 무효 처리한다고 공고했다 민주노총, ‘투표하면 커피쿠폰’ 논란에 2개 지부 투표 무효 처리.",
       "pub_date": "Sat, 28 Nov 2026 15:18:00 +0900",
-      "_report_id": 12,
+      "_report_id": 11,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -591,7 +548,7 @@
       "description": "민주노총 선거관리위원회는 오늘(28일) 공고에서 \"심각한 규정 위반 선거운동 행위자인 iM라이프생명보험지부와 한화생명보험지부가 참여한 민주노총·지역본부 임원 선거에 대해 일부 무효로 결정했다\"고 밝혔습니다....",
       "_summary": "민주노총 선거관리위원회는 오늘(28일) 공고에서 \"심각한 규정 위반 선거운동 행위자인 iM라이프생명보험지부와 한화생명보험지부가 참여한 민주노총·지역본부 임원 선거에 대해 일부 무효로 결정했다\"고 밝혔습니다 아직도 선거판에 '0번 찍으면 커피 쿠폰'…민노총, 해당 2개 지부 표 무.",
       "pub_date": "Sat, 28 Nov 2026 14:24:00 +0900",
-      "_report_id": 13,
+      "_report_id": 12,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -634,7 +591,7 @@
       "description": "민주노총 선거관리위원회는 28일 공고에서 \"심각한 규정 위반 선거운동 행위자인 iM라이프생명보험지부와 한화생명보험지부가 참여한 민주노총·지역본부 임원 선거에 대해 일부 무효로 결정했다\"고 밝혔다. 이들 지부는...",
       "_summary": "민주노총 선거관리위원회는 28일 공고에서 \"심각한 규정 위반 선거운동 행위자인 iM라이프생명보험지부와 한화생명보험지부가 참여한 민주노총·지역본부 임원 선거에 대해 일부 무효로 결정했다\"고 밝혔다 민주노총, 위원장·지역본부장 선거에서 규정 위반 지부 2곳 표 무효 처.",
       "pub_date": "Sat, 28 Nov 2026 14:15:00 +0900",
-      "_report_id": 14,
+      "_report_id": 13,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -677,7 +634,7 @@
       "description": "대형 보험사 올스테이트에서 닷새째 전산 장애가 이어지면서 고객들이 보험 계약 갱신과 보험금 청구, 차량 견인 서비스 이용에 어려움을 겪고 있습니다. 최근 미국 주요 기업과 정부기관에서도 전산 장애와 해킹 피해가...",
       "_summary": "대형 보험사 올스테이트에서 닷새째 전산 장애가 이어지면서 고객들이 보험 계약 갱신과 보험금 청구, 차량 견인 서비스 이용에 어려움을 겪고 있습니다 최근 미국 주요 기업과 정부기관에서도 전산 장애와 해킹 피해가.",
       "pub_date": "Sat, 28 Nov 2026 13:00:00 +0900",
-      "_report_id": 15,
+      "_report_id": 14,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -700,5 +657,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

@@ -1199,29 +1199,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 26,
-        "total_after_cluster": 24,
+        "total_after_cluster": 23,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 17,
-          "competitor": 1,
           "regulation": 5,
-          "sponsorship": 0
+          "competitor": 0,
+          "industry": 17,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 21,
+          "neutral": 20,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1269,29 +1269,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 20,
-        "total_after_cluster": 20,
+        "total_after_cluster": 19,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 18,
-          "competitor": 0,
           "regulation": 2,
-          "sponsorship": 0
+          "competitor": 0,
+          "industry": 17,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 17,
+          "neutral": 16,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1304,29 +1304,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 35,
-        "total_after_cluster": 35,
+        "total_after_cluster": 34,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 30,
-          "competitor": 1,
           "regulation": 4,
-          "sponsorship": 0
+          "competitor": 1,
+          "industry": 29,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 32,
+          "neutral": 31,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1379,24 +1379,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 35,
+          "regulation": 6,
           "competitor": 1,
-          "regulation": 7,
-          "sponsorship": 0
+          "industry": 36,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
           "neutral": 40,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1449,24 +1449,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 19,
-          "competitor": 5,
           "regulation": 26,
-          "sponsorship": 0
+          "competitor": 5,
+          "industry": 19,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 9,
-          "exclude": 0,
           "neutral": 42,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1479,29 +1479,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 135,
-        "total_after_cluster": 49,
+        "total_after_cluster": 48,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 24,
-          "competitor": 2,
           "regulation": 22,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 23,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 14,
-          "exclude": 0,
-          "neutral": 35,
+          "neutral": 34,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 1,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1514,29 +1514,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 60,
-        "total_after_cluster": 56,
+        "total_after_cluster": 54,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 37,
+          "regulation": 8,
           "competitor": 9,
-          "regulation": 9,
-          "sponsorship": 0
+          "industry": 36,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 13,
-          "exclude": 0,
-          "neutral": 43,
+          "positive": 0,
+          "caution": 12,
+          "neutral": 42,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 1,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1589,24 +1589,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 32,
-          "competitor": 1,
           "regulation": 18,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 31,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 20,
-          "exclude": 0,
           "neutral": 32,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1624,24 +1624,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 36,
+          "regulation": 11,
           "competitor": 8,
-          "regulation": 12,
-          "sponsorship": 0
+          "industry": 36,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 9,
-          "exclude": 0,
-          "neutral": 47,
+          "positive": 0,
+          "caution": 8,
+          "neutral": 48,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1689,29 +1689,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 84,
-        "total_after_cluster": 53,
+        "total_after_cluster": 52,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 32,
-          "competitor": 6,
           "regulation": 15,
-          "sponsorship": 0
+          "competitor": 5,
+          "industry": 32,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 16,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 15,
           "neutral": 37,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -1724,29 +1724,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 59,
-        "total_after_cluster": 56,
+        "total_after_cluster": 53,
         "own_negative": 0,
         "own_total": 3,
         "by_category": {
           "own": 3,
-          "other": 0,
-          "industry": 33,
-          "competitor": 5,
           "regulation": 14,
-          "sponsorship": 1
+          "competitor": 4,
+          "industry": 31,
+          "sponsorship": 1,
+          "other": 0
         },
         "by_tone": {
+          "positive": 1,
           "caution": 12,
-          "exclude": 0,
-          "neutral": 43,
+          "neutral": 40,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 2,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -1759,29 +1759,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 110,
-        "total_after_cluster": 44,
+        "total_after_cluster": 42,
         "own_negative": 0,
         "own_total": 6,
         "by_category": {
           "own": 6,
-          "other": 0,
-          "industry": 12,
+          "regulation": 18,
           "competitor": 6,
-          "regulation": 20,
-          "sponsorship": 0
+          "industry": 12,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 5,
           "caution": 17,
-          "exclude": 0,
-          "neutral": 22,
+          "neutral": 20,
           "negative": 0,
-          "positive": 5
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 5,
           "caution": 0,
           "neutral": 1,
-          "negative": 0,
-          "positive": 5
+          "negative": 0
         }
       }
     },
@@ -1794,29 +1794,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 136,
-        "total_after_cluster": 43,
+        "total_after_cluster": 42,
         "own_negative": 0,
-        "own_total": 11,
+        "own_total": 10,
         "by_category": {
-          "own": 11,
-          "other": 0,
-          "industry": 5,
-          "competitor": 3,
+          "own": 10,
           "regulation": 24,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 5,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 19,
-          "exclude": 0,
+          "positive": 7,
+          "caution": 18,
           "neutral": 17,
           "negative": 0,
-          "positive": 7
+          "exclude": 0
         },
         "own_by_tone": {
-          "caution": 2,
+          "positive": 7,
+          "caution": 1,
           "neutral": 2,
-          "negative": 0,
-          "positive": 7
+          "negative": 0
         }
       }
     },
@@ -1934,29 +1934,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 39,
-        "total_after_cluster": 37,
+        "total_after_cluster": 36,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 28,
-          "competitor": 6,
           "regulation": 3,
-          "sponsorship": 0
+          "competitor": 6,
+          "industry": 27,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 6,
-          "exclude": 0,
-          "neutral": 31,
+          "neutral": 30,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2009,24 +2009,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 15,
-          "competitor": 2,
           "regulation": 2,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 16,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 2,
-          "exclude": 0,
           "neutral": 18,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2074,29 +2074,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 94,
-        "total_after_cluster": 53,
+        "total_after_cluster": 52,
         "own_negative": 0,
         "own_total": 3,
         "by_category": {
           "own": 3,
-          "other": 0,
-          "industry": 38,
-          "competitor": 3,
           "regulation": 9,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 37,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 7,
-          "exclude": 0,
-          "neutral": 46,
+          "neutral": 45,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 1,
           "neutral": 2,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2114,24 +2114,24 @@
         "own_total": 2,
         "by_category": {
           "own": 2,
-          "other": 0,
-          "industry": 37,
-          "competitor": 2,
           "regulation": 6,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 37,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 1,
           "caution": 8,
-          "exclude": 0,
           "neutral": 38,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 1,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -2144,29 +2144,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 65,
-        "total_after_cluster": 52,
+        "total_after_cluster": 50,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 43,
+          "regulation": 6,
           "competitor": 1,
-          "regulation": 8,
-          "sponsorship": 0
+          "industry": 43,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 7,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 5,
           "neutral": 45,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2179,29 +2179,29 @@
       "risk_level": "MEDIUM",
       "dashboard_metrics": {
         "total_collected": 91,
-        "total_after_cluster": 50,
+        "total_after_cluster": 49,
         "own_negative": 1,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 31,
+          "regulation": 14,
           "competitor": 3,
-          "regulation": 15,
-          "sponsorship": 0
+          "industry": 31,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 12,
-          "exclude": 0,
-          "neutral": 37,
+          "positive": 0,
+          "caution": 10,
+          "neutral": 38,
           "negative": 1,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 1,
-          "positive": 0
+          "negative": 1
         }
       }
     },
@@ -2214,29 +2214,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 106,
-        "total_after_cluster": 44,
+        "total_after_cluster": 43,
         "own_negative": 0,
         "own_total": 8,
         "by_category": {
           "own": 8,
-          "other": 0,
-          "industry": 24,
-          "competitor": 2,
           "regulation": 10,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 23,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 8,
           "caution": 11,
-          "exclude": 0,
-          "neutral": 25,
+          "neutral": 24,
           "negative": 0,
-          "positive": 8
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 8,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 8
+          "negative": 0
         }
       }
     },
@@ -2254,24 +2254,24 @@
         "own_total": 4,
         "by_category": {
           "own": 4,
-          "other": 1,
-          "industry": 33,
+          "regulation": 9,
           "competitor": 0,
-          "regulation": 7,
-          "sponsorship": 0
+          "industry": 31,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 7,
-          "exclude": 0,
-          "neutral": 34,
+          "positive": 4,
+          "caution": 10,
+          "neutral": 31,
           "negative": 0,
-          "positive": 4
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 4,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 4
+          "negative": 0
         }
       }
     },
@@ -2289,24 +2289,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 8,
-          "competitor": 7,
           "regulation": 25,
-          "sponsorship": 0
+          "competitor": 7,
+          "industry": 8,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 25,
-          "exclude": 0,
-          "neutral": 16,
+          "positive": 0,
+          "caution": 24,
+          "neutral": 17,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2319,29 +2319,29 @@
       "risk_level": "MEDIUM",
       "dashboard_metrics": {
         "total_collected": 102,
-        "total_after_cluster": 48,
+        "total_after_cluster": 47,
         "own_negative": 1,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 1,
-          "industry": 17,
+          "regulation": 25,
           "competitor": 3,
-          "regulation": 26,
-          "sponsorship": 0
+          "industry": 17,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 18,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 17,
           "neutral": 29,
           "negative": 1,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 1,
-          "positive": 0
+          "negative": 1
         }
       }
     },
@@ -2354,29 +2354,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 41,
-        "total_after_cluster": 37,
+        "total_after_cluster": 36,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 28,
+          "regulation": 6,
           "competitor": 1,
-          "regulation": 7,
-          "sponsorship": 0
+          "industry": 27,
+          "sponsorship": 0,
+          "other": 2
         },
         "by_tone": {
-          "caution": 8,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 7,
           "neutral": 29,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2389,29 +2389,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 101,
-        "total_after_cluster": 48,
+        "total_after_cluster": 47,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 23,
-          "competitor": 3,
-          "regulation": 21,
-          "sponsorship": 0
+          "regulation": 20,
+          "competitor": 2,
+          "industry": 24,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 23,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 22,
           "neutral": 25,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2429,24 +2429,24 @@
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 2,
+          "regulation": 12,
+          "competitor": 3,
           "industry": 28,
-          "competitor": 1,
-          "regulation": 13,
-          "sponsorship": 0
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 10,
-          "exclude": 0,
-          "neutral": 34,
+          "positive": 0,
+          "caution": 9,
+          "neutral": 35,
           "negative": 1,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 1,
-          "positive": 0
+          "negative": 1
         }
       }
     },
@@ -2459,29 +2459,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 55,
-        "total_after_cluster": 52,
+        "total_after_cluster": 51,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 3,
-          "industry": 41,
+          "regulation": 8,
           "competitor": 0,
-          "regulation": 7,
-          "sponsorship": 0
+          "industry": 41,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 7,
-          "exclude": 0,
-          "neutral": 45,
+          "neutral": 44,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 1,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2494,29 +2494,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 76,
-        "total_after_cluster": 52,
+        "total_after_cluster": 51,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 1,
-          "industry": 37,
+          "regulation": 10,
           "competitor": 2,
-          "regulation": 11,
-          "sponsorship": 0
+          "industry": 36,
+          "sponsorship": 0,
+          "other": 2
         },
         "by_tone": {
-          "caution": 11,
-          "exclude": 0,
-          "neutral": 41,
+          "positive": 0,
+          "caution": 12,
+          "neutral": 39,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 1,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2529,29 +2529,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 75,
-        "total_after_cluster": 55,
+        "total_after_cluster": 54,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 47,
-          "competitor": 3,
           "regulation": 4,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 47,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 52,
+          "neutral": 51,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2566,27 +2566,27 @@
         "total_collected": 80,
         "total_after_cluster": 59,
         "own_negative": 0,
-        "own_total": 0,
+        "own_total": 1,
         "by_category": {
-          "own": 0,
-          "other": 1,
+          "own": 1,
+          "regulation": 14,
+          "competitor": 4,
           "industry": 40,
-          "competitor": 3,
-          "regulation": 15,
-          "sponsorship": 0
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 11,
-          "exclude": 0,
+          "positive": 1,
+          "caution": 10,
           "neutral": 48,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2639,24 +2639,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 20,
-          "competitor": 1,
           "regulation": 2,
-          "sponsorship": 0
+          "competitor": 1,
+          "industry": 19,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 1,
-          "exclude": 0,
           "neutral": 22,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2669,29 +2669,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 16,
-        "total_after_cluster": 15,
+        "total_after_cluster": 14,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 11,
+          "regulation": 3,
           "competitor": 0,
-          "regulation": 4,
-          "sponsorship": 0
+          "industry": 10,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 4,
-          "exclude": 0,
-          "neutral": 11,
+          "neutral": 10,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2739,29 +2739,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 28,
-        "total_after_cluster": 24,
+        "total_after_cluster": 23,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 17,
-          "competitor": 3,
           "regulation": 4,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 16,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 1,
-          "exclude": 0,
-          "neutral": 23,
+          "neutral": 22,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2774,29 +2774,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 51,
-        "total_after_cluster": 48,
+        "total_after_cluster": 45,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 42,
-          "competitor": 2,
           "regulation": 4,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 32,
+          "sponsorship": 0,
+          "other": 7
         },
         "by_tone": {
+          "positive": 0,
           "caution": 5,
-          "exclude": 0,
-          "neutral": 43,
+          "neutral": 40,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2814,24 +2814,24 @@
         "own_total": 2,
         "by_category": {
           "own": 2,
-          "other": 2,
-          "industry": 34,
+          "regulation": 8,
           "competitor": 2,
-          "regulation": 11,
-          "sponsorship": 0
+          "industry": 36,
+          "sponsorship": 0,
+          "other": 3
         },
         "by_tone": {
-          "caution": 13,
-          "exclude": 0,
-          "neutral": 38,
+          "positive": 0,
+          "caution": 12,
+          "neutral": 39,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 1,
           "neutral": 1,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -2879,29 +2879,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 61,
-        "total_after_cluster": 54,
+        "total_after_cluster": 53,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 2,
-          "industry": 37,
+          "regulation": 4,
           "competitor": 9,
-          "regulation": 5,
-          "sponsorship": 0
+          "industry": 37,
+          "sponsorship": 0,
+          "other": 2
         },
         "by_tone": {
-          "caution": 4,
-          "exclude": 0,
+          "positive": 1,
+          "caution": 3,
           "neutral": 49,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -2949,29 +2949,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 67,
-        "total_after_cluster": 46,
+        "total_after_cluster": 45,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 34,
-          "competitor": 3,
           "regulation": 8,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 34,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 9,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 8,
           "neutral": 37,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3016,32 +3016,32 @@
       "report_slot": "18",
       "timestamp": "2026-12-02T09:09:27.420382+00:00",
       "window_label": "당일 13:00~18:00",
-      "risk_level": "LOW",
+      "risk_level": "MEDIUM",
       "dashboard_metrics": {
         "total_collected": 84,
         "total_after_cluster": 48,
-        "own_negative": 0,
+        "own_negative": 1,
         "own_total": 3,
         "by_category": {
           "own": 3,
-          "other": 1,
-          "industry": 31,
-          "competitor": 4,
           "regulation": 9,
-          "sponsorship": 0
+          "competitor": 4,
+          "industry": 31,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
-          "caution": 11,
-          "exclude": 0,
-          "neutral": 37,
-          "negative": 0,
-          "positive": 0
+          "positive": 0,
+          "caution": 13,
+          "neutral": 34,
+          "negative": 1,
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 2,
-          "neutral": 1,
-          "negative": 0,
-          "positive": 0
+          "neutral": 0,
+          "negative": 1
         }
       }
     },
@@ -3059,24 +3059,24 @@
         "own_total": 4,
         "by_category": {
           "own": 4,
-          "other": 0,
-          "industry": 26,
+          "regulation": 9,
           "competitor": 5,
-          "regulation": 8,
-          "sponsorship": 0
+          "industry": 25,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 10,
-          "exclude": 0,
           "neutral": 33,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 3,
           "neutral": 1,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3094,24 +3094,24 @@
         "own_total": 6,
         "by_category": {
           "own": 6,
-          "other": 0,
-          "industry": 27,
-          "competitor": 3,
           "regulation": 5,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 27,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 1,
           "caution": 6,
-          "exclude": 0,
           "neutral": 34,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 1,
           "neutral": 4,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -3126,27 +3126,27 @@
         "total_collected": 131,
         "total_after_cluster": 43,
         "own_negative": 0,
-        "own_total": 11,
+        "own_total": 12,
         "by_category": {
-          "own": 11,
-          "other": 1,
-          "industry": 10,
+          "own": 12,
+          "regulation": 15,
           "competitor": 5,
-          "regulation": 16,
-          "sponsorship": 0
+          "industry": 11,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 16,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 17,
           "neutral": 26,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
-          "caution": 4,
+          "positive": 0,
+          "caution": 6,
           "neutral": 6,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -3159,29 +3159,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 85,
-        "total_after_cluster": 38,
+        "total_after_cluster": 37,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 18,
-          "competitor": 9,
           "regulation": 11,
-          "sponsorship": 0
+          "competitor": 9,
+          "industry": 17,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 7,
-          "exclude": 0,
-          "neutral": 31,
+          "neutral": 30,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3229,29 +3229,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 85,
-        "total_after_cluster": 47,
+        "total_after_cluster": 46,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 4,
-          "industry": 21,
+          "regulation": 13,
           "competitor": 8,
-          "regulation": 14,
-          "sponsorship": 0
+          "industry": 22,
+          "sponsorship": 0,
+          "other": 3
         },
         "by_tone": {
-          "caution": 28,
-          "exclude": 0,
-          "neutral": 19,
+          "positive": 0,
+          "caution": 25,
+          "neutral": 21,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3269,24 +3269,24 @@
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
+          "regulation": 13,
+          "competitor": 3,
           "industry": 29,
-          "competitor": 2,
-          "regulation": 14,
-          "sponsorship": 0
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 17,
-          "exclude": 0,
           "neutral": 28,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3296,32 +3296,32 @@
       "report_slot": "08",
       "timestamp": "2026-11-29T23:07:24.983663+00:00",
       "window_label": "전일 18:00~당일 08:00",
-      "risk_level": "MEDIUM",
+      "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 65,
         "total_after_cluster": 57,
-        "own_negative": 1,
-        "own_total": 1,
+        "own_negative": 0,
+        "own_total": 0,
         "by_category": {
-          "own": 1,
-          "other": 3,
-          "industry": 38,
-          "competitor": 4,
+          "own": 0,
           "regulation": 11,
-          "sponsorship": 0
+          "competitor": 4,
+          "industry": 38,
+          "sponsorship": 0,
+          "other": 4
         },
         "by_tone": {
-          "caution": 6,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 7,
           "neutral": 50,
-          "negative": 1,
-          "positive": 0
+          "negative": 0,
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 1,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3369,29 +3369,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 47,
-        "total_after_cluster": 40,
+        "total_after_cluster": 39,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 30,
-          "competitor": 1,
           "regulation": 9,
-          "sponsorship": 0
+          "competitor": 1,
+          "industry": 29,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 8,
-          "exclude": 0,
-          "neutral": 32,
+          "neutral": 31,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3404,29 +3404,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 15,
-        "total_after_cluster": 15,
+        "total_after_cluster": 14,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 12,
-          "competitor": 0,
           "regulation": 3,
-          "sponsorship": 0
+          "competitor": 0,
+          "industry": 11,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 12,
+          "neutral": 11,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3439,29 +3439,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 25,
-        "total_after_cluster": 15,
+        "total_after_cluster": 14,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 14,
-          "competitor": 0,
           "regulation": 1,
-          "sponsorship": 0
+          "competitor": 0,
+          "industry": 13,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 0,
-          "exclude": 0,
-          "neutral": 15,
+          "neutral": 14,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3474,29 +3474,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 27,
-        "total_after_cluster": 26,
+        "total_after_cluster": 25,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 21,
-          "competitor": 3,
           "regulation": 1,
-          "sponsorship": 0
+          "competitor": 3,
+          "industry": 20,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 1,
           "caution": 1,
-          "exclude": 0,
-          "neutral": 24,
+          "neutral": 23,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -3509,29 +3509,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 26,
-        "total_after_cluster": 26,
+        "total_after_cluster": 24,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 21,
-          "competitor": 1,
           "regulation": 3,
-          "sponsorship": 0
+          "competitor": 1,
+          "industry": 19,
+          "sponsorship": 0,
+          "other": 1
         },
         "by_tone": {
+          "positive": 0,
           "caution": 3,
-          "exclude": 0,
-          "neutral": 23,
+          "neutral": 21,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3614,29 +3614,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 51,
-        "total_after_cluster": 43,
+        "total_after_cluster": 40,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 33,
+          "regulation": 6,
           "competitor": 1,
-          "regulation": 8,
-          "sponsorship": 0
+          "industry": 32,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 10,
-          "exclude": 0,
-          "neutral": 33,
+          "positive": 0,
+          "caution": 8,
+          "neutral": 32,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 1,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3759,24 +3759,24 @@
         "own_total": 2,
         "by_category": {
           "own": 2,
-          "other": 1,
-          "industry": 21,
-          "competitor": 4,
           "regulation": 19,
-          "sponsorship": 0
+          "competitor": 4,
+          "industry": 22,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 18,
-          "exclude": 0,
+          "positive": 1,
+          "caution": 17,
           "neutral": 28,
           "negative": 1,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
-          "neutral": 1,
-          "negative": 1,
-          "positive": 0
+          "neutral": 0,
+          "negative": 1
         }
       }
     },
@@ -3789,29 +3789,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 106,
-        "total_after_cluster": 44,
+        "total_after_cluster": 42,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 24,
+          "regulation": 17,
           "competitor": 1,
-          "regulation": 18,
-          "sponsorship": 0
+          "industry": 23,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 15,
-          "exclude": 0,
-          "neutral": 28,
+          "positive": 1,
+          "caution": 14,
+          "neutral": 27,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -3824,29 +3824,29 @@
       "risk_level": "MEDIUM",
       "dashboard_metrics": {
         "total_collected": 40,
-        "total_after_cluster": 38,
+        "total_after_cluster": 37,
         "own_negative": 1,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 27,
-          "competitor": 2,
           "regulation": 8,
-          "sponsorship": 0
+          "competitor": 2,
+          "industry": 26,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 12,
-          "exclude": 0,
-          "neutral": 25,
+          "neutral": 24,
           "negative": 1,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 1,
-          "positive": 0
+          "negative": 1
         }
       }
     },
@@ -3856,32 +3856,32 @@
       "report_slot": "18",
       "timestamp": "2026-11-24T09:08:55.66641+00:00",
       "window_label": "당일 13:00~18:00",
-      "risk_level": "LOW",
+      "risk_level": "MEDIUM",
       "dashboard_metrics": {
         "total_collected": 95,
         "total_after_cluster": 47,
-        "own_negative": 0,
+        "own_negative": 1,
         "own_total": 2,
         "by_category": {
           "own": 2,
-          "other": 3,
-          "industry": 11,
-          "competitor": 5,
           "regulation": 26,
-          "sponsorship": 0
+          "competitor": 5,
+          "industry": 11,
+          "sponsorship": 0,
+          "other": 3
         },
         "by_tone": {
+          "positive": 1,
           "caution": 29,
-          "exclude": 0,
-          "neutral": 17,
-          "negative": 0,
-          "positive": 1
+          "neutral": 16,
+          "negative": 1,
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
-          "neutral": 1,
-          "negative": 0,
-          "positive": 1
+          "neutral": 0,
+          "negative": 1
         }
       }
     },
@@ -3894,29 +3894,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 41,
-        "total_after_cluster": 34,
+        "total_after_cluster": 33,
         "own_negative": 0,
         "own_total": 1,
         "by_category": {
           "own": 1,
-          "other": 0,
-          "industry": 18,
+          "regulation": 15,
           "competitor": 1,
-          "regulation": 14,
-          "sponsorship": 0
+          "industry": 16,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
-          "caution": 13,
-          "exclude": 0,
-          "neutral": 20,
+          "positive": 1,
+          "caution": 14,
+          "neutral": 18,
           "negative": 0,
-          "positive": 1
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 1,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 1
+          "negative": 0
         }
       }
     },
@@ -3929,29 +3929,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 44,
-        "total_after_cluster": 40,
+        "total_after_cluster": 39,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 2,
-          "industry": 30,
+          "regulation": 5,
           "competitor": 2,
-          "regulation": 6,
-          "sponsorship": 0
+          "industry": 30,
+          "sponsorship": 0,
+          "other": 2
         },
         "by_tone": {
-          "caution": 8,
-          "exclude": 0,
+          "positive": 0,
+          "caution": 7,
           "neutral": 32,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -3999,29 +3999,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 114,
-        "total_after_cluster": 43,
+        "total_after_cluster": 41,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 0,
-          "industry": 26,
-          "competitor": 2,
           "regulation": 15,
-          "sponsorship": 0
+          "competitor": 1,
+          "industry": 25,
+          "sponsorship": 0,
+          "other": 0
         },
         "by_tone": {
+          "positive": 0,
           "caution": 11,
-          "exclude": 0,
-          "neutral": 32,
+          "neutral": 30,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -4034,29 +4034,29 @@
       "risk_level": "LOW",
       "dashboard_metrics": {
         "total_collected": 86,
-        "total_after_cluster": 57,
+        "total_after_cluster": 56,
         "own_negative": 0,
         "own_total": 0,
         "by_category": {
           "own": 0,
-          "other": 1,
-          "industry": 39,
+          "regulation": 8,
           "competitor": 7,
-          "regulation": 10,
-          "sponsorship": 0
+          "industry": 39,
+          "sponsorship": 0,
+          "other": 2
         },
         "by_tone": {
-          "caution": 12,
-          "exclude": 0,
-          "neutral": 45,
+          "positive": 0,
+          "caution": 10,
+          "neutral": 46,
           "negative": 0,
-          "positive": 0
+          "exclude": 0
         },
         "own_by_tone": {
+          "positive": 0,
           "caution": 0,
           "neutral": 0,
-          "negative": 0,
-          "positive": 0
+          "negative": 0
         }
       }
     },
@@ -21079,17 +21079,17 @@
     },
     {
       "id": "dfc575390085270330b6f5b22ae188904b45477efe3745704d04ef55e995d6cf",
-      "date": "2026-12-21",
+      "date": "2026-12-18",
       "window": "부정기사 감시 최근 12분",
-      "slot": "watch",
+      "slot": "",
       "risk": "LOW",
       "title": "배당 잔치하는 GA…위축됐던 보험사 배당, 길 열리나",
       "link": "https://biz.sbs.co.kr/article_hub/20000353759?division=NAVER",
       "source": "SBS Biz",
       "keyword": "인카금융",
-      "summary": "오늘(20일) 업계에 따르면 인카금융서비스와 에이플러스에셋 등 상장 GA 2곳의 올해 결산배당금은 약 250억원으로 전년 대비 166% 증가했습니다 에이플러스에셋은 총주주환원율 40% 이상을 목표로 제시하고 105억원 규모의",
+      "summary": "오늘(20일) 업계에 따르면 인카금융서비스와 에이플러스에셋 등 상장 GA 2곳의 올해 결산배당금은 약 250억원으로 전년 대비 166% 증가했습니다 에이플러스에셋은 총주주환원율 40% 이상을 목표로 제시하고 105억원 규모의. 배당 잔치하는 GA…위축됐던 보험사 배당, 길 열리나.",
       "discovered_at": "2026-12-19T21:03:27.191258+00:00",
-      "pub_date": "2026-12-19T21:00:00+00:00",
+      "pub_date": "2026-12-18T15:18:00+09:00",
       "score": 14,
       "category": "competitor",
       "category_label": "경쟁사",
@@ -25364,30 +25364,6 @@
       "status": "new"
     },
     {
-      "id": "a59f1ce7f99902a0122d1ec8441a55c0a9241d3b25735d5d565bea2b51528439",
-      "date": "2026-12-19",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "보험설계사, 동창생 상대 수천마원 사기 - 제주일보",
-      "link": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9OZDBIVGJOMENKRmlmM0p4YkJTVnZiUU94WkZ2WnZEQnV4dG93clNhZlNzZ0tWXzRyZm5BWDY0emRtRUZ3RXJmTkNBMW43VDloMFJhaDkxaW1VVmpZdUtPMDhCMEVzWm11VHc?oc=5",
-      "source": "제주일보",
-      "keyword": "보험설계사",
-      "summary": "보험설계사 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-19T04:00:25.258297+00:00",
-      "pub_date": "2026-12-18T06:15:16+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "d5f6d1e50b8f1e7c4cff1da1e86f85f4046b89a4b5230df87a5497fd955f5735",
       "date": "2026-12-19",
       "window": "전일 18:00~당일 08:00",
@@ -25591,17 +25567,17 @@
     },
     {
       "id": "0218ed8d944a5df35e21dcae72588fda6bfaf2841215228ccc554ccb309541f4",
-      "date": "2026-12-19",
+      "date": "2026-12-17",
       "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "slot": "",
       "risk": "LOW",
       "title": "'젊은 KB' 닻 올린 이재근호…'리딩 플랫폼' 도약과 체질 개선 행보 주목",
       "link": "https://www.hanyangeconomy.com/news/articleView.html?idxno=80247",
       "source": "한양경제",
       "keyword": "손해보험",
-      "summary": "손해보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
+      "summary": "이어, KB손해보험 대표에는 1973년생 오병주 부사장을, KB자산운용 대표 후보에는 1973년생 이현경 미래에셋자산운용 부사장을 외부에서 영입하며 1970년대생 젊은 리더 3명을 주요 계열사 수장에 전진 배치했다 '젊은 KB' 닻 올린 이재근호…'리딩 플랫폼' 도약과 체질 개선 행보 주목.",
       "discovered_at": "2026-12-18T23:03:47.634265+00:00",
-      "pub_date": "2026-12-18T10:54:00+00:00",
+      "pub_date": "2026-12-17T17:36:04+09:00",
       "score": 4,
       "category": "industry",
       "category_label": "업계 동향",
@@ -26746,30 +26722,6 @@
       "status": "new"
     },
     {
-      "id": "7f382313aec390fff207bdf96436352e940374129a5ec6edf504392e6bde88fa",
-      "date": "2026-12-18",
-      "window": "부정기사 감시 최근 11분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "보험사 배당 한파, GA는 주주환원 확대…내년엔 GA도 긴장",
-      "link": "https://www.mt.co.kr/finance/2026/12/18/2026121716025911337",
-      "source": "머니투데이",
-      "keyword": "인카금융",
-      "summary": "17일 보험업계에 따르면 상장 GA인 인카금융서비스와 에이플러스에셋이 올해도 사상 최대 실적을 이어갈 전망이다 코스닥 상장사인 인카금융서비스는 지난해 GA 사상 첫 매출 1조원 시대를 열었다 올해 3분기 이미",
-      "discovered_at": "2026-12-17T19:23:41.098473+00:00",
-      "pub_date": "2026-12-17T07:44:00+00:00",
-      "score": 14,
-      "category": "other",
-      "category_label": "기타",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": true,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "c4c2c027fcd52fb38ccac66672543d6324caf157d446065d010daa900d88df4b",
       "date": "2026-12-18",
       "window": "부정기사 감시 최근 12분",
@@ -26779,9 +26731,9 @@
       "link": "https://www.mt.co.kr/finance/2026/12/17/2026121716025911337",
       "source": "머니투데이",
       "keyword": "인카금융",
-      "summary": "17일 보험업계에 따르면 상장 GA인 인카금융서비스와 에이플러스에셋이 올해도 사상 최대 실적을 이어갈 전망이다 코스닥 상장사인 인카금융서비스는 지난해 GA 사상 첫 매출 1조원 시대를 열었다 올해 3분기 이미",
+      "summary": "17일 보험업계에 따르면 상장 GA인 인카금융서비스와 에이플러스에셋이 올해도 사상 최대 실적을 이어갈 전망이다 코스닥 상장사인 인카금융서비스는 지난해 GA 사상 첫 매출 1조원 시대를 열었다 올해 3분기 이미.",
       "discovered_at": "2026-12-17T07:53:24.822908+00:00",
-      "pub_date": "2026-12-17T07:44:00+00:00",
+      "pub_date": "2026-12-17T16:44:12+09:00",
       "score": 14,
       "category": "other",
       "category_label": "기타",
@@ -29792,18 +29744,18 @@
       ]
     },
     {
-      "id": "7045c6dedf28d9b2bae089295efc3153e28cc32fef51b00ba860f7c1152365cd",
-      "date": "2026-12-17",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "id": "f471034501f87b1aa60899bdce1d654142c93e537e79e123366148c92730ceea",
+      "date": "2026-12-16",
+      "window": "당일 00:00~현재",
+      "slot": "live",
       "risk": "LOW",
-      "title": "보험 판매수수료와 소비자보호 - 한국공제보험신문",
-      "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE1ZcGI3YUlrV3YwSUVvbzB5RWhRQzZPMFh0STNiTG5fbTNnMjh6RWNzd1lHNzhXSzR1Q2RfR2hiQzJ1NXNDWW5idjZJYWhjOF83akU2eEtrM0VJSzNEOGpWZDk0YTk1Sl8w?oc=5",
+      "title": "보험 판매수수료와 소비자보호",
+      "link": "https://www.kongje.or.kr/news/articleView.html?idxno=11684",
       "source": "한국공제보험신문",
       "keyword": "판매수수료",
-      "summary": "1200%룰 시행을 앞두고 설계사 영입 경쟁과 판매수수료 운영 부담이 함께 거론됐습니다 소비자 피해, 불완전판매, 종신보험 판매 관행처럼 판매채널 관리 리스크를 확인해야 하는 기사입니다 경쟁 보험사의 특약이 출시 이후 누적 가입 성과를 기록한 상품 반응 기사입니다",
-      "discovered_at": "2026-12-16T23:00:49.919025+00:00",
-      "pub_date": "2026-12-16T02:16:24+00:00",
+      "summary": "보험 판매수수료와 소비자보호 한국공제보험신문. 보험 판매수수료와 소비자보호 - 한국공제보험신문.",
+      "discovered_at": "2026-12-16T04:00:52.510448+00:00",
+      "pub_date": "2026-12-16T11:16:24+09:00",
       "score": 16,
       "category": "regulation",
       "category_label": "규제/정책",
@@ -30889,9 +30841,9 @@
       "link": "https://www.insjournal.co.kr/news/articleView.html?idxno=34510",
       "source": "보험저널",
       "keyword": "보험",
-      "summary": "신호위반과 중앙선 침범 등 교통법규 위반행위를 시민들이 직접 신고하고 포상금을 받는 ‘교통안전 시민감시단’이 출범했다 단속 인력과 장비만으로 대응하기 어려운 교통안전 사각지대를 시민 참여로 보완한다는 취지다.국회 교통안전포럼과 손해보험협회는 16일 서울 여의도 FKI타워 컨퍼런스센터",
+      "summary": "신호위반과 중앙선 침범 등 교통법규 위반행위를 시민들이 직접 신고하고 포상금을 받는 ‘교통안전 시민감시단’이 출범했다 단속 인력과 장비만으로 대응하기 어려운 교통안전 사각지대를 시민 참여로 보완한다는 취지다.국회 교통안전포럼과 손해보험협회는 16일 서울 여의도 FKI타워 컨퍼런스센터. 신호위반·중앙선 침범 신고하면 건당 5000원…교통안전 시민감시단 출범.",
       "discovered_at": "2026-12-17T04:00:51.793528+00:00",
-      "pub_date": "2026-12-17T00:17:56+00:00",
+      "pub_date": "2026-12-17T09:17:56+09:00",
       "score": 11,
       "category": "regulation",
       "category_label": "규제/정책",
@@ -31646,30 +31598,6 @@
           "link": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1TMFp1YXVKbXk4T1d6aUNxLVNndnZNckhTUkp0YlFldF9sdy0tTDNDd2xCNi1uSEtybnRvR3doMVBySTR4YWN5T0lGbnNKamh4ajB6Y29yUmRaUUhvLWwwcHNtczY?oc=5"
         }
       ]
-    },
-    {
-      "id": "637ef3092292ded1a729c3579f339e68510896429206b7844b4b9c915609a22d",
-      "date": "2026-12-17",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "국회 교통안전포럼·손해보험협회, '교통안전 시민감시단' 출범…130명 내년 10개월간 활동 - 보험저널",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFB4TGtzR0gxd3NqajF2dHB6aGdsSDJRbjRxRTk4LWdzREVTZlJUVE1HMFJWX3NwM3Ntb01fLTVtdE1PN21xb3RzalcwSjYzVldHXzlnVWpfM3ZEYXF6b2dnMkRZTkZjNWZVS0VQZC1QVQ?oc=5",
-      "source": "보험저널",
-      "keyword": "손해보험",
-      "summary": "손해보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-17T04:00:51.793528+00:00",
-      "pub_date": "2026-12-17T00:17:56+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
     },
     {
       "id": "7a88f45e0d3649be2b5f4a44dd93493e9a2263b7de8fbd03076edecd07e38f32",
@@ -34382,18 +34310,18 @@
       "status": "new"
     },
     {
-      "id": "1b5b7f2388528c8a1e7313cec7b18534943bd1d1b4647c1d96bd8146de849cae",
-      "date": "2026-12-16",
+      "id": "e2288c5c199188e77aecdd79b1cbbc8bb3b6719b4c280259955beba97a75c073",
+      "date": "2026-12-15",
       "window": "부정기사 감시 최근 11분",
       "slot": "watch",
       "risk": "LOW",
-      "title": "인카금융서비스, 내년 분급제·미래 성장동력 확보 위한 임원 재배치 [금융권 2027 조직개편] - 한국금융신문",
-      "link": "https://news.google.com/rss/articles/CBMifEFVX3lxTE4xWWpQd2s0dUdIYXBYVF9ySWlWOC1mQVN0SmZtNUtwQVdTeFZKa1pHdjJ1MzRYZURLcG5sWjloblZjNVNadzZEZFM3eGtuclZsQVRSbHRkWnl0UGZ3ckJKZVF5aVBUa1p2Y3M1UTkzTnRHNTJOa0VyNlZMQ20?oc=5",
+      "title": "인카금융서비스, 내년 분급제·미래 성장동력 확보 위한 임원 재배치 [금융권 2027 조직개편]",
+      "link": "https://www.fntimes.com/html/view.php?ud=2026121222263950168a55064dd1_18",
       "source": "한국금융신문",
       "keyword": "인카금융",
-      "summary": "인카금융 관련 당사 언급 기사로, 원문에서 성과·리스크·단순 언급 여부를 구분해 확인합니다.",
-      "discovered_at": "2026-12-14T21:05:25.641904+00:00",
-      "pub_date": "2026-12-14T21:00:00+00:00",
+      "summary": "인카금융서비스, 내년 분급제·미래 성장동력 확보 위한 임원 재배치 [금융권 2027 조직개편] 한국금융신문. 인카금융서비스, 내년 분급제·미래 성장동력 확보 위한 임원 재배치 [금융권 2027 조직개편] - 한국금융신문.",
+      "discovered_at": "2026-12-14T22:40:56.310044+00:00",
+      "pub_date": "2026-12-15T06:00:00+09:00",
       "score": 21,
       "category": "own",
       "category_label": "당사 보도",
@@ -34402,7 +34330,7 @@
       "own_mentioned": true,
       "negative_target": "none",
       "classification_reason": "정기 인사 및 조직 운영 소식으로, 분급제 대비나 역량 강화 문구와 구분했습니다.",
-      "cluster_size": 2,
+      "cluster_size": 1,
       "status": "new"
     },
     {
@@ -34536,30 +34464,6 @@
           "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTE9WcWZiZE5XcExVMS04elVsM2FyTHFKYzc2WVh2Vk04d1pacWlOUWVuRVhhQWtiNnlPVUt2dFJONk11N3ZyOENrN1A2N1lERWVpNDRSMEpRaXllTU1XTkZnX0NLd2hlV1pBT1p3X2JlbjJ0bE0?oc=5"
         }
       ]
-    },
-    {
-      "id": "d412e973ba81a1db63886e2cea261b539439befbcc498d2f90c429d57c81ff7e",
-      "date": "2026-12-16",
-      "window": "당일 00:00~현재",
-      "slot": "live",
-      "risk": "LOW",
-      "title": "보험 판매수수료와 소비자보호 - 한국공제보험신문",
-      "link": "https://news.google.com/rss/articles/CBMiakFVX3lxTE54SW5KclZMN2NheVI0ZnMza0VYZXc3MzFDY3l6eEpvUDFYNTVzX1pHLVNlbmdGeVRDakU2alZWWWkwUFlhQXpTS2czTEdLdzNrN2l5RU9WeEE0amNMeEpmUm5OaEJ6cC1JRWc?oc=5",
-      "source": "한국공제보험신문",
-      "keyword": "판매수수료",
-      "summary": "1200%룰 시행을 앞두고 설계사 영입 경쟁과 판매수수료 운영 부담이 함께 거론됐습니다 소비자 피해, 불완전판매, 종신보험 판매 관행처럼 판매채널 관리 리스크를 확인해야 하는 기사입니다 경쟁 보험사의 특약이 출시 이후 누적 가입 성과를 기록한 상품 반응 기사입니다",
-      "discovered_at": "2026-12-16T04:00:52.510448+00:00",
-      "pub_date": "2026-12-16T02:16:24+00:00",
-      "score": 16,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "caution",
-      "tone_label": "주의",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
     },
     {
       "id": "dfe21ed0387ff3ba62be8fb41102ba153ae47431358ab757313f76abda394369",
@@ -36825,9 +36729,9 @@
       "link": "https://www.insjournal.co.kr/news/articleView.html?idxno=34457",
       "source": "보험저널",
       "keyword": "보험",
-      "summary": "보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
+      "summary": "'보험료·보장내용·해약환급금' 첫 장에 한눈에…내년 4월 보험 '상품설명서' 확 바뀐다 (영상+).",
       "discovered_at": "2026-12-15T23:00:29.334631+00:00",
-      "pub_date": "2026-12-15T02:00:00+00:00",
+      "pub_date": "2026-12-15T11:00:00+09:00",
       "score": 8,
       "category": "industry",
       "category_label": "업계 동향",
@@ -38616,30 +38520,6 @@
       "status": "new"
     },
     {
-      "id": "b0f3d4a3ba1ba515dfa9755d7d803f8df263a4f33ccb04509b61882fef024eb3",
-      "date": "2026-12-16",
-      "window": "부정기사 감시 최근 11분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "'보험료·보장내용·해약환급금' 첫 장에 한눈에…내년 4월 보험 '상품설명서' 확 바뀐다 (영상+) - 보험저널",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFByQ3V6QnVYY1lzSnZkdFRscTZlMTVUdG5udFlxY3JjdTRqS1RCLUh6b2FOeE05dElPVXdUSnhCRmpsak5ZaDcxV2VzM1AwRGh6a254QmRDMXl3N3BqbmE0NVB1TWpqVVNMU1RKRkU2RQ?oc=5",
-      "source": "보험저널",
-      "keyword": "인카금융서비스",
-      "summary": "인카금융서비스 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-14T04:20:42.725311+00:00",
-      "pub_date": "2026-12-14T04:10:40+00:00",
-      "score": 4,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "b4c3c7aa959089704939ac1c1faf9cadcaa09624b5e7456805ad7597f83598e0",
       "date": "2026-12-16",
       "window": "당일 00:00~현재",
@@ -39786,30 +39666,6 @@
       "status": "new"
     },
     {
-      "id": "e2288c5c199188e77aecdd79b1cbbc8bb3b6719b4c280259955beba97a75c073",
-      "date": "2026-12-15",
-      "window": "부정기사 감시 최근 11분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "인카금융서비스, 내년 분급제·미래 성장동력 확보 위한 임원 재배치 [금...",
-      "link": "https://www.fntimes.com/html/view.php?ud=2026121222263950168a55064dd1_18",
-      "source": "한국금융신문",
-      "keyword": "인카금융",
-      "summary": "인카금융서비스가 내년 1200%룰 대비, 미래 성장동력 확보 일환으로 리더십 일부를 교체했다 올해부터 시행된 1200%룰 GA 설계사 적용, 분급제 시행 등으로 GA 업계 상황이 어려워진 만큼, 내년 먹거리 확보에 방점을 둔",
-      "discovered_at": "2026-12-14T22:40:56.310044+00:00",
-      "pub_date": "2026-12-14T21:02:00+00:00",
-      "score": 18,
-      "category": "own",
-      "category_label": "당사 보도",
-      "tone": "caution",
-      "tone_label": "주의",
-      "own_mentioned": true,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "f8a1be477d55d2af30ccd71455787518d48807b2872e84f8b558266810e073ab",
       "date": "2026-12-15",
       "window": "부정기사 감시 최근 12분",
@@ -40276,18 +40132,18 @@
       "status": "new"
     },
     {
-      "id": "4b9789a4ff52e8c6d030d6376339b4f9dbc22ffed204f8703f7b80cad1668efb",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "id": "0a0d384890a8302a0d20b8b70f74dda036718e771c80b92ebb85ac08c33d5a5c",
+      "date": "2026-12-14",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
       "risk": "LOW",
-      "title": "보험대리점협회, ‘사람 살리는 금융’ 동참 - 핀포인트뉴스",
-      "link": "https://news.google.com/rss/articles/CBMid0FVX3lxTE9JODI1aERqRmZoaWRMT3pyaWZoakZLMGdqbGZ4VjdBM3JuaDFPVDJIWHIySXUwMURkbDZyeEpCc0c1ZERKSU16NW4xbWRNNjFNbGdSZzVXVkQxVE15Rk9qQ2U3bmJFSDl4QU1HX0xfMnZCZjZLWnVz0gF3QVVfeXFMT0k4MjVoRGpGZmhpZExPenJpZmhqRkswZ2psZnhWN0Ezcm5oMU9UMkhYcjJJdTAxRGRsNnJ4SkJzRzVkREpJTXo1bjFtZE02MU1sZ1JnNVdWRDFUTXlGT2pDZTduYkVIOXhBTUdfTF8ydkJmNktadXM?oc=5",
+      "title": "보험대리점협회, ‘사람 살리는 금융’ 동참",
+      "link": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=513795",
       "source": "핀포인트뉴스",
       "keyword": "보험대리점",
-      "summary": "보험대리점 관련 경쟁사 동향 기사로, 상품·채널·평판 변화 중 무엇이 쟁점인지 확인합니다.",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T02:48:06+00:00",
+      "summary": "보험대리점협회, ‘사람 살리는 금융’ 동참 핀포인트뉴스. 보험대리점협회, ‘사람 살리는 금융’ 동참 - 핀포인트뉴스.",
+      "discovered_at": "2026-12-14T09:00:56.699722+00:00",
+      "pub_date": "2026-12-14T11:47:11+09:00",
       "score": 12,
       "category": "competitor",
       "category_label": "경쟁사",
@@ -40296,7 +40152,7 @@
       "own_mentioned": false,
       "negative_target": "none",
       "classification_reason": "",
-      "cluster_size": 1,
+      "cluster_size": 2,
       "status": "new"
     },
     {
@@ -42054,18 +41910,18 @@
       "status": "new"
     },
     {
-      "id": "d2d455879565fe39ded942b764853d489bf81f6d67573880f2bdc9389eb90513",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "id": "5caa89f107cda3f0b223f8f887d89622a755111a4442acb7e2cd10cccb28d9c6",
+      "date": "2026-12-14",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
       "risk": "LOW",
-      "title": "AXA손해보험, 장애인 복지 증진 공로로 서울시장 표창…의료 지원까지 확대 - 데일리한국",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE9jUUhQR19UUWFwQXZFdVMyM2JVTnI0eEJkWThVdF85akhSa3NqY3FDWU5yVmRuYU9HZW9ndmNRUW9sMUtMcjVWUVFCVC1FTlpDZXFpOWRFYWYxZGlkNk5VT1kwZVR5NzltSnFZMXk0Y9IBc0FVX3lxTE5oQkpCekYwbjVJQVNadVNLcUM0czNSRk5hTkZXWFFvb2I3Zk1xcURMMU1XektiQjRyV3Q2ZGVnLVY4WlFXbFE4Y2VYaGxjbG8tV19lQmUzWEUtWThDUE1UaDNPMmlPb3UzQ1dtTHdOaXRrdnc?oc=5",
+      "title": "AXA손해보험, 장애인 복지 증진 공로로 서울시장 표창…의료 지원까지 ...",
+      "link": "https://daily.hankooki.com/news/articleView.html?idxno=1435337",
       "source": "데일리한국",
       "keyword": "손해보험",
-      "summary": "손해보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T08:22:54+00:00",
+      "summary": "사진=AXA손해보험. AXA손해보험이 장애인의 안전한 일상과 생활 안정을 위한 사회공헌 활동으로 서울특별시장 표창을 받았다 휠체어 안전용품 지원부터 주거환경 개선, 무료 의료봉사까지 지역사회와 협력해 추진해 온.",
+      "discovered_at": "2026-12-14T09:00:56.699722+00:00",
+      "pub_date": "2026-12-14T17:22:54+09:00",
       "score": 8,
       "category": "industry",
       "category_label": "업계 동향",
@@ -42307,17 +42163,17 @@
     },
     {
       "id": "c063fb9d1b196083b76929c404f2e8dbf1293bf30ea1da80df3b32c0459bcace",
-      "date": "2026-12-15",
+      "date": "2026-12-11",
       "window": "당일 08:00~13:00",
-      "slot": "13",
+      "slot": "",
       "risk": "LOW",
       "title": "뉴스 투데이 성금",
       "link": "https://kjmbc.co.kr/NewsArticle/1550229",
       "source": "언론사 확인 필요",
       "keyword": "지에이코리아",
-      "summary": "지에이코리아 베스트에셋 대표 양보선 \\t 1,000,000원 남평읍 교원1리 마을 주민 일동 \\t 200,000원 남평읍 수원2리 마을 주민 일동 \\t 70,000원 남평읍 오계1리 마을 주민 일동 \\t 100,000원 남평읍 남평1리",
+      "summary": "지에이코리아 베스트에셋 대표 양보선 \\t 1,000,000원 남평읍 교원1리 마을 주민 일동 \\t 200,000원 남평읍 수원2리 마을 주민 일동 \\t 70,000원 남평읍 오계1리 마을 주민 일동 \\t 100,000원 남평읍 남평1리. 뉴스 투데이 성금.",
       "discovered_at": "2026-12-15T04:00:42.714289+00:00",
-      "pub_date": "2026-12-14T22:45:00+00:00",
+      "pub_date": "2026-12-11T13:48:14+09:00",
       "score": 6,
       "category": "competitor",
       "category_label": "경쟁사",
@@ -42451,17 +42307,17 @@
     },
     {
       "id": "11c5cb0198898037ba1dd912eeca3a5f0511c1c057fe0050112cdf16da18d83e",
-      "date": "2026-12-15",
+      "date": "2026-12-13",
       "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "slot": "",
       "risk": "LOW",
       "title": "AI 로봇 시대 성큼…日 보험사, 전용보험·기술투자 나서",
       "link": "https://www.fins.co.kr/news/articleView.html?idxno=110942",
       "source": "보험매일",
       "keyword": "손해보험",
-      "summary": "인공지능(AI)이 로봇과 결합해 실제 물리적 환경에서 작동하는 피지컬 AI 시장이 확대되면서 일본 손해보험회사들이 새로운 위험에 대응하기 위한 보험상품 개발과 기술기업 투자에 나서고 있다 기존 산업용 로봇의",
+      "summary": "인공지능(AI)이 로봇과 결합해 실제 물리적 환경에서 작동하는 피지컬 AI 시장이 확대되면서 일본 손해보험회사들이 새로운 위험에 대응하기 위한 보험상품 개발과 기술기업 투자에 나서고 있다 기존 산업용 로봇의. AI 로봇 시대 성큼…日 보험사, 전용보험·기술투자 나서.",
       "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T21:48:00+00:00",
+      "pub_date": "2026-12-13T20:39:00+09:00",
       "score": 4,
       "category": "industry",
       "category_label": "업계 동향",
@@ -43870,19 +43726,19 @@
       "status": "new"
     },
     {
-      "id": "70f30a4aa9624ce5da96b0bd48dcfccf707bf534ab1702f99f7362091e06e049",
+      "id": "b4233d928d08a69fae635c9c2c60758c01a3c2be99ae49519473efb396d4d486",
       "date": "2026-12-14",
-      "window": "당일 13:00~18:00",
-      "slot": "18",
+      "window": "당일 08:00~13:00",
+      "slot": "13",
       "risk": "LOW",
-      "title": "금감원 ‘보험 상품설명서 개선방안’ 발표…‘그림’ 넣고, ‘큰 글씨’ 맞춤형 지원 - 한겨레",
-      "link": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE9VWThITFU5Y2ZKM1dOUGdFLV9NbUJaNnRndE96RjZrbDRiM21JaFQ0MzVUX250N1hmcF9ialRwZzk5RGx1b0c3M0ZlN3AwRGlMcmxxdUdGczNFX2R3SWdjbmpaclExdHM?oc=5",
+      "title": "금감원 ‘보험 상품설명 개선안’ 발표…그림 넣고 큰 글씨 지원",
+      "link": "https://www.hani.co.kr/arti/economy/finance/1291889.html",
       "source": "한겨레",
-      "keyword": "금감원",
-      "summary": "금감원 관련 정책·규제 흐름 기사로, 적용 대상과 영업 영향 여부를 확인합니다.",
-      "discovered_at": "2026-12-14T09:00:56.699722+00:00",
-      "pub_date": "2026-12-14T03:00:00+00:00",
-      "score": 16,
+      "keyword": "손해보험",
+      "summary": "금감원은 14일 ‘보험 상품설명서 개선방안’을 발표하고, 앞으로 생명·손해보험협회의 공시 세칙 개정 및 보험회사별 시스템 구축 등을 거쳐 내년 4월부터 시행하겠다고 밝혔다 금감원은 “현행 상품설명서는 복잡한. 금감원 ‘보험 상품설명 개선안’ 발표…그림 넣고 큰 글씨 지원.",
+      "discovered_at": "2026-12-14T04:00:42.816297+00:00",
+      "pub_date": "2026-12-14T12:00:00+09:00",
+      "score": 12,
       "category": "regulation",
       "category_label": "규제/정책",
       "tone": "neutral",
@@ -44146,30 +44002,6 @@
       ]
     },
     {
-      "id": "479233e438b94d28062568bd9e483a75c88d6062b62a40df5c255bf1b0a34a58",
-      "date": "2026-12-14",
-      "window": "당일 13:00~18:00",
-      "slot": "18",
-      "risk": "LOW",
-      "title": "보험대리점협회, ‘사람 살리는 금융’ 동참 - 핀포인트뉴스",
-      "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTE5uRHVfZlYtS19VZW9Mb3QyUTNGWFZvVVpRcXdSb0IwWWVPZVM2ZGR0LWRxYUMxNDE4ZFM3YW1GVlpmU1k4ejNWLWpPLWtfa0FsajlJWE5NUmJtTGQzMkNyS2JzSFdNazV0cTFFWGJVNml2cWPSAXdBVV95cUxPSTgyNWhEakZmaGlkTE96cmlmaGpGSzBnamxmeFY3QTNybmgxT1QySFhyMkl1MDFEZGw2cnhKQnNHNWRESklNejVuMW1kTTYxTWxnUmc1V1ZEMVRNeUZPakNlN25iRUg5eEFNR19MXzJ2QmY2S1p1cw?oc=5",
-      "source": "핀포인트뉴스",
-      "keyword": "보험대리점",
-      "summary": "보험대리점 관련 경쟁사 동향 기사로, 상품·채널·평판 변화 중 무엇이 쟁점인지 확인합니다.",
-      "discovered_at": "2026-12-14T09:00:56.699722+00:00",
-      "pub_date": "2026-12-14T02:47:11+00:00",
-      "score": 12,
-      "category": "competitor",
-      "category_label": "경쟁사",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 2,
-      "status": "new"
-    },
-    {
       "id": "4985dfa9214d8f6e85dc4b8171b5dedd9f1d0dc4b2c89d38e5119b970d379a69",
       "date": "2026-12-14",
       "window": "당일 08:00~13:00",
@@ -44353,30 +44185,6 @@
       "negative_target": "none",
       "classification_reason": "",
       "cluster_size": 2,
-      "status": "new"
-    },
-    {
-      "id": "b4233d928d08a69fae635c9c2c60758c01a3c2be99ae49519473efb396d4d486",
-      "date": "2026-12-14",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "금감원 ‘보험 상품설명 개선안’ 발표…그림 넣고 큰 글씨 지원",
-      "link": "https://www.hani.co.kr/arti/economy/finance/1291889.html",
-      "source": "한겨레",
-      "keyword": "손해보험",
-      "summary": "금감원은 14일 ‘보험 상품설명서 개선방안’을 발표하고, 앞으로 생명·손해보험협회의 공시 세칙 개정 및 보험회사별 시스템 구축 등을 거쳐 내년 4월부터 시행하겠다고 밝혔다 금감원은 “현행 상품설명서는 복잡한",
-      "discovered_at": "2026-12-14T04:00:42.816297+00:00",
-      "pub_date": "2026-12-14T03:02:00+00:00",
-      "score": 12,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
       "status": "new"
     },
     {
@@ -45710,30 +45518,6 @@
           "link": "https://news.google.com/rss/articles/CBMicEFVX3lxTFAtMlZOOEdiVlk5Sk1pZVMzY3RMYTZna0JpM1JicU5hZ0JrNTZZa2tBdldxMHFxdkZBZFp4a05DLWl1LXNteVdENkhnUFV4VzUtc0M0dDJNOTVBTTlSR0NJZ1hrX0w3QWJ2bnlZdVpLOEY?oc=5"
         }
       ]
-    },
-    {
-      "id": "5caa89f107cda3f0b223f8f887d89622a755111a4442acb7e2cd10cccb28d9c6",
-      "date": "2026-12-14",
-      "window": "당일 13:00~18:00",
-      "slot": "18",
-      "risk": "LOW",
-      "title": "AXA손해보험, 장애인 복지 증진 공로로 서울시장 표창…의료 지원까지 ...",
-      "link": "https://daily.hankooki.com/news/articleView.html?idxno=1435337",
-      "source": "데일리한국",
-      "keyword": "손해보험",
-      "summary": "AXA손해보험이 장애인의 안전한 일상과 생활 안정을 위한 사회공헌 활동으로 서울특별시장 표창을 받았다 휠체어 안전용품 지원부터 주거환경 개선, 무료 의료봉사까지 지역사회와 협력해 추진해 온",
-      "discovered_at": "2026-12-14T09:00:56.699722+00:00",
-      "pub_date": "2026-12-14T08:24:00+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
-      "cluster_size": 1,
-      "status": "new"
     },
     {
       "id": "60fd2df5d3d036be6bd03c876e8ec38d2700710d61903397b3baaca6411e41d1",
@@ -47566,30 +47350,6 @@
       ]
     },
     {
-      "id": "7148960121b1b18caad90f5598256394ef025dd2350c30d7a884fbccbc56a7a1",
-      "date": "2026-12-13",
-      "window": "부정기사 감시 최근 12분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "'GA, 보험판매전문회사 전환 앞서 준법감시·감독 강화해야' - 뉴스통",
-      "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPQ2Foakpra250QmZZdXRzdzJ0WlM0Ull6dEdxeVdnaVV1T0cxQWRNZHdpVzJiX0szUXl6aVE0alJNbWJKa0hPRDhjSFpGLXZ5Z1NNUFk0SWRvVG5iRnM0VlM1RUVpUGZfTUtLR1FYbFVKcGk3RHl2c1FJOEt5OGhiWUFFb1FXZWRPX0xkel9EdThmR0xKYk45M3ktUzBJcEFXRUdJMUk3UzFPeTZERW9BWmJlVnA?oc=5",
-      "source": "뉴스통",
-      "keyword": "인카금융서비스",
-      "summary": "경쟁 보험사의 특약이 출시 이후 누적 가입 성과를 기록한 상품 반응 기사입니다 상품 경쟁력과 보장 수요 흐름을 확인할 수 있는 경쟁사 동향으로 봅니다",
-      "discovered_at": "2026-12-13T09:50:40.139077+00:00",
-      "pub_date": "2026-12-12T14:36:31+00:00",
-      "score": 12,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "caution",
-      "tone_label": "주의",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
       "id": "e1f77166c1eab27b48895a644e5fddfde9c13bdda1bc3bcf31f2496a1eba5639",
       "date": "2026-12-13",
       "window": "당일 08:00~13:00",
@@ -47610,30 +47370,6 @@
       "own_mentioned": false,
       "negative_target": "none",
       "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "edb5148f3688ed39a9c022a5c0269b7c674dfb37e34df4d5c4be1578f3fda825",
-      "date": "2026-12-13",
-      "window": "부정기사 감시 최근 12분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "'GA, 보험판매전문회사 전환 앞서 준법감시·감독 강화해야' - 뉴스통",
-      "link": "https://news.google.com/rss/articles/CBMivgFBVV95cUxPRDJfXy1ZbDZ2aHdHWkxUeU1GZGVNd0FWcHVweF9IVV9zQi1fUXFieGNBUzh2MW1SNUJ6QTY1XzhpcTR0NjNXb0FfQkprb1RkSG5wVVNvdnNlbUFBV3hVYllaek9JTGdqRl81bG5uaUlwNDk2N2xVXzBtT3FUUzUyZVlpMHh2bG1EdWF5NkthVGticHBFYUVzUXNWQjAzV1hWd2ZicElGaXFpUGVfZUVwQWdFQllFUV9PR01Hb3JR?oc=5",
-      "source": "뉴스통",
-      "keyword": "인카금융서비스",
-      "summary": "경쟁 보험사의 특약이 출시 이후 누적 가입 성과를 기록한 상품 반응 기사입니다 상품 경쟁력과 보장 수요 흐름을 확인할 수 있는 경쟁사 동향으로 봅니다",
-      "discovered_at": "2026-12-12T11:00:54.829727+00:00",
-      "pub_date": "2026-12-11T23:52:10+00:00",
-      "score": 12,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "caution",
-      "tone_label": "주의",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
       "cluster_size": 1,
       "status": "new"
     },
@@ -48245,17 +47981,17 @@
     },
     {
       "id": "2201c06f747d6483c16c5d9361badbdbe4690a32c05d08cb8b57c530582a1e23",
-      "date": "2026-12-13",
+      "date": "2026-12-11",
       "window": "전일 18:00~당일 08:00",
-      "slot": "08",
+      "slot": "",
       "risk": "LOW",
       "title": "[취재여담] 아픈 뒤 발견한 '보험료 미납'…되살렸다면 후속 치료는 보...",
       "link": "https://biz.sbs.co.kr/article_hub/20000352255?division=NAVER",
       "source": "SBS Biz",
       "keyword": "보험사",
-      "summary": "하지만 보험사의 답변은 '거절'이었습니다 부상과 관련된 치료 전체를 보장해 줄 수 없다는 게 보험사의 설명이었습니다 A씨는 \"아예 병원을 옮겨서 새로 진단을 받으면 보장해 줄 거냐\"고 물었지만 회사 측의 특별한",
+      "summary": "하지만 보험사의 답변은 '거절'이었습니다 부상과 관련된 치료 전체를 보장해 줄 수 없다는 게 보험사의 설명이었습니다 A씨는 \"아예 병원을 옮겨서 새로 진단을 받으면 보장해 줄 거냐\"고 물었지만 회사 측의 특별한.",
       "discovered_at": "2026-12-12T23:00:37.110649+00:00",
-      "pub_date": "2026-12-12T21:00:00+00:00",
+      "pub_date": "2026-12-11T15:01:00+09:00",
       "score": 4,
       "category": "industry",
       "category_label": "업계 동향",
@@ -49330,18 +49066,18 @@
       "status": "new"
     },
     {
-      "id": "0736e5ef877f039dc76bf5c456e053edd692f643b85c112f5e0cbfdd1009fb5e",
+      "id": "a7fe431df4c51c9d211ffad54c6f25a67bc50ea66f1807cd17addb6e65d691e4",
       "date": "2026-12-12",
       "window": "부정기사 감시 최근 12분",
       "slot": "watch",
       "risk": "LOW",
-      "title": "㈜머스트자산운용, 인카금융서비스 지분 0%→5.38% - 데일리인베스트",
-      "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE5TZUhNWlZUYkJfbU5MZmctem53ZWF1a0ZjbnhqTlNjYkhJRkpXZXdJQm5uVjVmamVtZVNoZW5WQ1p0WDVjVnVFZ0xNbnZ1cnRrMGJHdWpDbjRhZk9GV0FYNzBsb3dCSXBXRWlz0gFvQVVfeXFMTXJPcTllSl9TeFVGdXphdFlCamVnY2hUM0hqS25wSlM5MEd4S3RtR0J1RXY1blpLTHBKOEt0UnZIemx2d29wZWpDTFR1YjBOOU9oZDk1OGdLRXUwSk9vWjh5a2dIeGQwWUFhVU0yQ20w?oc=5",
+      "title": "㈜머스트자산운용, 인카금융서비스 지분 0%→5.38%",
+      "link": "https://www.dailyinvest.kr/news/articleView.html?idxno=72934",
       "source": "데일리인베스트",
       "keyword": "인카금융",
-      "summary": "㈜머스트자산운용, 인카금융서비스 지분 0%→5 내용을 다룬 기사입니다.",
-      "discovered_at": "2026-12-11T16:20:46.917101+00:00",
-      "pub_date": "2026-12-11T05:14:28+00:00",
+      "summary": "㈜머스트자산운용, 인카금융서비스 지분 0%→5.38% 데일리인베스트. ㈜머스트자산운용, 인카금융서비스 지분 0%→5.38% - 데일리인베스트.",
+      "discovered_at": "2026-12-11T07:30:51.631881+00:00",
+      "pub_date": "2026-12-11T14:14:28+09:00",
       "score": 18,
       "category": "own",
       "category_label": "당사 보도",
@@ -51745,30 +51481,6 @@
       "negative_target": "own",
       "classification_reason": "",
       "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "cd1779141038c4be3e449268069ab9d0c75857df58a2c37aaada5d68bcd896bf",
-      "date": "2026-12-11",
-      "window": "부정기사 감시 최근 11분",
-      "slot": "watch",
-      "risk": "LOW",
-      "title": "㈜머스트자산운용, 인카금융서비스 지분 0%→5.38% - 데일리인베스트",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1yT3E5ZUpfU3hVRnV6YXRZQmplZ2NoVDNIaktucEpTOTBHeEt0bUdCdUV2NW5aS0xwSjhLdFJ2SHpsdndvcGVqQ0xUdWIwTjlPaGQ5NThnS0V1MEpPb1o4eWtnSHhkMFlBYVVNMkNtMNIBb0FVX3lxTE1yT3E5ZUpfU3hVRnV6YXRZQmplZ2NoVDNIaktucEpTOTBHeEt0bUdCdUV2NW5aS0xwSjhLdFJ2SHpsdndvcGVqQ0xUdWIwTjlPaGQ5NThnS0V1MEpPb1o4eWtnSHhkMFlBYVVNMkNtMA?oc=5",
-      "source": "데일리인베스트",
-      "keyword": "인카금융",
-      "summary": "㈜머스트자산운용, 인카금융서비스 지분 0%→5 내용을 다룬 기사입니다.",
-      "discovered_at": "2026-12-11T07:50:45.661495+00:00",
-      "pub_date": "2026-12-11T05:43:30+00:00",
-      "score": 18,
-      "category": "own",
-      "category_label": "당사 보도",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": true,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 2,
       "status": "new"
     },
     {

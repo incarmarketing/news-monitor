@@ -13,16 +13,16 @@
     "total_after_cluster": 51,
     "by_category": {
       "own": 2,
-      "regulation": 11,
+      "regulation": 8,
       "competitor": 2,
-      "industry": 34,
+      "industry": 36,
       "sponsorship": 0,
-      "other": 2
+      "other": 3
     },
     "by_tone": {
       "positive": 0,
-      "caution": 13,
-      "neutral": 38,
+      "caution": 12,
+      "neutral": 39,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스 최동락 상무, 소유 주식 수량 1만1710주…\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스 최동락 상무, 소유 주식 수량 1만17…: 인카금융서비스 최동락 상무, 소유 주식 수량 1만1710주 감소…소유 지분율 0.026%p 하락 디지털…\n- [2] 인카금융서비스 최동락 보유주식 1,800주로 감소…직…: 인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어 파이낸스투데이.\n\n## 지표 해석\n전체 수집 72건 중 분석 대상은 51건입니다. 당사 2건은 긍정 0, 주의 1, 중립 1, 부정 0건으로 나눕니다. 정책/규제 11건, 경쟁/업계 36건이며 전체 주의 13건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 내부통제, 보험, 보험설계사",
+  "briefing": "## 최종 결론\n\"인카금융서비스 최동락 상무, 소유 주식 수량 1만1710주…\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스 최동락 상무, 소유 주식 수량 1만17…: 인카금융서비스 최동락 상무, 소유 주식 수량 1만1710주 감소…소유 지분율 0.026%p 하락 디지털…\n- [2] 인카금융서비스 최동락 보유주식 1,800주로 감소…직…: 인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어 파이낸스투데이.\n\n## 지표 해석\n전체 수집 72건 중 분석 대상은 51건입니다. 당사 2건은 긍정 0, 주의 1, 중립 1, 부정 0건으로 나눕니다. 정책/규제 8건, 경쟁/업계 38건이며 전체 주의 12건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 보험설계사, 내부통제",
   "articles": [
     {
       "title": "인카금융서비스 최동락 상무, 소유 주식 수량 1만1710주 감소…소유 지분율 0.026%p 하락 - 디지털투데이",
@@ -100,12 +100,12 @@
     },
     {
       "title": "인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어",
-      "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE1HelFTZW1KTkdvbW9MRXV6cVdvclBWcHFkOEY1VzI5c2t1OGJEYXBMTXY0dktERDNWY1JxWHJDVXI2LVVKVndNenkwanRRY0pXSXNieldyb2cxUm04N2V3U0pxOVd3UmpnREFr?oc=5",
+      "link": "https://www.fntoday.co.kr/news/articleView.html?idxno=403770",
       "source": "파이낸스투데이",
       "source_raw": "파이낸스투데이",
       "rss_source_name": "파이낸스투데이",
       "source_url": "https://www.fntoday.co.kr",
-      "portal": "google",
+      "portal": "",
       "publisher_resolution": {
         "name": "파이낸스투데이",
         "method": "rss_source_domain",
@@ -113,11 +113,11 @@
       },
       "publisher_evidence": {},
       "publisher_manual_override": "",
-      "_original_url": "",
+      "_original_url": "https://www.fntoday.co.kr/news/articleView.html?idxno=403770",
       "keyword": "인카금융서비스",
       "description": "인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어&nbsp;&nbsp;파이낸스투데이",
       "_summary": "인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어 파이낸스투데이. 인카금융서비스 최동락 보유주식 1,800주로 감소…직전보고서보다 11,710주 줄어 - 파이낸스투데이.",
-      "pub_date": "2026-12-04T07:21:07+00:00",
+      "pub_date": "2026-12-04T16:21:07+09:00",
       "_report_id": 2,
       "_score": 24,
       "_category": "own",
@@ -139,7 +139,18 @@
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "_original_pub_date": "2026-12-04T16:21:07+09:00",
+      "articleAliases": [
+        {
+          "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE95SVMtYS16a2JEQUpzWmZwcDN6R0dzZGkwMmNidmgyOWFpaG5vWkxUWnIwRXhJM0t6TFlHcjZGeHF0V2YxbGdfOEEtck9rd3dJS2pkRUh3UGszRlI4OFZwbFRXbU5JaDBDRDE5Nw?oc=5",
+          "articleHash": "b38884cab181d3bd4e0b235d955333db7cc8e195cc17b28ca48dc69689775234"
+        },
+        {
+          "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE1HelFTZW1KTkdvbW9MRXV6cVdvclBWcHFkOEY1VzI5c2t1OGJEYXBMTXY0dktERDNWY1JxWHJDVXI2LVVKVndNenkwanRRY0pXSXNieldyb2cxUm04N2V3U0pxOVd3UmpnREFr?oc=5",
+          "articleHash": "5f904deacf3a5d25b094c778b844bb2ca4748833fadd949b147685f1d8cea083"
+        }
+      ]
     },
     {
       "title": "\"영업 담당자가 내부통제까지\"…금감원, 대출중개법인 관리 강화 주문 - 머니투데이",
@@ -163,26 +174,27 @@
       "pub_date": "Fri, 04 Dec 2026 06:12:10 GMT",
       "_report_id": 3,
       "_score": 19,
-      "_category": "regulation",
+      "_category": "other",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
+      "classification_provider": "rules:source-role-v1",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
+        "category": "other",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "대출 중개업체 대상의 조치이며 보험모집과 관련된 근거가 확인되지 않습니다.",
+        "provider": "rules:source-role-v1",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "[4일 보험주 마감시황] DB손보만",
@@ -206,26 +218,27 @@
       "pub_date": "Fri, 04 Dec 2026 07:10:00 GMT",
       "_report_id": 4,
       "_score": 18,
-      "_category": "other",
-      "_tone": "caution",
+      "_category": "industry",
+      "_tone": "neutral",
       "_cluster_size": 1,
-      "own_mentioned": true,
-      "classification_provider": "",
+      "own_mentioned": false,
+      "classification_provider": "news_articles_cache",
       "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
-        "tone": "caution",
-        "own_mentioned": true,
+        "category": "industry",
+        "tone": "neutral",
+        "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
+        "reason": "보험주 시황에서 당사는 비교 종목이며 제목이나 등락률 선두가 아닙니다.",
         "provider": "news_articles_cache",
         "own_role": "secondary",
         "risk_event_type": "market",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "\"수수료는 4년·7년 나눠 받는데 생활비도 나눠 내나\" 보험설계사 청원...",
@@ -335,26 +348,27 @@
       "pub_date": "Fri, 04 Dec 2026 06:00:00 GMT",
       "_report_id": 7,
       "_score": 16,
-      "_category": "regulation",
+      "_category": "other",
       "_tone": "neutral",
       "_cluster_size": 2,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
+      "classification_provider": "rules:source-role-v1",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
+        "category": "other",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "대출 중개업체 대상의 조치이며 보험모집과 관련된 근거가 확인되지 않습니다.",
+        "provider": "rules:source-role-v1",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "금감원, 대출중개법인 내부통제 워크숍 - 대한경제",
@@ -530,7 +544,7 @@
     },
     {
       "title": "[보험업계기상도] 한화생명·삼성화재 정보유출 ‘비’…교보생명 과태료 - NSP통신",
-      "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE1xdFpVR3VhNWFqWXJkZXhERTN5SGptMWx2VTBpZFhrNzJOZWw3OTEtenlzXy1fb0FMeEdFaXpJaUFFYjRHX0JGekNVSEM0TFhwdlRIU3N4TEFFRGpFTFBqTA?oc=5",
+      "link": "https://www.nspna.com/news/?mode=view&newsid=839150",
       "source": "NSP통신",
       "source_raw": "NSP통신",
       "rss_source_name": "NSP통신",
@@ -550,7 +564,7 @@
       "pub_date": "Fri, 04 Dec 2026 08:12:49 GMT",
       "_report_id": 12,
       "_score": 12,
-      "_category": "regulation",
+      "_category": "industry",
       "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": false,
@@ -559,7 +573,7 @@
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
+        "category": "industry",
         "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
@@ -2242,5 +2256,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

@@ -79,12 +79,18 @@ def render_archive_report(payload: dict, canonical_index: dict | None = None) ->
     report_name = f"briefing_{timestamp.strftime('%Y%m%d_%H%M')}.html"
     stable_name = stable_daily_report_name(payload)
     report_md = payload.get("briefing", "")
-    articles = classification_normalizer.normalize_articles(collapse_portal_article_aliases([
+    # A compact archive lacks the original article body. A second classification
+    # on those fragments can reverse a reviewed decision or erase a negative.
+    stored = payload.get("classification_basis") == "stored"
+    articles = collapse_portal_article_aliases([
         article for article in payload.get("articles", [])
         if not is_non_article_result(article)
-    ]))
+    ])
+    if not stored:
+        articles = classification_normalizer.normalize_articles(articles)
     if canonical_index:
         articles = apply_canonical_articles(articles, canonical_index)
+        articles = collapse_portal_article_aliases([row for row in articles if not is_non_article_result(row)])
     metrics = classification_normalizer.recompute_metrics(payload.get("metrics", {}), articles)
     previous_day = archiver.load_day(timestamp.date() - timedelta(days=1))
     html_body = ai_briefing.build_html_report(
@@ -94,6 +100,7 @@ def render_archive_report(payload: dict, canonical_index: dict | None = None) ->
         previous_day,
         window_override=({**payload["window"], "edition_date": payload.get("date")} if payload.get("window") else None),
         generated_at=timestamp,
+        preserve_classification=stored,
     )
     if stable_name:
         html_body = html_body.replace("</head>", report_window.edition_marker(payload) + "\n</head>", 1)
@@ -310,7 +317,7 @@ def supabase_run_to_archive(run: dict) -> dict | None:
         rows = []
     articles = [
         supabase_article_to_archive_article(row, index)
-        for index, row in enumerate(classification_normalizer.normalize_articles(rows), 1)
+        for index, row in enumerate(rows, 1)
     ]
     metrics = run.get("metrics") if isinstance(run.get("metrics"), dict) else {}
     metrics = ensure_report_metrics(metrics, articles, run)
@@ -319,6 +326,7 @@ def supabase_run_to_archive(run: dict) -> dict | None:
         briefing = ai_briefing.fallback_report(articles, metrics)
     return {
         "date": date_value,
+        "classification_basis": "stored",
         "timestamp": run.get("timestamp") or run.get("window_end") or f"{date_value}T{slot}:00:00",
         "window": {
             "slot": slot,
@@ -341,7 +349,7 @@ def supabase_article_to_archive_article(row: dict, index: int) -> dict:
         "keyword": row.get("keyword", ""),
         "description": row.get("summary", ""),
         "_summary": row.get("summary", ""),
-        "pub_date": row.get("pub_date_raw") or row.get("pub_date") or "",
+        "pub_date": row.get("source_published_at") or row.get("pub_date_raw") or row.get("pub_date") or "",
         **({"_late_publication": row["_late_publication"]} if row.get("_late_publication") else {}),
         "_report_id": index,
         "_score": row.get("score", 0),

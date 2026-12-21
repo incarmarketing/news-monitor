@@ -15,13 +15,13 @@
       "own": 2,
       "regulation": 19,
       "competitor": 4,
-      "industry": 21,
+      "industry": 22,
       "sponsorship": 0,
-      "other": 1
+      "other": 0
     },
     "by_tone": {
-      "positive": 0,
-      "caution": 18,
+      "positive": 1,
+      "caution": 17,
       "neutral": 28,
       "negative": 1,
       "exclude": 0
@@ -30,9 +30,9 @@
     "own_total": 2,
     "sponsorship_total": 0,
     "own_by_tone": {
-      "positive": 0,
+      "positive": 1,
       "caution": 0,
-      "neutral": 1,
+      "neutral": 0,
       "negative": 1
     },
     "risk_level": "MEDIUM",
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"\"인카금융 3708명 위반해도 영업정지 피할 수 있나\"…금융…\"입니다.\n\n## 핵심 이슈\n- [1] \"인카금융 3708명 위반해도 영업정지 피할 수 있나…: 특히 전체 설계사 대비 비율을 기준으로 적용하면 인카금융서비스는 3708명, 한화생명금융서비스는 422…\n- [2] 인카금융·에이플러스에셋, 3분기 최대 실적…수수료 개…: 인카금융·에이플러스에셋, 3분기 최대 실적…수수료 개편 대응 속도 한스경제. 인카금융·에이플러스에셋,…\n\n## 지표 해석\n전체 수집 87건 중 분석 대상은 47건입니다. 당사 2건은 긍정 0, 주의 0, 중립 1, 부정 1건으로 나눕니다. 정책/규제 19건, 경쟁/업계 25건이며 전체 주의 18건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n한화생명금융서비스, 에이플러스에셋, 보험, 보험설계사, 보험업계",
+  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"\"인카금융 3708명 위반해도 영업정지 피할 수 있나\"…금융…\"입니다.\n\n## 핵심 이슈\n- [1] \"인카금융 3708명 위반해도 영업정지 피할 수 있나…: 특히 전체 설계사 대비 비율을 기준으로 적용하면 인카금융서비스는 3708명, 한화생명금융서비스는 422…\n- [2] 인카금융·에이플러스에셋, 3분기 최대 실적…수수료 개…: 인카금융·에이플러스에셋, 3분기 최대 실적…수수료 개편 대응 속도 한스경제. 인카금융·에이플러스에셋,…\n\n## 지표 해석\n전체 수집 87건 중 분석 대상은 47건입니다. 당사 2건은 긍정 1, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 19건, 경쟁/업계 26건이며 전체 주의 17건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n한화생명금융서비스, 에이플러스에셋, 보험설계사, 보험업계, 내부통제",
   "articles": [
     {
       "title": "\"인카금융 3708명 위반해도 영업정지 피할 수 있나\"…금융위 GA 과징금 ...",
@@ -100,7 +100,7 @@
     },
     {
       "title": "인카금융·에이플러스에셋, 3분기 최대 실적…수수료 개편 대응 속도 - 한스경제",
-      "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTE9ieS0td0NFUEFGRndtd2g0aGJmMy1UT0Z2cHZmN1NLcGNHdHRMUmZ3LWhJSG1WQ243OThBaVlXekJDaGNUXzk2NlRyMnR0RENkYkVTWkFJUW1rTW5KQVJpWnBGcWw5TktUVG1N0gFvQVVfeXFMUElRTkxQMjNMM0h1dzRYd1pzdmdzeTJyNC1CRmxGQjQzRnhWRUMyRlRxeFRsZy0xaE9BTXphandza2xNR0VQaWp2R0FmX0xrWFNaWm1qMXVxWFBmZ2lWa3JydS01UVhhQnVOZWJ1THB3?oc=5",
+      "link": "http://www.hansbiz.co.kr/news/articleView.html?idxno=887054",
       "source": "한스경제",
       "source_raw": "한스경제",
       "rss_source_name": "한스경제",
@@ -121,7 +121,7 @@
       "_report_id": 2,
       "_score": 22,
       "_category": "own",
-      "_tone": "neutral",
+      "_tone": "positive",
       "_cluster_size": 1,
       "own_mentioned": true,
       "classification_provider": "",
@@ -130,7 +130,7 @@
       "_feedback_applied": false,
       "_ai_context": {
         "category": "own",
-        "tone": "neutral",
+        "tone": "positive",
         "own_mentioned": true,
         "negative_target": "none",
         "reason": "",
@@ -163,26 +163,27 @@
       "pub_date": "Wed, 25 Nov 2026 06:48:48 GMT",
       "_report_id": 3,
       "_score": 18,
-      "_category": "other",
-      "_tone": "caution",
+      "_category": "industry",
+      "_tone": "neutral",
       "_cluster_size": 1,
-      "own_mentioned": true,
-      "classification_provider": "",
+      "own_mentioned": false,
+      "classification_provider": "news_articles_cache",
       "classification_ruleset_version": "classification-contract-v8-source-evidence-2026-10-14-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
-        "tone": "caution",
-        "own_mentioned": true,
+        "category": "industry",
+        "tone": "neutral",
+        "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
+        "reason": "보험주 시황에서 당사는 비교 종목이며 제목이나 등락률 선두가 아닙니다.",
         "provider": "news_articles_cache",
         "own_role": "secondary",
         "risk_event_type": "market",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "보험사기 전력자 걸러낸다…보험설계사 자격·GA 제재 기준 강화",
@@ -487,7 +488,7 @@
     },
     {
       "title": "“17년 연속 1위 금자탑”… 교보생명, 지속가능성지수 생명보험 부문 최장 기록 - 스마트경제",
-      "link": "https://news.google.com/rss/articles/CBMicEFVX3lxTFBRdDJfZ0FSdHB3YjBtMmlTMzR3aTdhUEdNVnpfbHp1RTBFbUhoYjhiNEJCSVZqWDF0ZWt3VnlEMG51LWdWNGpCb2tpZDY3UzFoSy13QlJQcUJuTWlJVXBiOWZ1bGh2YldvemlHWkpUSVI?oc=5",
+      "link": "http://www.dailysmart.co.kr/news/articleView.html?idxno=133127",
       "source": "데일리스마트",
       "source_raw": "스마트경제",
       "rss_source_name": "스마트경제",
@@ -2073,5 +2074,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

@@ -10,19 +10,19 @@
   },
   "metrics": {
     "total_collected": 47,
-    "total_after_cluster": 40,
+    "total_after_cluster": 39,
     "by_category": {
       "own": 0,
       "regulation": 9,
       "competitor": 1,
-      "industry": 30,
+      "industry": 29,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
       "positive": 0,
       "caution": 8,
-      "neutral": 32,
+      "neutral": 31,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"금감원, 국내주식 연계 ELS·실손보험 부당승환 집중 점검…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 금감원, 국내주식 연계 ELS·실손보험 부당승환 집중…: 금감원, 국내주식 연계 ELS·실손보험 부당승환 집중 점검 데일리안. 금감원, 국내주식 연계 ELS·실…\n- [2] “한 달 새 반토막 나야 통보”…금감원, 상품 심사…: 이번 검사는 제재보다 업무 개선을 유도하는 컨설팅 방식으로 진행돼 회사명은 공개되지 않았다\n\n## 지표 해석\n전체 수집 47건 중 분석 대상은 40건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 9건, 경쟁/업계 31건이며 전체 주의 8건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n부당승환, 금감원, 불완전판매, 내부통제",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"금감원, 국내주식 연계 ELS·실손보험 부당승환 집중 점검…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 금감원, 국내주식 연계 ELS·실손보험 부당승환 집중…: 금감원, 국내주식 연계 ELS·실손보험 부당승환 집중 점검 데일리안. 금감원, 국내주식 연계 ELS·실…\n- [2] “한 달 새 반토막 나야 통보”…금감원, 상품 심사…: 이번 검사는 제재보다 업무 개선을 유도하는 컨설팅 방식으로 진행돼 회사명은 공개되지 않았다\n\n## 지표 해석\n전체 수집 47건 중 분석 대상은 39건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 9건, 경쟁/업계 30건이며 전체 주의 8건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n부당승환, 금감원, 불완전판매, 내부통제",
   "articles": [
     {
       "title": "금감원, 국내주식 연계 ELS·실손보험 부당승환 집중 점검 - 데일리안",
@@ -1728,49 +1728,7 @@
         "alert_eligible": false
       },
       "storage_policy": "standard"
-    },
-    {
-      "title": "고령 차 사고 증가 속 면허 반납은 '거부감'…예방책은",
-      "link": "https://biz.sbs.co.kr/article_hub/20000349311?division=NAVER",
-      "source": "SBS Biz",
-      "source_raw": "biz.sbs.co.kr",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "naver",
-      "publisher_resolution": {
-        "name": "SBS Biz",
-        "method": "original_domain",
-        "host": "biz.sbs.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "보험업계",
-      "description": "오늘(27일) 보험업계에 따르면 주요 4개 손해보험사(삼성화재·현대해상·DB손해보험·KB손해보험)의 올해 10월 누적 자동차보험 손해율은 84.3%로 집계됐습니다. 지난해 같은 기간보다 1.4%p 하락했습니다. 10월...",
-      "_summary": "자동차 사고 문제의 가장 최신 체감 지표 중 하나인 손해보험사들의 자동차보험 손해율이 감소세입니다 하지만 고령 운전자를 둘러싼 우려는 여전한 가운데 고령자 운전면허 반납도 지지부진해 보험사의. 고령 차 사고 증가 속 면허 반납은 '거부감'…예방책은.",
-      "pub_date": "Sun, 29 Nov 2026 08:00:00 +0900",
-      "_report_id": 40,
-      "_score": 4,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v8-source-evidence-2026-10-14-r1:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "news_articles_cache",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

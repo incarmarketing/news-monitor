@@ -13,7 +13,7 @@ def is_media_url(value: str) -> bool:
     except ValueError:
         return True
     path = unquote(parsed.path).lower()
-    return bool(re.search(r"\.(?:jpe?g|png|gif|webp|svg|avif|mp4)$", path)
+    return bool(re.search(r"\.(?:jpe?g|png|gif|webp|svg|avif|mp4|ico|bmp)$", path)
                 or re.search(r"/(?:img_view|image_view|photo_view|image_popup)\.(?:html?|php)$", path))
 
 

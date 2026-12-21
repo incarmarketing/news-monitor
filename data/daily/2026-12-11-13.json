@@ -448,7 +448,7 @@
     },
     {
       "title": "서울시, ‘공사손해보험 의무가입 확대’ 시행 - 기계설비신문",
-      "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9YdlFTSWxiMV9FVFUyQ21jM2xIWlE0NGxMUEJaUUUyQ0NHNG82RUdkdDV5VXF6NzdXaFlLeUFMblhXbmhJVE5sZ1A2YlNrUWRKa0VxZG9udnQ1aTREQXppaXhJaENILTB5NEpHUw?oc=5",
+      "link": "https://www.kmecnews.co.kr/news/articleView.html?idxno=53185",
       "source": "기계설비신문",
       "source_raw": "기계설비신문",
       "rss_source_name": "기계설비신문",
@@ -2080,5 +2080,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

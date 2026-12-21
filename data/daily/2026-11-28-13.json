@@ -10,19 +10,19 @@
   },
   "metrics": {
     "total_collected": 27,
-    "total_after_cluster": 26,
+    "total_after_cluster": 25,
     "by_category": {
       "own": 1,
       "regulation": 1,
       "competitor": 3,
-      "industry": 21,
+      "industry": 20,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
       "positive": 1,
       "caution": 1,
-      "neutral": 24,
+      "neutral": 23,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n\"[10월 GA 생보사 실적 M/S] 인카금융서비스…메트라이프…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [2] [10월 GA 생보사 실적 M/S] 인카금융서비스…메…: 인카금융서비스의 2026년 10월 생보사 실적은 약 30억 352만원으로 전월 약 45억 9,231만원…\n- [5] 금융위, 금감원 검사 5년 제한 원칙 도입...중간결…: 금융위원회가 금융감독원의 금융회사 검사 대상 기간을 원칙적으로 5년으로 제한하고 검사 중간결과 발표를…\n\n## 지표 해석\n전체 수집 27건 중 분석 대상은 26건입니다. 당사 1건은 긍정 1, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 1건, 경쟁/업계 24건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원, 금감원, 굿리치",
+  "briefing": "## 최종 결론\n\"[10월 GA 생보사 실적 M/S] 인카금융서비스…메트라이프…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [2] [10월 GA 생보사 실적 M/S] 인카금융서비스…메…: 인카금융서비스의 2026년 10월 생보사 실적은 약 30억 352만원으로 전월 약 45억 9,231만원…\n- [5] 금융위, 금감원 검사 5년 제한 원칙 도입...중간결…: 금융위원회가 금융감독원의 금융회사 검사 대상 기간을 원칙적으로 5년으로 제한하고 검사 중간결과 발표를…\n\n## 지표 해석\n전체 수집 27건 중 분석 대상은 25건입니다. 당사 1건은 긍정 1, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 1건, 경쟁/업계 23건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원, 금감원, 굿리치",
   "articles": [
     {
       "title": "금감원 노조, 금융위 구성에 직격탄…공무원 출신 위원 2명 이하로 줄여...",
@@ -1036,49 +1036,6 @@
       "storage_policy": "standard"
     },
     {
-      "title": "11월 27일 이브닝 뉴스 헤드라인",
-      "link": "https://www.radiokorea.com/news/article.php?uid=510997",
-      "source": "라디오코리아",
-      "source_raw": "radiokorea.com",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "naver",
-      "publisher_resolution": {
-        "name": "라디오코리아",
-        "method": "original_domain",
-        "host": "radiokorea.com"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "보험사",
-      "description": "대형 보험사 올스테이트에서 닷새째 전산 장애가 이어지면서 고객들이 보험 계약 갱신과 보험금 청구, 차량 견인 서비스 이용에 어려움을 겪고 있습니다. 최근 미국 주요 기업과 정부기관에서도 전산 장애와 해킹 피해가...",
-      "_summary": "대형 보험사 올스테이트에서 닷새째 전산 장애가 이어지면서 고객들이 보험 계약 갱신과 보험금 청구, 차량 견인 서비스 이용에 어려움을 겪고 있습니다 최근 미국 주요 기업과 정부기관에서도 전산 장애와 해킹 피해가.",
-      "pub_date": "Sat, 28 Nov 2026 13:00:00 +0900",
-      "_report_id": 24,
-      "_score": 4,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v8-source-evidence-2026-10-14-r1:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
       "title": "'갓길 세워진 차' 들이받은 졸음운전자…과실 몇 대 몇?[법대로]",
       "link": "https://www.newsis.com/view/NISX20261127_0003886385",
       "source": "뉴시스",
@@ -1098,7 +1055,7 @@
       "description": "이 사고로 A차량 보험사는 사고 차량을 전손 처리하고 지난해 8월 보험금 3197만원을 지급했다. 원고인 A차량 보험사는 정차가 가능한 백색 실선 우측에 차량을 세워 비상등을 켰고, 밧줄을 정비한 뒤 다시 출발하려던...",
       "_summary": "이 사고로 A차량 보험사는 사고 차량을 전손 처리하고 지난해 8월 보험금 3197만원을 지급했다 원고인 A차량 보험사는 정차가 가능한 백색 실선 우측에 차량을 세워 비상등을 켰고, 밧줄을 정비한 뒤 다시 출발하려던. '갓길 세워진 차' 들이받은 졸음운전자…과실 몇 대 몇?[법대로].",
       "pub_date": "Sat, 28 Nov 2026 09:00:00 +0900",
-      "_report_id": 25,
+      "_report_id": 24,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1141,7 +1098,7 @@
       "description": "결과 △4일(금) 12:00 2026년 3분기 예금취급기관 산업별 대출금 14:00 은행, 보험사에 대한 하향식 단기 기후 스트레스 테스트 결과 14:00 한은·금감원·기상청 MOU 체결 및 공동 기후금융 컨퍼런스 개최",
       "_summary": "결과 △4일(금) 12:00 2026년 3분기 예금취급기관 산업별 대출금 14:00 은행, 보험사에 대한 하향식 단기 기후 스트레스 테스트 결과 14:00 한은·금감원·기상청 MOU 체결 및 공동 기후금융 컨퍼런스 개최. 하락하던 잠재성장률, 반도체가 돌려세울까[한은 미리보기].",
       "pub_date": "Sat, 28 Nov 2026 08:02:00 +0900",
-      "_report_id": 26,
+      "_report_id": 25,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1164,5 +1121,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

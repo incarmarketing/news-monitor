@@ -22,6 +22,8 @@ on:
       - "report_recovery.py"
       - "tests/test_report_recovery.py"
       - "tests/test_daily_coverage.py"
+      - "report_preflight.py"
+      - "tests/test_report_preflight.py"
       - "article_body.py"
       - "tests/test_article_body.py"
       - "publisher_identity.py"
@@ -164,6 +166,7 @@ jobs:
           tests.test_report_recovery
           tests.test_delivery_timing
           tests.test_daily_coverage
+          tests.test_report_preflight
           tests.test_schedule_guard
           tests.test_telegram_notify
           tests.test_period_edition

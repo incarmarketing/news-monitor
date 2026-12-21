@@ -21,21 +21,21 @@
     },
     "by_tone": {
       "positive": 0,
-      "caution": 11,
-      "neutral": 37,
-      "negative": 0,
+      "caution": 13,
+      "neutral": 34,
+      "negative": 1,
       "exclude": 0
     },
-    "own_negative": 0,
+    "own_negative": 1,
     "own_total": 3,
     "sponsorship_total": 0,
     "own_by_tone": {
       "positive": 0,
       "caution": 2,
-      "neutral": 1,
-      "negative": 0
+      "neutral": 0,
+      "negative": 1
     },
-    "risk_level": "LOW",
+    "risk_level": "MEDIUM",
     "analysis_cache_hits": 43,
     "ai_context_reviews": 0,
     "ai_context_budget": 18,
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_failed"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스, 수수료 4년 분급제 대비 조직개편…심두섭 부…\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 수수료 4년 분급제 대비 조직개편…심…: 인카금융서비스가 2027년 보험 판매수수료 4년 분급제 시행을 앞두고 경영진 인사와 조직개편을 단행했다…\n- [5] 심두섭 인카금융서비스 부회장 승진…조직개편 및 정기…: 연구소는 은퇴·상속·증여와 가업승계 컨설팅 모델 개발, 설계사 교육 등을 담당한다 인카금융서비스는 개편…\n\n## 지표 해석\n전체 수집 84건 중 분석 대상은 48건입니다. 당사 3건은 긍정 0, 주의 2, 중립 1, 부정 0건으로 나눕니다. 정책/규제 9건, 경쟁/업계 35건이며 전체 주의 11건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 설계사, 보험, 법인보험대리점",
+  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 회사…\"입니다.\n\n## 핵심 이슈\n- [2] 국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인…: 국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 회사, 자본금 1000만원인데 48억 무담보 차…\n- [1] 인카금융서비스, 수수료 4년 분급제 대비 조직개편…심…: 인카금융서비스가 2027년 보험 판매수수료 4년 분급제 시행을 앞두고 경영진 인사와 조직개편을 단행했다…\n\n## 지표 해석\n전체 수집 84건 중 분석 대상은 48건입니다. 당사 3건은 긍정 0, 주의 2, 중립 0, 부정 1건으로 나눕니다. 정책/규제 9건, 경쟁/업계 35건이며 전체 주의 13건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n인카금융서비스, 설계사, 보험, 법인보험대리점",
   "articles": [
     {
       "title": "인카금융서비스, 수수료 4년 분급제 대비 조직개편…심두섭 부회장 승진",
@@ -121,25 +121,26 @@
       "_report_id": 2,
       "_score": 18,
       "_category": "own",
-      "_tone": "neutral",
+      "_tone": "negative",
       "_cluster_size": 1,
       "own_mentioned": true,
-      "classification_provider": "",
+      "classification_provider": "news_articles_cache",
       "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
         "category": "own",
-        "tone": "neutral",
+        "tone": "negative",
         "own_mentioned": true,
-        "negative_target": "none",
-        "reason": "",
+        "negative_target": "own",
+        "reason": "당사를 직접 지목해 비판한 제목으로 재판정했습니다. 과거 보도이므로 신규 경보에서 제외합니다.",
         "provider": "news_articles_cache",
         "own_role": "primary",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "own"
     },
     {
       "title": "[2일 보험주 마감시황] 삼성생명 28만원 도달…미래에셋생명 장중 19% 급등 후 오름폭 축소",
@@ -1089,7 +1090,7 @@
     },
     {
       "title": "삼성화재 개인정보 유출…보험업계 해킹 피해 이어져 - 라이센스뉴스",
-      "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTFBRczJ3VWlhUlBnSEU3X2E4VVJhbE9CVlNHNUpXckdxLUw1eG1ZNFdxYzJTMG4yUkI2T3lYdG10RW16Z0tfNTBpdWFJdjFaWHI0RkZZd29Wb1Jqd1A2ZDg1Q1UxWmdiVmtMa01R?oc=5",
+      "link": "https://www.lcnews.co.kr/news/articleView.html?idxno=212452",
       "source": "라이센스뉴스",
       "source_raw": "라이센스뉴스",
       "rss_source_name": "라이센스뉴스",
@@ -1110,7 +1111,7 @@
       "_report_id": 25,
       "_score": 8,
       "_category": "industry",
-      "_tone": "neutral",
+      "_tone": "caution",
       "_cluster_size": 2,
       "own_mentioned": false,
       "classification_provider": "",
@@ -1119,7 +1120,7 @@
       "_feedback_applied": false,
       "_ai_context": {
         "category": "industry",
-        "tone": "neutral",
+        "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
         "reason": "",
@@ -1132,7 +1133,7 @@
     },
     {
       "title": "보험업계로 번진 '해킹사태'···삼성화재도 고객정보 유출 - 뉴스웨이",
-      "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBHWmtuZXNydjJNeTNHckFlY1ZmZFRvR3FjMXhzcnBUTG54M1pwTHZpaVc2aWx1SzBXdmVxdXM4MUh6LTk0NHNyMXg0RW10TVdyb2F1N1VySWNfc2h3YmluTjdITDZVaHk3?oc=5",
+      "link": "https://www.newsway.co.kr/news/view?ud=2026120215261100353",
       "source": "뉴스웨이",
       "source_raw": "뉴스웨이",
       "rss_source_name": "뉴스웨이",
@@ -1153,7 +1154,7 @@
       "_report_id": 26,
       "_score": 8,
       "_category": "industry",
-      "_tone": "neutral",
+      "_tone": "caution",
       "_cluster_size": 2,
       "own_mentioned": false,
       "classification_provider": "",
@@ -1162,7 +1163,7 @@
       "_feedback_applied": false,
       "_ai_context": {
         "category": "industry",
-        "tone": "neutral",
+        "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
         "reason": "",
@@ -2119,5 +2120,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

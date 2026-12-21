@@ -153,6 +153,12 @@ jobs:
         if: steps.guard.outputs.should_run == 'true'
         run: python -m pip install -r requirements.txt
 
+      - name: Install isolated publisher link resolver
+        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true'
+        run: |
+          python -m pip install --target "$RUNNER_TEMP/edition-decoder" googlenewsdecoder==0.1.7 selectolax==0.4.13
+          PYTHONPATH="$RUNNER_TEMP/edition-decoder" python -c "from googlenewsdecoder import gnewsdecoder"
+
       - name: Test report delivery recovery
         if: steps.guard.outputs.should_run == 'true'
         run: python -m unittest tests.test_report_recovery tests.test_operational_schedules tests.test_telegram_notify tests.test_period_edition tests.test_job_ledger tests.test_delivery_timing
@@ -179,6 +185,8 @@ jobs:
         if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.should_period != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.period_reports == 'none'))
         run: python run_once.py
         env:
+          VERIFY_DAILY_ORIGINALS: "1"
+          EDITION_DECODER_PATH: ${{ runner.temp }}/edition-decoder
           PREPARE_FOR: ${{ github.event.inputs.prepare_for }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_REPORT_MODEL || secrets.GEMINI_MODEL || secrets.GEMINI_EDGE_MODEL || 'gemini-2.5-pro' }}
@@ -531,7 +539,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          pip install googlenewsdecoder==0.1.7
+          pip install googlenewsdecoder==0.1.7 selectolax==0.4.13
           python tools/sync_media_registry.py --limit 20 --apply
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.PUBLIC_SUPABASE_URL || 'https://moszekksbhprhevxdynb.supabase.co' }}

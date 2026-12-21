@@ -39,6 +39,14 @@ def restore_generated_daily_report() -> bool:
         expected = int((run.get("metrics") or {}).get("total_after_cluster") or 0)
         if not payload or len(payload.get("articles") or []) < expected:
             return False
+        if os.getenv("VERIFY_DAILY_ORIGINALS") == "1":
+            import report_window
+            from report_preflight import check_daily_edition
+
+            checked = check_daily_edition(payload["articles"], report_window.current_window())
+            if checked != payload["articles"]:
+                print("Edition content changed during preflight; rebuilding from the current window.")
+                return False
     except Exception as error:
         print(f"Generated report resume unavailable ({type(error).__name__}); normal collection will continue.")
         return False

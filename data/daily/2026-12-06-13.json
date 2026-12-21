@@ -15,9 +15,9 @@
       "own": 0,
       "regulation": 2,
       "competitor": 1,
-      "industry": 20,
+      "industry": 19,
       "sponsorship": 0,
-      "other": 0
+      "other": 1
     },
     "by_tone": {
       "positive": 0,
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"국회 금융입법 본격화...금융사 보안 책임·ESG 공시·디지…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 국회 금융입법 본격화...금융사 보안 책임·ESG 공…: 금융회사의 보안 책임 강화는 정보보호 관련 투자 확대와 내부통제 체계 개선을 유도할 수 있다는 점에서…\n- [3] NH농협금융, 소상공인 보증대출 2조3725억원 공급: 위험 대비에는 NH농협손해보험이 나섰다 10월 소상공인시장진흥공단과 협약을 맺고 화재보험 가입이 어려운…\n\n## 지표 해석\n전체 수집 33건 중 분석 대상은 23건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 2건, 경쟁/업계 21건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n내부통제, 손해보험, 보험업계",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"국회 금융입법 본격화...금융사 보안 책임·ESG 공시·디지…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 국회 금융입법 본격화...금융사 보안 책임·ESG 공…: 금융회사의 보안 책임 강화는 정보보호 관련 투자 확대와 내부통제 체계 개선을 유도할 수 있다는 점에서…\n- [3] NH농협금융, 소상공인 보증대출 2조3725억원 공급: 위험 대비에는 NH농협손해보험이 나섰다 10월 소상공인시장진흥공단과 협약을 맺고 화재보험 가입이 어려운…\n\n## 지표 해석\n전체 수집 33건 중 분석 대상은 23건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 2건, 경쟁/업계 20건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n내부통제, 손해보험, 보험업계",
   "articles": [
     {
       "title": "국회 금융입법 본격화...금융사 보안 책임·ESG 공시·디지털자산 규제...",
@@ -633,26 +633,27 @@
       "pub_date": "Sun, 06 Dec 2026 11:00:00 +0900",
       "_report_id": 14,
       "_score": 4,
-      "_category": "industry",
+      "_category": "other",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
+      "classification_provider": "rules:source-role-v1",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "industry",
+        "category": "other",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "보험사명이 스포츠 구단 또는 상대 팀을 가리킵니다.",
+        "provider": "rules:source-role-v1",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "보험금 심사부터 송금까지…보험업계 AI 보상 자동화 속도",
@@ -1041,5 +1042,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

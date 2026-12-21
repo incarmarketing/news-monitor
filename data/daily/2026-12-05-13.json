@@ -10,19 +10,19 @@
   },
   "metrics": {
     "total_collected": 28,
-    "total_after_cluster": 24,
+    "total_after_cluster": 23,
     "by_category": {
       "own": 0,
       "regulation": 4,
       "competitor": 3,
-      "industry": 17,
+      "industry": 16,
       "sponsorship": 0,
       "other": 0
     },
     "by_tone": {
       "positive": 0,
       "caution": 1,
-      "neutral": 23,
+      "neutral": 22,
       "negative": 0,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"보험사 제재보다 피해구제…감독기조 달라지나\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 보험사 제재보다 피해구제…감독기조 달라지나: 보험사 제재보다 피해구제…감독기조 달라지나.\n- [8] [보푸라기]전세계약 일찍 끝났다면 이 보험료 꼭 환급…: 금융감독원은 소비자들이 환급받을 수 있는 보험료를 놓치지 않도록 서울보증보험과 함께 안내 체계를 개선하…\n\n## 지표 해석\n전체 수집 28건 중 분석 대상은 24건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 4건, 경쟁/업계 20건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원, 금융위원회, 보험설계사",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"보험사 제재보다 피해구제…감독기조 달라지나\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 보험사 제재보다 피해구제…감독기조 달라지나: 보험사 제재보다 피해구제…감독기조 달라지나.\n- [8] [보푸라기]전세계약 일찍 끝났다면 이 보험료 꼭 환급…: 금융감독원은 소비자들이 환급받을 수 있는 보험료를 놓치지 않도록 서울보증보험과 함께 안내 체계를 개선하…\n\n## 지표 해석\n전체 수집 28건 중 분석 대상은 23건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 4건, 경쟁/업계 19건이며 전체 주의 1건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험, 금융감독원, 금융위원회, 보험설계사",
   "articles": [
     {
       "title": "보험사 제재보다 피해구제…감독기조 달라지나",
@@ -864,49 +864,6 @@
       "storage_policy": "standard"
     },
     {
-      "title": "2연승 '실패' SOOP, 2연승 '성공' 흥국생명",
-      "link": "https://www.newdaily.co.kr/site/data/html/2026/12/05/2026120550002.html",
-      "source": "뉴데일리",
-      "source_raw": "newdaily.co.kr",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "naver",
-      "publisher_resolution": {
-        "name": "뉴데일리",
-        "method": "original_domain",
-        "host": "newdaily.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "손해보험",
-      "description": "한편 남자부에서는 KB손해보험이 삼성화재를 세트 스코어 3-0(35-33 25-19 25-20)으로 꺾었다. 승리에도 KB손해보험은 2승 7패로 꼴찌에 머물렀고, 삼성화재는 6승 3패로 2위에 이름을 올렸다. KB손해보험 보이와...",
-      "_summary": "한편 남자부에서는 KB손해보험이 삼성화재를 세트 스코어 3-0(35-33 25-19 25-20)으로 꺾었다 승리에도 KB손해보험은 2승 7패로 꼴찌에 머물렀고, 삼성화재는 6승 3패로 2위에 이름을 올렸다 KB손해보험 보이와.",
-      "pub_date": "Sat, 05 Dec 2026 08:00:00 +0900",
-      "_report_id": 20,
-      "_score": 4,
-      "_category": "industry",
-      "_tone": "neutral",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "news_articles_cache",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
       "title": "“내가 치매 걸리면 내 보험금 누가 쓰나요?”…1조 몰린 신탁, 치매보...",
       "link": "https://biz.heraldcorp.com/article/10959725?ref=naver",
       "source": "헤럴드경제",
@@ -926,7 +883,7 @@
       "description": "5일 생명보험업계에 따르면 올해 1~9월 보험금청구권 신탁 판매액은 4738억2000만원으로, 지난해 연간 판매액인 4598억2000만원보다 3.0% 많았다. 월평균 판매액도 지난해 383억원에서 올해 526억원으로 37.4% 증가했다....",
       "_summary": "5일 생명보험업계에 따르면 올해 1~9월 보험금청구권 신탁 판매액은 4738억2000만원으로, 지난해 연간 판매액인 4598억2000만원보다 3.0% 많았다 월평균 판매액도 지난해 383억원에서 올해 526억원으로 37.4% 증가했다",
       "pub_date": "Sat, 05 Dec 2026 09:01:00 +0900",
-      "_report_id": 21,
+      "_report_id": 20,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -969,7 +926,7 @@
       "description": "금융위는 은행·증권·보험사와 전자금융업자 등 금융권 580여개사를 대상으로 외부접점 및 내부통제체계 전수점검을 추진하고 있다. 고객이 이용하는 홈페이지와 금융서비스뿐 아니라 직원관리, 내부업무, 제휴업무 등...",
       "_summary": "금융위는 은행·증권·보험사와 전자금융업자 등 금융권 580여개사를 대상으로 외부접점 및 내부통제체계 전수점검을 추진하고 있다 고객이 이용하는 홈페이지와 금융서비스뿐 아니라 직원관리, 내부업무, 제휴업무 등. 산업은행도 해킹 정황…금융권 보안 강화·양자내성암호 전환 과제.",
       "pub_date": "Sat, 05 Dec 2026 11:38:00 +0900",
-      "_report_id": 22,
+      "_report_id": 21,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1012,7 +969,7 @@
       "description": "의료기관이 표준코드를 쓰도록 법으로 의무화하고, 보험사와 보건당국이 실시간으로 정보를 주고받는 체계도 갖춰야 한다고 했다. 이정민 한국금융소비자보호재단 연구위원은 과잉 이용의 책임을 소비자에게만 물을 수는...",
       "_summary": "의료기관이 표준코드를 쓰도록 법으로 의무화하고, 보험사와 보건당국이 실시간으로 정보를 주고받는 체계도 갖춰야 한다고 했다 이정민 한국금융소비자보호재단 연구위원은 과잉 이용의 책임을 소비자에게만 물을 수는. 오디세우스의 후회와 실손보험 30년…'이타카'로 돌아갈 때[영화in 보험.",
       "pub_date": "Sat, 05 Dec 2026 08:00:00 +0900",
-      "_report_id": 23,
+      "_report_id": 22,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1055,7 +1012,7 @@
       "description": "허아은 기자의 <[현장] AI와 같은 답 낸 직원, 잘한 걸까?···보험업계 '위임의 딜레마'>(11월 27일 자) 기사에서는 어색하거나 잘못된 표현을 지적하고 그외 기사에 관한 의견과 제안을 함께 남겼다. 한 코멘토는 원문 '또...",
       "_summary": "허아은 기자의 (11월 27일 자) 기사에서는 어색하거나 잘못된 표현을 지적하고 그외 기사에 관한 의견과 제안을 함께 남겼다 한 코멘토는 원문 '또. [여경 코멘토] 11월 마지막 주 2명 활동···지적·의견 7건 무슨 내용.",
       "pub_date": "Sat, 05 Dec 2026 08:00:00 +0900",
-      "_report_id": 24,
+      "_report_id": 23,
       "_score": 4,
       "_category": "industry",
       "_tone": "neutral",
@@ -1078,5 +1035,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

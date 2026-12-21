@@ -30,7 +30,7 @@ import article_body
 from article_quality import is_non_article_result, is_media_url, is_fragment_title
 from article_aliases import (canonical_article_link, canonicalize_collected_article,
                              collapse_portal_article_aliases, portal_duplicate_key, publication_timestamp,
-                             replay_headline, verified_full_headline)
+                             matches_publisher_headline, replay_headline, verified_full_headline)
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -936,7 +936,7 @@ def fetch_trade_press_article(source: dict, url: str) -> dict | None:
     description = extract_article_description_from_html(html)
     extraction = article_body.extract_article_body(html)
     body = extraction["body"]
-    published = parse_article_date_from_html(html) or parse_korean_datetime_from_html(html)
+    published = publisher_first_date(html) or parse_korean_datetime_from_html(html)
     if not title:
         return None
     text = f"{title} {description} {body}"
@@ -1132,6 +1132,10 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
                 source_url = article["_original_url"]
 
         publisher_identity.enrich_from_html(article, source_html, source_url)
+        if not publisher_identity.is_portal(source_url) and matches_publisher_headline(article, source_html):
+            if published := publisher_first_date(source_html):
+                article["_original_pub_date"] = published.isoformat()
+                article["pub_date"] = published.isoformat()
         full_headline = verified_full_headline(article, source_html, source_url)
         if full_headline:
             article["title"] = full_headline
@@ -1211,6 +1215,21 @@ def parse_article_date_from_html(html: str) -> datetime | None:
     return None
 
 
+def publisher_first_date(document: str) -> datetime | None:
+    # Visible publication labels take precedence over CMS changes and portal refresh timestamps.
+    visible = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", document, flags=re.I | re.S)
+    visible = re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", visible))[:4500]
+    match = re.search(r"(?:기사입력|입력|승인|최초\s*등록)\s*[:：]?\s*"
+                      r"(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?\s+"
+                      r"(\d{1,2}):(\d{2})(?::(\d{2}))?", visible)
+    if match:
+        try:
+            return datetime(*map(int, match.groups("0")), tzinfo=KST).astimezone(timezone.utc)
+        except ValueError:
+            pass
+    return parse_article_date_from_html(document)
+
+
 def article_title_text(article: dict) -> str:
     return clean_html(f"{article.get('title', '')} {article.get('description', '')}")
 
@@ -1237,7 +1256,7 @@ def original_date_allows_article(article: dict, parsed: datetime, window: dict) 
     if original_url:
         article["_original_url"] = original_url
         original_html, _ = fetch_article_html(original_url)
-        original_date = parse_article_date_from_html(original_html)
+        original_date = publisher_first_date(original_html)
         if original_date:
             article["_original_pub_date"] = original_date.isoformat()
             start = window["start"].astimezone(timezone.utc)
@@ -1690,7 +1709,7 @@ def reconcile_daily_articles(articles: list[dict], window: dict, observations: l
     candidates = deduplicate([*articles, *recovered]) if recovered else articles
     pending = []
     for row in candidates:
-        stamp = parse_pub_date(row.get("pub_date"))
+        stamp = parse_pub_date(row.get("_original_pub_date") or row.get("source_published_at") or row.get("pub_date"))
         if (stamp and since <= stamp < end and not analyzer.is_passive_market_list(row)
                 and not archiver.collection_keys(row) & previous):
             pending.append(row)
@@ -1733,14 +1752,17 @@ def apply_collection_window_filter(articles: list[dict], window: dict) -> list[d
     end = window["end"].astimezone(timezone.utc)
     result = []
     for article in articles:
-        parsed = parse_pub_date(article.get("pub_date", ""))
+        original = article.get("_original_pub_date") or article.get("source_published_at")
+        parsed = parse_pub_date(original or article.get("pub_date", ""))
         if not parsed:
             article["_excluded_reason"] = "missing_or_unparseable_pub_date"
             continue
         if not _within_window(parsed, start, end, window):
             article["_excluded_reason"] = "outside_collection_window"
             continue
-        if is_stale_google_reexposure(article, parsed, window) and not original_date_allows_article(article, parsed, window):
+        if original:
+            article["pub_date"] = article["_original_pub_date"] = parsed.isoformat()
+        elif is_stale_google_reexposure(article, parsed, window) and not original_date_allows_article(article, parsed, window):
             article["_excluded_reason"] = "google_rss_reexposure_without_current_original_date"
             continue
         result.append(article)

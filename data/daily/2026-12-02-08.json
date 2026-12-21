@@ -57,7 +57,7 @@
   "articles": [
     {
       "title": "인카금융서비스, 2027년 조직개편·임원 인사 단행…영업·종합자산관리 역량 강화 - 소비자가 만드는 신문",
-      "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTE1SZmhEMDk4M0RyQllsWjVuMnlmMTNMbzg3ejJLNjAzZXFxTHNHMmY4LVBtOUNoci1vLXpJSHVFT0VPOC1QdUhYM2JpVHpvN0lJc29EekdzUkgxaVJxZDdUOEwxclVYb3AwNndJQkZqZHFHejg?oc=5",
+      "link": "http://www.consumernews.co.kr/news/articleView.html?idxno=769536",
       "source": "소비자가만드는신문",
       "source_raw": "소비자가 만드는 신문",
       "rss_source_name": "소비자가 만드는 신문",
@@ -530,7 +530,7 @@
     },
     {
       "title": "연말 결산 앞둔 보험사…계리가정 완화에 숨통 트이나",
-      "link": "http://www.fins.co.kr/news/articleView.html?idxno=110774",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=110774",
       "source": "보험매일",
       "source_raw": "fins.co.kr",
       "rss_source_name": "",
@@ -1818,5 +1818,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

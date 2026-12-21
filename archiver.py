@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 import report_window
 import supabase_store
 import publisher_identity
-from article_aliases import article_link_aliases, publication_timestamp
+from article_aliases import article_link_aliases, publication_timestamp, publisher_story_id
 from article_quality import is_non_article_result
 
 BASE_DIR = Path(__file__).parent
@@ -43,14 +43,22 @@ def now_kst() -> datetime:
     return datetime.now(KST)
 
 
-def collection_keys(article: dict) -> set[str]:
-    """Retain identities, not the text of search results below the ranking cutoff."""
+def published_link_keys(article: dict) -> set[str]:
+    """Only URLs, aliases and publisher IDs are stable across separate editions."""
     links = [article.get("link"), article.get("_original_url"), article.get("_portal_link")]
     aliases = article_link_aliases(article)
     links.extend(alias["link"] for alias in aliases)
     keys = {supabase_store.article_hash({"link": url}) for link in links
             if (url := supabase_store.normalize_feedback_link(link))}
     keys.update(alias["articleHash"] for alias in aliases if len(alias["articleHash"]) == 64)
+    keys.update(supabase_store.article_hash({"link": "publisher:" + identity})
+                for link in links if (identity := publisher_story_id(link)))
+    return keys
+
+
+def collection_keys(article: dict) -> set[str]:
+    """Retain identities, not the text of search results below the ranking cutoff."""
+    keys = published_link_keys(article)
     stamp = publication_timestamp(article)
     source = publisher_identity.resolve_publisher(article)["name"]
     title = "".join(c for c in publisher_identity.display_headline(article).casefold() if c.isalnum())
@@ -76,6 +84,7 @@ def save_daily(articles: list[dict], briefing: str, metrics: dict, *, observed: 
         },
         "metrics": metrics,
         "briefing": briefing,
+        "classification_basis": "stored",
         "articles": [lighten(article) for article in articles],
     }
     if observed is not None and window["slot"] in report_window.DAILY_SLOTS:

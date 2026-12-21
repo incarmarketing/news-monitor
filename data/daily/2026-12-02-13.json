@@ -13,9 +13,9 @@
     "total_after_cluster": 43,
     "by_category": {
       "own": 4,
-      "regulation": 8,
+      "regulation": 9,
       "competitor": 5,
-      "industry": 26,
+      "industry": 25,
       "sponsorship": 0,
       "other": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스, 판매수수료 분급제 대비 경영진·조직 개편\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 판매수수료 분급제 대비 경영진·조직…: 법인보험대리점(GA) 인카금융서비스가 내년 보험 판매수수료 분급제 시행을 앞두고 경영진과 영업 조직을…\n- [2] 인카금융서비스, 심두섭 부회장 각자대표 선임...수수…: 보험 판매수수료 분급체계에 맞춰 영업지원 시스템을 정비하는 한편 내부통제 강화와 불완전판매 예방 등 금…\n\n## 지표 해석\n전체 수집 100건 중 분석 대상은 43건입니다. 당사 4건은 긍정 0, 주의 3, 중립 1, 부정 0건으로 나눕니다. 정책/규제 8건, 경쟁/업계 31건이며 전체 주의 10건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 보험설계사, 한화생명금융서비스",
+  "briefing": "## 최종 결론\n\"인카금융서비스, 판매수수료 분급제 대비 경영진·조직 개편\"는 부정과 분리해 주의 이슈로 추적합니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 판매수수료 분급제 대비 경영진·조직…: 법인보험대리점(GA) 인카금융서비스가 내년 보험 판매수수료 분급제 시행을 앞두고 경영진과 영업 조직을…\n- [2] 인카금융서비스, 심두섭 부회장 각자대표 선임...수수…: 보험 판매수수료 분급체계에 맞춰 영업지원 시스템을 정비하는 한편 내부통제 강화와 불완전판매 예방 등 금…\n\n## 지표 해석\n전체 수집 100건 중 분석 대상은 43건입니다. 당사 4건은 긍정 0, 주의 3, 중립 1, 부정 0건으로 나눕니다. 정책/규제 9건, 경쟁/업계 30건이며 전체 주의 10건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n인카금융서비스, 보험설계사, 한화생명금융서비스",
   "articles": [
     {
       "title": "인카금융서비스, 판매수수료 분급제 대비 경영진·조직 개편",
@@ -1530,7 +1530,7 @@
       "pub_date": "Wed, 02 Dec 2026 10:08:00 +0900",
       "_report_id": 35,
       "_score": 4,
-      "_category": "industry",
+      "_category": "regulation",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
@@ -1539,7 +1539,7 @@
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "industry",
+        "category": "regulation",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
@@ -1549,7 +1549,8 @@
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "한화생명 등 금융기관 해킹 이어져···고객 정보 유출",
@@ -1895,5 +1896,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

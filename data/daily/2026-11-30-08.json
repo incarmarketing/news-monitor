@@ -12,30 +12,30 @@
     "total_collected": 65,
     "total_after_cluster": 57,
     "by_category": {
-      "own": 1,
+      "own": 0,
       "regulation": 11,
       "competitor": 4,
       "industry": 38,
       "sponsorship": 0,
-      "other": 3
+      "other": 4
     },
     "by_tone": {
       "positive": 0,
-      "caution": 6,
+      "caution": 7,
       "neutral": 50,
-      "negative": 1,
+      "negative": 0,
       "exclude": 0
     },
-    "own_negative": 1,
-    "own_total": 1,
+    "own_negative": 0,
+    "own_total": 0,
     "sponsorship_total": 0,
     "own_by_tone": {
       "positive": 0,
       "caution": 0,
       "neutral": 0,
-      "negative": 1
+      "negative": 0
     },
-    "risk_level": "MEDIUM",
+    "risk_level": "LOW",
     "analysis_cache_hits": 2,
     "ai_context_reviews": 0,
     "ai_context_budget": 18,
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소…\"입니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스 발 GA 제재 전운…정상영업 설계사 피…: 검사와 제재가 급격하게 이뤄졌다고 입을 모은다 지난 국정감사에서 최병채 인카금융서비스 회장이 증인으로…\n- [3] 설계사 6000명 어디로… 한국보험금융 등록 취소 위…: 속 설계사 영입 경쟁 전망 기존 보험계약 관리 공백·고아계약 발생 우려 대형 법인보험대리점(GA·Gen…\n\n## 지표 해석\n전체 수집 65건 중 분석 대상은 57건입니다. 당사 1건은 긍정 0, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 11건, 경쟁/업계 42건이며 전체 주의 6건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n보험설계사, 설계사, 부당승환, 보험",
+  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소…\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스 발 GA 제재 전운…정상영업 설계사 피…: 검사와 제재가 급격하게 이뤄졌다고 입을 모은다 지난 국정감사에서 최병채 인카금융서비스 회장이 증인으로…\n- [3] 설계사 6000명 어디로… 한국보험금융 등록 취소 위…: 속 설계사 영입 경쟁 전망 기존 보험계약 관리 공백·고아계약 발생 우려 대형 법인보험대리점(GA·Gen…\n\n## 지표 해석\n전체 수집 65건 중 분석 대상은 57건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 11건, 경쟁/업계 42건이며 전체 주의 7건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n보험설계사, 설계사, 부당승환, 보험",
   "articles": [
     {
       "title": "인카금융서비스 발 GA 제재 전운…정상영업 설계사 피해 최소화 한목소...",
@@ -77,26 +77,27 @@
       "pub_date": "Mon, 30 Nov 2026 00:02:00 +0900",
       "_report_id": 1,
       "_score": 24,
-      "_category": "own",
-      "_tone": "negative",
+      "_category": "other",
+      "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": true,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v8-source-evidence-2026-10-14-r1:f37792747842",
+      "classification_provider": "news_articles_cache",
+      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "own",
-        "tone": "negative",
+        "category": "other",
+        "tone": "caution",
         "own_mentioned": true,
-        "negative_target": "own",
+        "negative_target": "none",
         "reason": "",
-        "provider": "rules:deterministic-risk-v1",
+        "provider": "news_articles_cache",
         "own_role": "primary",
         "risk_event_type": "sanction",
-        "alert_eligible": true
+        "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "[보험·카드] 한화손해보험, 소아환자·보호자 지원 병원학교 확대…신한카드, 백두대간 자생식물 10종 종자 약 1만개 보존…교보생명, 표준협회 지속가능성지수 생명보험 부문 17년 연속 1위 - 웹이코노미",
@@ -2506,5 +2507,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

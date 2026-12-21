@@ -13,16 +13,16 @@
     "total_after_cluster": 45,
     "by_category": {
       "own": 4,
-      "regulation": 7,
+      "regulation": 9,
       "competitor": 0,
-      "industry": 33,
+      "industry": 31,
       "sponsorship": 0,
       "other": 1
     },
     "by_tone": {
       "positive": 4,
-      "caution": 7,
-      "neutral": 34,
+      "caution": 10,
+      "neutral": 31,
       "negative": 0,
       "exclude": 0
     },
@@ -53,11 +53,11 @@
     ],
     "ai_fallback_reason": "gemini_failed"
   },
-  "briefing": "## 최종 결론\n\"인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 12월 GA 브랜드평판 1위…에이플러…: 인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·프라임에셋 順 핀포인트뉴스. 인카금융서비스,…\n- [2] [빅데이터로본다] 독립 보험대리점 (GA) 2026년…: [빅데이터로본다] 독립 보험대리점 (GA) 2026년 12월 브랜드평판. 1위 인카금융서비스, 2위 에…\n\n## 지표 해석\n전체 수집 67건 중 분석 대상은 45건입니다. 당사 4건은 긍정 4, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 7건, 경쟁/업계 33건이며 전체 주의 7건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n에이플러스에셋, 한화생명금융서비스",
+  "briefing": "## 최종 결론\n\"인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·…\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [1] 인카금융서비스, 12월 GA 브랜드평판 1위…에이플러…: 인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·프라임에셋 順 핀포인트뉴스. 인카금융서비스,…\n- [2] [빅데이터로본다] 독립 보험대리점 (GA) 2026년…: [빅데이터로본다] 독립 보험대리점 (GA) 2026년 12월 브랜드평판. 1위 인카금융서비스, 2위 에…\n\n## 지표 해석\n전체 수집 67건 중 분석 대상은 45건입니다. 당사 4건은 긍정 4, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 9건, 경쟁/업계 31건이며 전체 주의 10건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n에이플러스에셋, 한화생명금융서비스",
   "articles": [
     {
       "title": "인카금융서비스, 12월 GA 브랜드평판 1위…에이플러스에셋·프라임에셋 順 - 핀포인트뉴스",
-      "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTFBtUzg3c3UwbFZNNkhnc2RSbVFmcFU2dlRuTDNmMzVqR1RxMXNXTDU1blY1bzEtUTdrSGF4TG9FVVlkcEtMX2Z6ZEc0QWxFYTBhdWhXVlYxODJEbW1xU0FxTHdFNDRMWWxuMG10Nm14d3o1SlHSAXdBVV95cUxQOVItaS1MRHVMWWpIZzBCR1FLY0szT09EblZycUgyM2N0UHlveU1vc1MwNnRQR3dBUUVDSnN3ZWItdnJtd3lGYWhGbXJwcjhNY1QzQ2MzVUpybUFFYVZ1cnZHWV9xM1dYTlZfQ0V5bGFMSXNFeWNLdw?oc=5",
+      "link": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=512756",
       "source": "핀포인트뉴스",
       "source_raw": "핀포인트뉴스",
       "rss_source_name": "핀포인트뉴스",
@@ -464,26 +464,27 @@
       "pub_date": "Wed, 09 Dec 2026 21:00:07 GMT",
       "_report_id": 10,
       "_score": 11,
-      "_category": "industry",
-      "_tone": "neutral",
+      "_category": "regulation",
+      "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
+      "classification_provider": "rules:insurance-headline",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
+        "category": "regulation",
+        "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+        "provider": "rules:insurance-headline",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "서울시, 공사손해보험 의무가입 확대…사고 피해 확산 방지책 강화 - 머니투데이",
@@ -550,26 +551,27 @@
       "pub_date": "Thu, 10 Dec 2026 06:20:00 +0900",
       "_report_id": 12,
       "_score": 8,
-      "_category": "regulation",
+      "_category": "industry",
       "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
+      "classification_provider": "rules:insurance-headline",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
+        "category": "industry",
         "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+        "provider": "rules:insurance-headline",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "서울시, 100억 미만 소규모 공사도 공사손해보험 의무 가입",
@@ -593,26 +595,27 @@
       "pub_date": "Thu, 10 Dec 2026 07:24:00 +0900",
       "_report_id": 13,
       "_score": 8,
-      "_category": "industry",
-      "_tone": "neutral",
+      "_category": "regulation",
+      "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
+      "classification_provider": "rules:insurance-headline",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
+        "category": "regulation",
+        "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+        "provider": "rules:insurance-headline",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "서울시, 공사손해보험 전면 확대…화재·붕괴 시 복구·보상 - 뉴시스",
@@ -636,26 +639,27 @@
       "pub_date": "Wed, 09 Dec 2026 21:00:00 GMT",
       "_report_id": 14,
       "_score": 8,
-      "_category": "industry",
-      "_tone": "neutral",
+      "_category": "regulation",
+      "_tone": "caution",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
+      "classification_provider": "rules:insurance-headline",
+      "classification_ruleset_version": "classification-contract-v16-insurance-impact-2026-12-10-r80:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "industry",
-        "tone": "neutral",
+        "category": "regulation",
+        "tone": "caution",
         "own_mentioned": false,
         "negative_target": "none",
-        "reason": "",
-        "provider": "",
+        "reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+        "provider": "rules:insurance-headline",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "서울 공공 건설공사 손해보험 확대…중·소규모도 가입 의무 - 아시아경제",
@@ -1990,5 +1994,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

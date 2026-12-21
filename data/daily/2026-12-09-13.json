@@ -10,10 +10,10 @@
   },
   "metrics": {
     "total_collected": 102,
-    "total_after_cluster": 48,
+    "total_after_cluster": 47,
     "by_category": {
       "own": 1,
-      "regulation": 26,
+      "regulation": 25,
       "competitor": 3,
       "industry": 17,
       "sponsorship": 0,
@@ -21,7 +21,7 @@
     },
     "by_tone": {
       "positive": 0,
-      "caution": 18,
+      "caution": 17,
       "neutral": 29,
       "negative": 1,
       "exclude": 0
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인…\"입니다.\n\n## 핵심 이슈\n- [1] AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조…: AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인카금융서비스 ‘공모자금의 배신’ [이슈&웰스…\n- [2] 보험대리점 수수료·광고 규제 강화 추진…유동수 의원,…: 사진=국회,더불어민주당 유동수 의원(정무위원장, 계양갑)보험 소비자 보호 강화를 위해 대형 보험대리점의…\n\n## 지표 해석\n전체 수집 102건 중 분석 대상은 48건입니다. 당사 1건은 긍정 0, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 26건, 경쟁/업계 20건이며 전체 주의 18건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n인카금융서비스, 보험대리점, 보험사, 금융위",
+  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인…\"입니다.\n\n## 핵심 이슈\n- [1] AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조…: AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인카금융서비스 ‘공모자금의 배신’ [이슈&웰스…\n- [2] 보험대리점 수수료·광고 규제 강화 추진…유동수 의원,…: 사진=국회,더불어민주당 유동수 의원(정무위원장, 계양갑)보험 소비자 보호 강화를 위해 대형 보험대리점의…\n\n## 지표 해석\n전체 수집 102건 중 분석 대상은 47건입니다. 당사 1건은 긍정 0, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 25건, 경쟁/업계 20건이며 전체 주의 17건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n인카금융서비스, 보험대리점, 보험사, 금융위",
   "articles": [
     {
       "title": "AI 개발한다더니 ‘볼링’ 채널로 굴려 35억 산산조각… 인카금융서비스 ‘공모자금의 배신’ [이슈&웰스] - 뉴스웰",
@@ -1991,49 +1991,6 @@
       "storage_policy": "standard"
     },
     {
-      "title": "‘업무정지 갈음 과징금 산정 기준’ 재검토해야… 선량한 설계사 보호하려다 GA 존립 위협",
-      "link": "https://www.insjournal.co.kr/news/articleView.html?idxno=34313",
-      "source": "보험저널",
-      "source_raw": "보험저널",
-      "rss_source_name": "",
-      "source_url": "",
-      "portal": "trade_press",
-      "publisher_resolution": {
-        "name": "보험저널",
-        "method": "admin_alias",
-        "host": "insjournal.co.kr"
-      },
-      "publisher_evidence": {},
-      "publisher_manual_override": "",
-      "_original_url": "",
-      "keyword": "보험",
-      "description": "위반에 가담하지 않은 보험설계사의 생계를 보호하기 위해 도입되는 ‘업무정지 갈음 과징금 제도’가 오히려 법인보험대리점(GA)의 경영과 설계사 수수료 지급에 부담을 줄 수 있다는 우려가 나온다. 금융위원회 예고안이 위반과 무관한 설계사의 모집에서 발생한 수수료 수입까지 포함한 GA 전체",
-      "_summary": "위반에 가담하지 않은 보험설계사의 생계를 보호하기 위해 도입되는 ‘업무정지 갈음 과징금 제도’가 오히려 법인보험대리점(GA)의 경영과 설계사 수수료 지급에 부담을 줄 수 있다는 우려가 나온다 금융위원회 예고안이 위반과 무관한 설계사의 모집에서 발생한 수수료 수입까지 포함한 GA 전체. ‘업무정지 갈음 과징금 산정 기준’ 재검토해야… 선량한 설계사 보호하려다 GA 존립 위협.",
-      "pub_date": "Tue, 08 Dec 2026 23:56:31 GMT",
-      "_report_id": 46,
-      "_score": 8,
-      "_category": "regulation",
-      "_tone": "caution",
-      "_cluster_size": 1,
-      "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
-      "classification_evidence": "",
-      "_feedback_applied": false,
-      "_ai_context": {
-        "category": "regulation",
-        "tone": "caution",
-        "own_mentioned": false,
-        "negative_target": "none",
-        "reason": "",
-        "provider": "",
-        "own_role": "absent",
-        "risk_event_type": "none",
-        "alert_eligible": false
-      },
-      "storage_policy": "standard"
-    },
-    {
       "title": "[팩트체크] 표준해약공제액, 계약체결비용보다 작은 건 아니다… 두 금액 90%이상 거의 동일",
       "link": "https://www.insjournal.co.kr/news/articleView.html?idxno=34312",
       "source": "보험저널",
@@ -2053,7 +2010,7 @@
       "description": "내년 1월부터 판매수수료 지급한도가 보험료에 수수료 지급 목적으로 반영한 계약체결비용과 표준해약공제액 중 작은 금액을 기준으로 바뀌면서 보험업계의 표준해약공제액에 대한 관심이 커지고 있다.모든 상품이나 담보의 표준해약공제액이 계약체결비용보다 작은 것은 아니다. 금융당국의 점검 결과에서",
       "_summary": "내년 1월부터 판매수수료 지급한도가 보험료에 수수료 지급 목적으로 반영한 계약체결비용과 표준해약공제액 중 작은 금액을 기준으로 바뀌면서 보험업계의 표준해약공제액에 대한 관심이 커지고 있다.모든 상품이나 담보의 표준해약공제액이 계약체결비용보다 작은 것은 아니다 금융당국의 점검 결과에서.",
       "pub_date": "Tue, 08 Dec 2026 23:20:35 GMT",
-      "_report_id": 47,
+      "_report_id": 46,
       "_score": 8,
       "_category": "regulation",
       "_tone": "caution",
@@ -2096,7 +2053,7 @@
       "description": "메트라이프가 글로벌 경영진과 아시아 지역 주요 리더들의 전략 논의를 통해 아시아 시장의 성장 가능성을 점검하고 한국 시장에 대한 지속적인 투자 의지를 재확인했다.",
       "_summary": "메트라이프가 글로벌 경영진과 아시아 지역 주요 리더들의 전략 논의를 통해 아시아 시장의 성장 가능성을 점검하고 한국 시장에 대한 지속적인 투자 의지를 재확인했다 메트라이프, 서울서 아시아 성장 전략 점검… 韓 시장 투자 의지 재확인.",
       "pub_date": "Wed, 09 Dec 2026 01:45:15 GMT",
-      "_report_id": 48,
+      "_report_id": 47,
       "_score": 8,
       "_category": "competitor",
       "_tone": "neutral",
@@ -2119,5 +2076,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

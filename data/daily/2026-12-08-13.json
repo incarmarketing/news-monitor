@@ -13,16 +13,16 @@
     "total_after_cluster": 45,
     "by_category": {
       "own": 1,
-      "regulation": 13,
-      "competitor": 1,
+      "regulation": 12,
+      "competitor": 3,
       "industry": 28,
       "sponsorship": 0,
-      "other": 2
+      "other": 1
     },
     "by_tone": {
       "positive": 0,
-      "caution": 10,
-      "neutral": 34,
+      "caution": 9,
+      "neutral": 35,
       "negative": 1,
       "exclude": 0
     },
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"'행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링…\"입니다.\n\n## 핵심 이슈\n- [2] '행방묘연' 한 공모자금…인카금융서비스, 35억 투입…: '행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링채널 CB \"휴지조각\" 청년일보. '행방묘연…\n- [3] 정무위 법안심사제1소위, 얘기 나누는 신진창 금융위…: 8일 국회에서 열린 정무위원회 법안심사제1소위원회 회의에서 신진창 금융위 부위원장(가운데)이 함께 참석…\n\n## 지표 해석\n전체 수집 86건 중 분석 대상은 45건입니다. 당사 1건은 긍정 0, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 13건, 경쟁/업계 29건이며 전체 주의 10건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n인카금융서비스, 금융위, 설계사, 판매수수료",
+  "briefing": "## 최종 결론\n당사 부정 1건이 확인돼 MEDIUM 리스크입니다. 핵심은 \"'행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링…\"입니다.\n\n## 핵심 이슈\n- [2] '행방묘연' 한 공모자금…인카금융서비스, 35억 투입…: '행방묘연' 한 공모자금…인카금융서비스, 35억 투입한 볼링채널 CB \"휴지조각\" 청년일보. '행방묘연…\n- [3] 정무위 법안심사제1소위, 얘기 나누는 신진창 금융위…: 8일 국회에서 열린 정무위원회 법안심사제1소위원회 회의에서 신진창 금융위 부위원장(가운데)이 함께 참석…\n\n## 지표 해석\n전체 수집 86건 중 분석 대상은 45건입니다. 당사 1건은 긍정 0, 주의 0, 중립 0, 부정 1건으로 나눕니다. 정책/규제 12건, 경쟁/업계 31건이며 전체 주의 9건과 부정 1건은 별도 관찰합니다.\n\n## 대응 필요 사항\n- 당사 부정 기사 원문 확인\n- 관련 부서 사실관계 점검\n\n\n## 분석 키워드\n인카금융서비스, 금융위, 설계사, 판매수수료",
   "articles": [
     {
       "title": "보험사 위험공시 확대…금리 1%p·주가 20% 충격 공개",
@@ -507,26 +507,27 @@
       "pub_date": "Tue, 08 Dec 2026 01:35:10 GMT",
       "_report_id": 11,
       "_score": 12,
-      "_category": "regulation",
-      "_tone": "caution",
+      "_category": "competitor",
+      "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v12-financial-risk-2026-12-08-r1:f37792747842",
+      "classification_provider": "news_articles_cache",
+      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
-        "tone": "caution",
+        "category": "competitor",
+        "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
         "reason": "",
-        "provider": "",
+        "provider": "news_articles_cache",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "GA 비대위 본격 가동…판매수수료 추가 규제 반대 ‘10만명 서명운동’",
@@ -1794,26 +1795,27 @@
       "pub_date": "Tue, 08 Dec 2026 03:47:08 GMT",
       "_report_id": 41,
       "_score": 8,
-      "_category": "other",
+      "_category": "competitor",
       "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v12-financial-risk-2026-12-08-r1:f37792747842",
+      "classification_provider": "news_articles_cache",
+      "classification_ruleset_version": "classification-contract-v13-financial-context-2026-12-09-r2:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
+        "category": "competitor",
         "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
         "reason": "",
-        "provider": "",
+        "provider": "news_articles_cache",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "보험사 손해율 개선 조짐…내년 보험손익 회복 기대",
@@ -1987,5 +1989,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }

@@ -58,7 +58,10 @@ def fetch_document(url, before_request=None, deadline=None):
                 url = urljoin(url, response.headers.get("Location", ""))
                 continue
             response.raise_for_status()
-            if "text/" not in response.headers.get("Content-Type", "text/html"):
+            media_type = response.headers.get("Content-Type", "text/html").lower()
+            if media_type.startswith(("image/", "video/", "application/pdf")):
+                raise ValueError("media_asset")
+            if "text/" not in media_type:
                 raise ValueError("not_text")
             chunks, size = [], 0
             for chunk in response.iter_content(16384):

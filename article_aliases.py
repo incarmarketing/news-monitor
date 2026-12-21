@@ -9,7 +9,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import publisher_identity
 from article_quality import is_non_article_result
@@ -37,6 +37,42 @@ def indexed_article_url(link: str | None) -> str:
             or url.path != "/news/articleView.html" or not re.fullmatch(r"idxno=[0-9]+", url.query)):
         return ""
     return url._replace(scheme="https", netloc=url.netloc.lower(), fragment="").geturl()
+
+
+def publisher_story_id(link: str | None) -> str:
+    """Use a stable publisher ID, without rewriting a working article URL."""
+    if not link:
+        return ""
+    try:
+        url = urlsplit(link)
+        if url.scheme not in ("http", "https") or not re.fullmatch(r"[a-zA-Z0-9.-]+", url.netloc):
+            return ""
+        host = re.sub(r"^(?:www|m)\.", "", url.hostname or "")
+        fields = [(k, v) for k, v in parse_qsl(url.query, keep_blank_values=True, max_num_fields=32)
+                  if not k.startswith("utm_") and k not in {"ref", "fbclid", "gclid"}]
+    except ValueError:
+        return ""
+    if url.path in {"/news/articleView.html", "/news/articleViewAmp.html"} and len(fields) == 1:
+        key, value = fields[0]
+        if key == "idxno" and re.fullmatch(r"[0-9]+", value):
+            return f"{host}:idxno:{value}"
+    if host == "newstong.co.kr" and url.path.lower() in {"/newsview.aspx", "/mobile/newsview.aspx"}:
+        ids = [v for k, v in fields if k == "seq"]
+        if len(ids) == 1 and re.fullmatch(r"[0-9]+", ids[0]):
+            return f"{host}:seq:{ids[0]}"
+    if host == "mt.co.kr" and not fields:
+        match = re.fullmatch(r"/[a-z-]+/\d{4}/\d{2}/\d{2}/(\d{17,22})/?", url.path)
+        if match:
+            return f"{host}:article:{match[1]}"
+    if host == "hani.co.kr" and not fields:
+        match = re.fullmatch(r"/arti/(?:[\w-]+/)+(\d+)\.html", url.path)
+        if match:
+            return f"{host}:article:{match[1]}"
+    if host == "fntimes.com" and url.path == "/html/view.php" and len(fields) == 1:
+        key, value = fields[0]
+        if key == "ud" and re.fullmatch(r"[a-zA-Z0-9_]{14,60}", value):
+            return f"{host}:ud:{value}"
+    return ""
 
 
 def canonical_article_link(link: str) -> str:
@@ -83,14 +119,15 @@ def _publisher_priority(item: dict) -> tuple:
     raw = item.get("raw") or {}
     reviewed = item.get("_feedback_applied") or item.get("stored_feedback") or raw.get("_feedback_applied")
     tone = item.get("_tone") or item.get("tone")
-    return bool(reviewed), tone == "negative", item["link"].startswith("https://")
+    return (bool(reviewed), tone == "negative", not publisher_identity.is_portal(item["link"]),
+            item["link"].startswith("https://"))
 
 
 def collapse_publisher_copies(rows: list[dict]) -> list[dict]:
     # Resolve scheme variants first: a portal story must see one unambiguous original.
     by_url, result = {}, []
     for row in rows:
-        key = indexed_article_url(row.get("link"))
+        key = publisher_story_id(row.get("link")) or publisher_story_id(row.get("_original_url"))
         if not key or key not in by_url:
             if key:
                 by_url[key] = len(result)
@@ -105,7 +142,7 @@ def collapse_publisher_copies(rows: list[dict]) -> list[dict]:
                 aliases.append(alias)
         if second["link"] != first["link"]:
             _add_alias(aliases, second["link"], second.get("article_hash") or second.get("articleHash"))
-        result[index] = {**first, "articleAliases": aliases}
+        result[index] = {**first, "articleAliases": [a for a in aliases if a["link"] != first["link"]]}
     return result
 
 
@@ -131,6 +168,23 @@ class _HeadlineMetadata(HTMLParser):
         if tag == self.tag:
             self.titles.append(" ".join(self.parts))
             self.tag, self.parts = "", []
+
+
+def matches_publisher_headline(row: dict, document: str) -> bool:
+    def compact(value):
+        return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
+
+    title = publisher_identity.display_headline(row)
+    needle = compact(title)
+    if len(needle) < 12:
+        return False
+    page = _HeadlineMetadata()
+    page.feed(document[:1_000_000])
+    for candidate in page.titles:
+        actual = compact(publisher_identity.display_headline({**row, "title": candidate}))
+        if actual == needle or (len(needle) >= MIN_PREFIX_LENGTH and needle in actual):
+            return True
+    return False
 
 
 def verified_full_headline(row: dict, document: str, source_url: str) -> str:
@@ -174,7 +228,8 @@ def cached_full_headline(article: dict, cached: dict) -> str:
 
 
 def publication_timestamp(row: dict) -> datetime | None:
-    value = str(row.get("pubDate") or row.get("pub_date") or "").strip()
+    value = str(row.get("_original_pub_date") or row.get("source_published_at")
+                or row.get("pubDate") or row.get("pub_date") or "").strip()
     try:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:

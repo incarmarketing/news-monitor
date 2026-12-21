@@ -83,6 +83,8 @@ EDITION_TOPIC_ACTIONS = {"fraud", "arrest", "sanction", "admission", "commission
 
 
 def run_briefing(articles: list[dict]) -> Path:
+    from report_preflight import check_daily_edition
+
     console.print("\n[cyan]분석 단계: 스코어링 / 카테고리화 / 유사 기사 묶기[/]")
     feedback_index = supabase_store.load_classification_feedback_index()
     supabase_store.apply_classification_feedback_to_articles(articles, feedback_index)
@@ -90,6 +92,7 @@ def run_briefing(articles: list[dict]) -> Path:
     clustered, metrics = analyzer.analyze(articles, top_n=config.TOP_N_FOR_BRIEFING)
     clustered = classification_normalizer.normalize_articles(clustered)
     clustered = [publisher_identity.normalize_article(article) for article in clustered]
+    clustered = check_daily_edition(clustered, report_window.current_window())
     metrics = classification_normalizer.recompute_metrics(metrics, clustered)
     assign_report_ids(clustered)
     yesterday = archiver.load_yesterday()
@@ -559,8 +562,10 @@ def build_html_report(
     yesterday: dict | None,
     window_override: dict | None = None,
     generated_at: datetime | None = None,
+    preserve_classification: bool = False,
 ) -> str:
-    clustered = classification_normalizer.normalize_articles(clustered)
+    if not preserve_classification:
+        clustered = classification_normalizer.normalize_articles(clustered)
     clustered = [publisher_identity.normalize_article(article) for article in clustered]
     metrics = classification_normalizer.recompute_metrics(metrics, clustered)
     ensure_report_ids(clustered)

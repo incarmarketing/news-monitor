@@ -259,7 +259,7 @@ def original_publish_date(article: dict) -> datetime | None:
         article["_original_url"] = final_url
 
     published = (
-        news_collector.parse_article_date_from_html(source_html)
+        news_collector.publisher_first_date(source_html)
         or news_collector.parse_korean_datetime_from_html(source_html)
     )
     if published:

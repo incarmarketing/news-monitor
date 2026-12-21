@@ -12,25 +12,25 @@
     "total_collected": 80,
     "total_after_cluster": 59,
     "by_category": {
-      "own": 0,
-      "regulation": 15,
-      "competitor": 3,
+      "own": 1,
+      "regulation": 14,
+      "competitor": 4,
       "industry": 40,
       "sponsorship": 0,
-      "other": 1
+      "other": 0
     },
     "by_tone": {
-      "positive": 0,
-      "caution": 11,
+      "positive": 1,
+      "caution": 10,
       "neutral": 48,
       "negative": 0,
       "exclude": 0
     },
     "own_negative": 0,
-    "own_total": 0,
+    "own_total": 1,
     "sponsorship_total": 0,
     "own_by_tone": {
-      "positive": 0,
+      "positive": 1,
       "caution": 0,
       "neutral": 0,
       "negative": 0
@@ -53,7 +53,7 @@
     ],
     "ai_fallback_reason": "gemini_circuit_open"
   },
-  "briefing": "## 최종 결론\n당사 직접 이슈보다 \"금주 한국은행 및 금융당국(금융위·금감원) 주요일정\" 등 업계 흐름이 중심입니다.\n\n## 핵심 이슈\n- [1] 금주 한국은행 및 금융당국(금융위·금감원) 주요일정: 조간, 금감원 공통) □ 금융감독원 ▲10:00 주례 임원회의(비공개) ※2025사업연도 회계법인 사업…\n- [3] “한 달 남았는데”...보험 판매수수료 분급제 앞두고…: 6일 국회 국민동의청원에 따르면 ‘전국 보험설계사 권익보호에 관한 청원’은 2일 공개된 뒤 하루 만에…\n\n## 지표 해석\n전체 수집 80건 중 분석 대상은 59건입니다. 당사 0건은 긍정 0, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 15건, 경쟁/업계 43건이며 전체 주의 11건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n금감원, 보험설계사, 내부통제, 보험",
+  "briefing": "## 최종 결론\n\"GA, ‘연말을 이웃과 더 따뜻하게’\"가 당사 우호 보도의 중심입니다. 직접 부정은 없습니다.\n\n## 핵심 이슈\n- [1] 금주 한국은행 및 금융당국(금융위·금감원) 주요일정: 조간, 금감원 공통) □ 금융감독원 ▲10:00 주례 임원회의(비공개) ※2025사업연도 회계법인 사업…\n- [3] “한 달 남았는데”...보험 판매수수료 분급제 앞두고…: 6일 국회 국민동의청원에 따르면 ‘전국 보험설계사 권익보호에 관한 청원’은 2일 공개된 뒤 하루 만에…\n\n## 지표 해석\n전체 수집 80건 중 분석 대상은 59건입니다. 당사 1건은 긍정 1, 주의 0, 중립 0, 부정 0건으로 나눕니다. 정책/규제 14건, 경쟁/업계 44건이며 전체 주의 10건과 부정 0건은 별도 관찰합니다.\n\n\n## 분석 키워드\n금감원, 보험설계사, 내부통제, 보험",
   "articles": [
     {
       "title": "금주 한국은행 및 금융당국(금융위·금감원) 주요일정",
@@ -120,26 +120,27 @@
       "pub_date": "Sun, 06 Dec 2026 15:00:00 GMT",
       "_report_id": 2,
       "_score": 14,
-      "_category": "other",
-      "_tone": "neutral",
+      "_category": "own",
+      "_tone": "positive",
       "_cluster_size": 1,
       "own_mentioned": true,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
+      "classification_provider": "rules:source-social-contribution-v1",
+      "classification_ruleset_version": "classification-contract-v11-source-social-2026-12-07-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "other",
-        "tone": "neutral",
+        "category": "own",
+        "tone": "positive",
         "own_mentioned": true,
         "negative_target": "none",
-        "reason": "",
-        "provider": "news_articles_cache",
+        "reason": "원문에서 당사가 기부·봉사·사회공헌 활동의 주체로 구체적으로 다뤄진 보도입니다.",
+        "provider": "rules:source-social-contribution-v1",
         "own_role": "secondary",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "“한 달 남았는데”...보험 판매수수료 분급제 앞두고 업계 ‘시끌’",
@@ -335,26 +336,27 @@
       "pub_date": "Sun, 06 Dec 2026 11:51:43 GMT",
       "_report_id": 7,
       "_score": 12,
-      "_category": "regulation",
-      "_tone": "caution",
+      "_category": "competitor",
+      "_tone": "neutral",
       "_cluster_size": 1,
       "own_mentioned": false,
-      "classification_provider": "",
-      "classification_ruleset_version": "classification-contract-v9-source-earnings-2026-11-30-r1:f37792747842",
+      "classification_provider": "news_articles_cache",
+      "classification_ruleset_version": "classification-contract-v10-source-credits-2026-12-07-r1:f37792747842",
       "classification_evidence": "",
       "_feedback_applied": false,
       "_ai_context": {
-        "category": "regulation",
-        "tone": "caution",
+        "category": "competitor",
+        "tone": "neutral",
         "own_mentioned": false,
         "negative_target": "none",
         "reason": "",
-        "provider": "",
+        "provider": "news_articles_cache",
         "own_role": "absent",
         "risk_event_type": "none",
         "alert_eligible": false
       },
-      "storage_policy": "standard"
+      "storage_policy": "standard",
+      "negative_target": "none"
     },
     {
       "title": "금융당국, 판매수수료 추가 규제방안··· GA업계, ‘전방위로 강력 대응’",
@@ -2592,5 +2594,6 @@
       },
       "storage_policy": "standard"
     }
-  ]
+  ],
+  "classification_basis": "stored"
 }
