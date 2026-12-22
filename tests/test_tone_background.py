@@ -151,6 +151,17 @@ class ToneBackgroundTests(unittest.TestCase):
                           "인카금융", "own", body=body)
         self.assertEqual((result["tone"], result["alert_eligible"]), ("neutral", False))
 
+    def test_column_citing_company_figures_as_risk_example_is_company_caution(self):
+        result = classify("[허정수칼럼] 보험회계 선진화의 이상과 엇나간 현실",
+                          "상장 GA 인카금융서비스의 선급비용은 2025년 말 6875억원으로 그해 매출의 67%에 달했다. "
+                          "2025년 한 해 매출이 23% 늘 때 선급비용은 44% 늘었고 2026년 6월 말에는 7815억원으로 반년 새 다시 940억원 늘었다.",
+                          "인카금융", "own")
+        self.assertEqual((result["category"], result["tone"], result["alert_eligible"]), ("own", "caution", False))
+        ranking = classify("[11월 GA 생보사 실적 M/S] 라이나생명…지에이코리아 10.8% 선두 유지",
+                           "인카금융서비스가 점유율 5.9%(약 1억 4,118만원)로 두 계단 하락해 5위로 밀린 반면, 에즈금융서비스는 5계단 급등했다.",
+                           "인카금융", "own")
+        self.assertNotEqual(ranking["tone"], "caution")
+
 
 if __name__ == "__main__":
     unittest.main()

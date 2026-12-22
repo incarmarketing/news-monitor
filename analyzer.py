@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-18-r88"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-22-r89"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1088,6 +1088,30 @@ def own_stock_move_tone(article: dict) -> str:
     return ""
 
 
+_OWN_FINANCIAL_RISK = re.compile(
+    r"선급\s*비용|대손|손실|부실|미수|환수|부채|연체|충당금|적자|손상|유동성|리스크|위험|우려|과열|부담|악화|급증|10배|폭증"
+)
+
+
+def own_financial_risk_citation(article: dict) -> str:
+    """A body/lead sentence that cites the company's own figures as a risk example (columns, analyses).
+
+    The company is not in the headline, so the story is not about it, but its numbers are used to
+    illustrate a risk (prepaid commissions, bad-debt jump). Returns the evidence sentence or "".
+    """
+    if contains_own_name(original_article_title(article)):
+        return ""
+    text = original_article_text(article) or str(article.get("description") or "")
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?다])\s+|\n+", text) if part.strip()]
+    for index, sentence in enumerate(sentences):
+        if not contains_own_name(sentence):
+            continue
+        window = " ".join(sentences[index:index + 2])
+        if re.search(r"\d", sentence) and _OWN_FINANCIAL_RISK.search(window) and not _IMPROVEMENT_PHRASE.search(window):
+            return sentence
+    return ""
+
+
 def apply_context_safety_guardrails(article: dict, context: dict | None = None) -> dict:
     """Apply non-negotiable company-risk rules after rules or AI classification."""
     result = normalized_ai_context(article, context)
@@ -1333,6 +1357,13 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
         result.update(category="own", tone=stock_tone, own_mentioned=True, negative_target="none",
                       provider="rules:own-stock-move-v1", evidence=original_article_title(article)[:500],
                       reason="당사 주가 상승 보도" if stock_tone == "positive" else "당사 주가 하락 보도")
+
+    citation = own_financial_risk_citation(article)
+    if (citation and result["category"] != "own" and result["tone"] != "negative"
+            and not article.get("_feedback_applied") and not quality_decision["alert_eligible"]):
+        result.update(category="own", tone="caution", own_mentioned=True, own_role="secondary",
+                      negative_target="none", provider="rules:own-financial-risk-citation-v1",
+                      evidence=citation[:500], reason="당사 재무 지표가 업계 위험 사례로 인용됐습니다.")
 
     capacity_evidence = deterministic_risk.security_capacity_evidence(article)
     if capacity_evidence and not deterministic_risk.classify(article).get("alert_eligible"):
