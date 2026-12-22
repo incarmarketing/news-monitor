@@ -62,6 +62,20 @@ test('indexed publisher URLs do not merge other publishers or article IDs, or dr
   assert.equal(row.tone,'부정');
 });
 
+test('two address forms of one publisher story are one article and keep the tone that was read', () => {
+  const title='[더밸류 브리핑] 오늘의 금융계 소식...인카금융서비스·팀네이버';
+  const read={title,link:'http://www.thevaluenews.co.kr/news/view.php?idx=204690',tone:'긍정',aiContext:{evidence:'성동구청에 성금 1000만원을 전달했다.'}};
+  const bare={title,link:'https://www.thevaluenews.co.kr/news/204690',tone:'중립',aiContext:{evidence:''}};
+  for (const rows of [[read,bare],[bare,read]]) {
+    const result=collapsePortalArticleAliases(rows);
+    assert.equal(result.length,1);
+    assert.equal(result[0].tone,'긍정');
+  }
+  assert.equal(collapsePortalArticleAliases([read,{...bare,link:bare.link+'1'}]).length,2);
+  const nocut='https://www.nocutnews.co.kr/news/6586657?utm_source=naver&utm_campaign=';
+  assert.equal(collapsePortalArticleAliases([{title,link:nocut+'1'},{title,link:nocut+'2'}]).length,1);
+});
+
 const headline = '"인카금융 3708명 위반해도 영업정지 피할 수 있나"…금융위 GA 과징금 개정안 논란';
 test('a registered feed copy follows its publisher even after a correction, but not if disputed', () => {
   const feed = { ...portal, title:'수정 전 제목', date:'2026-11-24' };

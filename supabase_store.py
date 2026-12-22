@@ -20,7 +20,7 @@ import article_body
 import publisher_identity
 from article_quality import is_feed_post, is_fragment_title
 from article_aliases import (alias_lookup_bounds, article_link_aliases, cached_full_headline, canonical_article_link,
-                             canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies,
+                             canonicalize_collected_article, collapse_portal_article_aliases, collapse_publisher_copies, has_story_text,
                              portal_alias_targets, publication_minute, publisher_story_id, TRUNCATED)
 
 load_dotenv()
@@ -1519,6 +1519,25 @@ def _registered_portal_parents(rows: list[dict]) -> list[dict]:
     return result
 
 
+def _inherit_reviewed_classification(updated: dict, raw: dict, original: dict) -> None:
+    if (original.get("stored_feedback") is True
+            or original.get("classification_ruleset_version") == analyzer.classification_ruleset_version()):
+        # A short RSS copy cannot replace a reviewed publisher classification.
+        for key in ARTICLE_COLUMNS:
+            if key in original and key not in {"article_hash", "title", "link", "source", "pub_date", "report_date", "discovered_at"}:
+                updated[key] = original[key]
+        raw.update(_category=original.get("category"), category=original.get("category"),
+                   _tone=original.get("tone"), tone=original.get("tone"))
+        if original.get("stored_context"):
+            raw["_ai_context"] = original["stored_context"]
+        if original.get("stored_feedback") is True:
+            raw["_feedback_applied"] = True
+            updated.update(_feedback_applied=True, _category=original.get("category"), _tone=original.get("tone"))
+        proof = original.get("stored_source_scope")
+        if proof and article_body.verified_source_evidence({**updated, "_source_evidence_scope": proof}):
+            raw["_source_evidence_scope"] = proof
+
+
 def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
     """Resolve both arrival orders without returning unrelated historical rows."""
     rows = [canonicalize_collected_article(row) for row in collapse_portal_article_aliases(rows)]
@@ -1566,8 +1585,17 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
                 stored = parent
                 aliases = article_link_aliases(row)
                 aliases.append({"articleHash": article_hash(row), "link": row["link"]})
+                # The headline alone cannot overrule a tone read from the text,
+                # but a new negative finding must still reach the alert path.
+                weaker = not has_story_text(row) and "negative" not in (row.get("tone"), row.get("_tone"))
                 row = {**row, "link": parent["link"], "articleAliases": aliases,
                        "article_hash": parent["article_hash"]}
+                if not TRUNCATED.search(parent.get("title") or "") and parent.get("title"):
+                    row["title"] = parent["title"]
+                if parent.get("stored_feedback") is True or weaker:
+                    raw = dict(row.get("raw") or {})
+                    _inherit_reviewed_classification(row, raw, parent)
+                    row["raw"] = raw
             if stored.get("source_published_at"):
                 stamp = stored["source_published_at"]
                 row = {**row, "pub_date": stamp, "_original_pub_date": stamp, "source_published_at": stamp}
@@ -1617,22 +1645,7 @@ def resolve_stored_article_aliases(rows: list[dict]) -> list[dict]:
                 updated["pub_date"] = original["pub_date"]
             if original.get("source_published_at"):
                 updated["_original_pub_date"] = updated["source_published_at"] = original["source_published_at"]
-            if (original.get("stored_feedback") is True
-                    or original.get("classification_ruleset_version") == analyzer.classification_ruleset_version()):
-                # A short RSS copy cannot replace a reviewed publisher classification.
-                for key in ARTICLE_COLUMNS:
-                    if key in original and key not in {"article_hash", "title", "link", "source", "pub_date", "report_date", "discovered_at"}:
-                        updated[key] = original[key]
-                raw.update(_category=original.get("category"), category=original.get("category"),
-                           _tone=original.get("tone"), tone=original.get("tone"))
-                if original.get("stored_context"):
-                    raw["_ai_context"] = original["stored_context"]
-                if original.get("stored_feedback") is True:
-                    raw["_feedback_applied"] = True
-                    updated.update(_feedback_applied=True, _category=original.get("category"), _tone=original.get("tone"))
-                proof = original.get("stored_source_scope")
-                if proof and article_body.verified_source_evidence({**updated, "_source_evidence_scope": proof}):
-                    raw["_source_evidence_scope"] = proof
+            _inherit_reviewed_classification(updated, raw, original)
             if original.get("discovered_at"):
                 updated["discovered_at"] = original["discovered_at"]
             updated["raw"] = raw

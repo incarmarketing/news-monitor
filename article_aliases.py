@@ -68,6 +68,18 @@ def publisher_story_id(link: str | None) -> str:
         match = re.fullmatch(r"/arti/(?:[\w-]+/)+(\d+)\.html", url.path)
         if match:
             return f"{host}:article:{match[1]}"
+    if host == "thevaluenews.co.kr":
+        # Naver carries view.php?idx=N, the publisher's own page is /news/N.
+        if url.path == "/news/view.php" and len(fields) == 1 and fields[0][0] == "idx":
+            number = fields[0][1]
+        else:
+            number = url.path.removeprefix("/news/").rstrip("/") if not fields else ""
+        if re.fullmatch(r"[0-9]{4,}", number):
+            return f"{host}:article:{number}"
+    if host == "nocutnews.co.kr" and not fields:
+        match = re.fullmatch(r"/news/(\d{5,})/?", url.path)
+        if match:
+            return f"{host}:article:{match[1]}"
     if host == "fntimes.com" and url.path == "/html/view.php" and len(fields) == 1:
         key, value = fields[0]
         if key == "ud" and re.fullmatch(r"[a-zA-Z0-9_]{14,60}", value):
@@ -115,12 +127,23 @@ def canonicalize_collected_article(row: dict) -> dict:
     return updated
 
 
+def has_story_text(item: dict) -> bool:
+    """A search copy often carries only its headline, so it cannot support a tone."""
+    raw = item.get("raw") or {}
+    compact = lambda value: "".join(c for c in str(value or "").casefold() if c.isalnum())
+    evidence = compact(item.get("classification_evidence") or raw.get("classification_evidence"))
+    if evidence and evidence not in compact(item.get("title")):
+        return True
+    text = compact(item.get("description") or raw.get("description") or item.get("summary"))
+    return len(text) > len(compact(item.get("title"))) + 20
+
+
 def _publisher_priority(item: dict) -> tuple:
     raw = item.get("raw") or {}
     reviewed = item.get("_feedback_applied") or item.get("stored_feedback") or raw.get("_feedback_applied")
     tone = item.get("_tone") or item.get("tone")
     return (bool(reviewed), tone == "negative", not publisher_identity.is_portal(item["link"]),
-            item["link"].startswith("https://"))
+            has_story_text(item), item["link"].startswith("https://"))
 
 
 def collapse_publisher_copies(rows: list[dict]) -> list[dict]:
@@ -301,6 +324,7 @@ def _entry(row: dict, index: int) -> dict | None:
         return None
     title = publisher_identity.display_headline(row)
     normalized = " ".join(unicodedata.normalize("NFKC", title).lower().split()).translate(TITLE_QUOTES)
+    normalized = re.sub(r"\s*·\s*", "·", normalized)
     if len(normalized) < 8:
         return None
     prefix = "".join(character for character in unicodedata.normalize("NFKC", TRUNCATED.sub("", title)).lower() if character.isalnum())

@@ -6,7 +6,7 @@ const LATE_PREFIX_LENGTH = 30;
 const LATE_WINDOW = 6 * 60 * 60000;
 const EDITION_MARKER = /[①-⑳]|\[\s*(?:속보|종합|단독)\s*\]/;
 const MONTHLY = /^\[\d{1,2}월 [^\]]{0,40}m\s*\/\s*s\]/;
-const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
+const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").replace(/\s*·\s*/g, "·").trim();
 const prefix = value => normalize(value.replace(TRUNCATED, "")).replace(/[^\p{L}\p{N}]/gu, "");
 
 function isArticleLink(value) {
@@ -46,12 +46,20 @@ function lateExtension(portal, original) {
 // Match a publication number only on its publisher's exact article path.
 export function indexedPublisherKey(link) {
   const match = /^https?:\/\/([a-zA-Z0-9.-]+)\/news\/articleView\.html\?idxno=([0-9]+)(?:#.*)?$/.exec(link);
-  return match ? match[1].toLowerCase() + ":" + match[2] : "";
+  if (match) return match[1].toLowerCase() + ":" + match[2];
+  // Naver carries view.php?idx=N, the publisher's own page is /news/N.
+  const value = /^https?:\/\/(?:www\.|m\.)?thevaluenews\.co\.kr\/news\/(?:view\.php\?idx=)?([0-9]{4,})(?:#.*)?$/i.exec(link);
+  if (value) return "thevaluenews.co.kr:" + value[1];
+  const nocut = /^https?:\/\/(?:www\.|m\.)?nocutnews\.co\.kr\/news\/([0-9]{5,})(?:\?utm_[^#]*)?(?:#.*)?$/i.exec(link);
+  return nocut ? "nocutnews.co.kr:" + nocut[1] : "";
 }
 
 function publisherPriority(row) {
   const reviewed = row._feedback_applied || row.raw?._feedback_applied;
-  return (reviewed ? 4 : 0) + (["negative", "부정"].includes(row.tone) ? 2 : 0)
+  // A search copy often carries only its headline, so it cannot support a tone.
+  const evidence = row.aiContext?.evidence;
+  const read = evidence && !prefix(row.title || "").includes(prefix(evidence));
+  return (reviewed ? 8 : 0) + (["negative", "부정"].includes(row.tone) ? 4 : 0) + (read ? 2 : 0)
     + (row.link.startsWith("https://") ? 1 : 0);
 }
 

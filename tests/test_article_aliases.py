@@ -164,6 +164,36 @@ class ArticleAliasTests(unittest.TestCase):
                       link.replace("articleView", "articleList")):
             self.assertEqual(len(collapse([secure, {**row, "link": other}])), 2)
 
+    def test_two_address_forms_of_one_publisher_story_are_one_article(self):
+        collapse = article_aliases.collapse_portal_article_aliases
+        read = {"title": "[더밸류 브리핑] 오늘의 금융계 소식...인카금융서비스·팀네이버", "source": "더밸류뉴스",
+                "link": "http://www.thevaluenews.co.kr/news/view.php?idx=204690", "pub_date": "2026-12-22T07:21:15Z",
+                "report_date": "2026-12-22", "category": "own", "tone": "positive",
+                "classification_evidence": "인카금융서비스가 성동구청에 성금 1000만원을 전달했다."}
+        bare = {**read, "title": "[더밸류 브리핑] 오늘의 금융계 소식...인카금융서비스· 팀네이버 - 더밸류뉴스",
+                "link": "https://www.thevaluenews.co.kr/news/204690", "tone": "neutral", "classification_evidence": ""}
+        for rows in ([read, bare], [bare, read]):
+            [one] = collapse(rows)
+            self.assertEqual((one["tone"], one["link"]), ("positive", read["link"]))
+        for other in ("https://www.thevaluenews.co.kr/news/204691", "https://www.thevaluenews.co.kr/news/",
+                      "http://www.thevaluenews.co.kr/news/view.php?idx=204690&page=2"):
+            self.assertEqual(len(collapse([read, {**bare, "link": other}])), 2, other)
+        nocut = "https://www.nocutnews.co.kr/news/6586657?utm_source=naver&utm_campaign="
+        self.assertEqual(len(collapse([{**read, "link": nocut + "1"}, {**read, "link": nocut + "2"}])), 1)
+
+        stored = {**read, "article_hash": "a" * 64,
+                  "classification_ruleset_version": analyzer.classification_ruleset_version()}
+        def resolve(row, parent=stored):
+            with patch.object(supabase_store, "is_enabled", return_value=True), \
+                    patch.object(supabase_store, "request", return_value=SimpleNamespace(json=lambda: [parent])):
+                [result] = supabase_store.resolve_stored_article_aliases([row])
+            return result
+        later = resolve(bare)
+        self.assertEqual((later["article_hash"], later["tone"], later["title"]), ("a" * 64, "positive", read["title"]))
+        # A copy that was read may correct a headline-only record, and a negative is never lost.
+        self.assertEqual(resolve(read, {**stored, **bare})["tone"], "positive")
+        self.assertEqual(resolve({**bare, "tone": "negative"})["tone"], "negative")
+
     def test_monthly_share_requires_exact_unique_edition_and_percentage(self):
         title = "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 독주 체제 굳혔다"
         original = {**ORIGINAL, "title": title, "pub_date": "2026-12-09T23:15:00Z"}
