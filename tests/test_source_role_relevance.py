@@ -209,7 +209,7 @@ class SourceRoleRelevanceTests(unittest.TestCase):
             ("[10월 GA 생보사 실적 M/S] GA 20개사 합산 판매실적 급감", "industry", "caution"),
             ("주요 GA 10월 평균 실적, 전월보다 15% 급감", "industry", "caution"),
             ("[상반기 공시] 대형 GA 12개사 평균 매출 32% 늘어", "industry", "neutral"),
-            ("[10월 GA 생보사 실적 M/S] 인카금융서비스, 2위로 하락", "own", "caution"),
+            ("[10월 GA 생보사 실적 M/S] 인카금융서비스, 2위로 하락", "own", "neutral"),
         ):
             with self.subTest(title=title):
                 ctx = analyzer.apply_context_safety_guardrails(dict(title=title))

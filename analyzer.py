@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v19-own-body-review-2026-12-22-r90"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v19-own-body-review-2026-12-22-r91"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -3701,7 +3701,15 @@ def _aggregate_ga_tone(title: str) -> str:
 
 
 def routine_ga_channel_performance_tone(article: dict) -> str:
-    """Attribute the reported change to Incar, not the winner of the table."""
+    """Attribute the reported change to Incar, not the winner of the table.
+
+    A lower rank at one insurer is a market statistic, not a company risk: neutral.
+    """
+    change = _own_rank_change(article)
+    return "neutral" if change == "down" else change
+
+
+def _own_rank_change(article: dict) -> str:
     title = deterministic_risk.strip_source_credits(article.get("title"))
     own = deterministic_risk.OWN_PATTERN.search(title)
     if not own:
@@ -3712,7 +3720,7 @@ def routine_ga_channel_performance_tone(article: dict) -> str:
     clause = re.split(r"[,·ㆍ…;|]|\.\.\.|\s+-\s+", clause, maxsplit=1)[0]
     clause = re.sub(r"""['"‘’“”]""", "", clause)
     if _OWN_RANK_DOWN.match(clause):
-        return "caution"
+        return "down"
     if _OWN_RANK_UP.match(clause) and not re.search(r"실패|못했|못해|내줘|내줬|탈락", clause):
         return "positive"
     return "neutral"
@@ -3726,7 +3734,7 @@ def routine_ga_channel_performance_category(article: dict) -> str:
         return "own"
     if not deterministic_risk.OWN_PATTERN.search(title) and insurance_scope.aggregate_ga_performance(title):
         return "industry"
-    if routine_ga_channel_performance_tone(article) != "neutral":
+    if _own_rank_change(article) != "neutral":
         return "own"
     # In a GA-by-carrier table, the first firm after the label is the agency.
     # The reverse carrier-by-GA table remains a carrier/industry statistic.

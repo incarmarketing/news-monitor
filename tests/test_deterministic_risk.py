@@ -533,7 +533,7 @@ class SourceAttributionReplayTests(unittest.TestCase):
     def test_rank_changes_belong_to_the_named_ga(self):
         prefix = "[10월 생보사 GA M/S] 푸본현대생명…"
         for headline, category, tone in [
-            ("서울법인금융센터 5계단 상승 1위, 인카금융서비스 7위로 급락", "own", "caution"),
+            ("서울법인금융센터 5계단 상승 1위, 인카금융서비스 7위로 급락", "own", "neutral"),
             ("타사 7위로 급락, 인카금융서비스 12.2% 선두 유지", "own", "positive"),
             ("인카금융서비스 11위, 타사 1위", "own", "neutral"),
             ("인카금융서비스…메트라이프생명 2위로, 라이나생명 7계단 상승", "own", "neutral"),
