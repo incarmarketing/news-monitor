@@ -1087,7 +1087,7 @@ def _body_review_priority(article: dict) -> int:
                     or re.search(r"(?<![A-Za-z])GA인카(?:금융(?:서비스)?)?(?![가-힣A-Za-z])", preview, re.I))
     if company_hint and (_ADVERSE_PRACTICE_PREVIEW.search(preview) or _OWN_BODY_PRIORITY.search(preview)):
         return 1
-    return 2
+    return 2 if should_enrich_article_body(article) else 3
 
 
 def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
@@ -1102,8 +1102,12 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
     if limit <= 0:
         return
     enriched = 0
+    # Company mentions without a risk word are read too, but after every risk candidate and only
+    # within a time budget, so a slow publisher cannot hold back an alert.
+    own_budget = float(os.getenv("ARTICLE_BODY_OWN_BUDGET_SECONDS", "45"))
+    own_started = None
     # Change only the limited fetch queue, never the feed/report order.
-    queue = sorted(articles, key=_body_review_priority) if len(articles) > limit else articles
+    queue = sorted(articles, key=_body_review_priority)
     for article in queue:
         if enriched >= limit:
             return
@@ -1111,7 +1115,14 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
         if (article.get("content") or article.get("body")) and (not revalidation or article_body.verified_body(article)):
             continue
         if not revalidation and not should_enrich_article_body(article):
-            continue
+            if not mentions_own_company(article) or is_feed_url(article.get("link", "")):
+                continue
+            own_started = own_started or time.monotonic()
+            if time.monotonic() - own_started > own_budget:
+                article["_body_status"] = "skipped_time_budget"
+                continue
+        # Replaced by "read" below once a verified body is stored.
+        article["_body_status"] = "unavailable"
         if revalidation:
             article.pop("body", None)
             article.pop("content", None)
@@ -1158,6 +1169,20 @@ def enrich_sensitive_article_bodies(articles: list[dict]) -> None:
         article["_body_scope"] = article_body.body_scope(body[:5000], extraction["method"], source_url)
         article.pop("_body_revalidation_required", None)
         article["_body_enriched"] = True
+        article["_body_status"] = "read"
+
+
+def mentions_own_company(article: dict) -> bool:
+    """The company is named in the preview, or its own search query returned the story.
+
+    A portal search hit for the company name means the name is in the article even when the
+    preview does not show it, which is exactly when the body has to be read.
+    """
+    preview = f"{article.get('title') or ''} {article.get('description') or ''}"
+    query = f"{article.get('keyword') or ''} {article.get('keyword_query') or ''}"
+    return bool(analyzer.deterministic_risk.OWN_PATTERN.search(preview)
+                or analyzer.deterministic_risk.OWN_PATTERN.search(query)
+                or article.get("keyword_category") == "own")
 
 
 def should_enrich_article_body(article: dict) -> bool:
@@ -1183,7 +1208,7 @@ def should_enrich_article_body(article: dict) -> bool:
         "\ubcf4\ud5d8\uc0ac\uae30|\uace0\uc758\\s*\uad50\ud1b5\uc0ac\uace0|\ubcf4\ud5d8\uae08|"
         "\ud3b8\ucde8|\ud5c8\uc704\\s*\uc785\uc6d0|\uae08\uac10\uc6d0|\uae08\uc735\uac10\ub3c5\uc6d0|"
         "\uc81c\uc7ac|\ucc98\ubd84|\ub4f1\ub85d\\s*\ucde8\uc18c|\uc5c5\ubb34\\s*\uc815\uc9c0|"
-        "\ub0b4\ubd80\ud1b5\uc81c|\uad00\ub9ac\\s*\uad6c\uba4d|\uacf5\ub8e1\\s*GA",
+        "\ub0b4\ubd80\ud1b5\uc81c|\uad00\ub9ac\\s*\uad6c\uba4d|\uacf5\ub8e1\\s*GA|유출|해킹|침해\\s*사고",
         text,
         re.I,
     )

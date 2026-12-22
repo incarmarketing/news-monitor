@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v18-stock-inspection-2026-12-22-r89"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v19-own-body-review-2026-12-22-r90"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -716,7 +716,10 @@ def apply_classification_contract(article: dict, context: dict) -> dict:
         signal = routine_company_signal(article)
         if (not signal and _market_title_subject(article)
                 and not contract["classification_decision_path"]["matched_rule_keys"]):
-            signal = ("neutral", source_headline(article), "시황 제목에 당사가 명시됐지만 당사의 등락 방향은 확인되지 않습니다.")
+            move = own_stock_move_tone(article)
+            signal = ((move, source_headline(article), "당사 주가 상승 보도" if move == "positive" else "당사 주가 하락 보도")
+                      if move else
+                      ("neutral", source_headline(article), "시황 제목에 당사가 명시됐지만 당사의 등락 방향은 확인되지 않습니다."))
         if signal:
             tone, evidence, reason = signal
             result.update(category="own", tone=tone, own_mentioned=True, negative_target="none",
@@ -1077,8 +1080,18 @@ def own_stock_move_tone(article: dict) -> str:
     # 임원·주주의 지분 변동 공시는 주가 등락이 아니다.
     if is_insider_holding_filing(title):
         return ""
-    for clause in re.split(r"…|⋯|\.{2,}|·|,|;|\|", title):
-        if not (deterministic_risk.OWN_PATTERN.search(clause) or re.search(r"(?<![가-힣])인카(?![가-힣])", clause)):
+    clauses = []
+    for segment in re.split(r"…|⋯|\.{2,}|,|;|\|", title):
+        parts = segment.split("·")
+        for index, part in enumerate(parts):
+            # "인카 4.39%·에이플러스 4.26% 상승세": the direction is written once, after the last name.
+            while (re.search(r"\d\s*%\s*$", part) and index + 1 < len(parts)
+                    and not (_STOCK_UP.search(part) or _STOCK_DOWN.search(part))):
+                index += 1
+                part += "·" + parts[index]
+            clauses.append(part)
+    for clause in clauses:
+        if not re.match(r"^[^·]*(?:인카금융|(?<![가-힣])인카(?![가-힣]))", clause):
             continue
         up, down = bool(_STOCK_UP.search(clause)), bool(_STOCK_DOWN.search(clause))
         if up != down:
@@ -1089,27 +1102,86 @@ def own_stock_move_tone(article: dict) -> str:
 
 
 _OWN_FINANCIAL_RISK = re.compile(
-    r"선급\s*비용|대손|손실|부실|미수|환수|부채|연체|충당금|적자|손상|유동성|리스크|위험|우려|과열|부담|악화|급증|10배|폭증"
+    r"선급\s*비용|대손|손상\s*차손|부실|미수금|환수|연체|충당금|대여금|징벌적|"
+    r"감사\s*(?:조직|인력)[^.]{0,14}(?:없|않|두지)"
 )
+_OWN_GOOD_FIGURE = re.compile(r"개선됐|개선되|최대\s*실적|1위|선두|상승했|줄었|감소했")
 
 
 def own_financial_risk_citation(article: dict) -> str:
     """A body/lead sentence that cites the company's own figures as a risk example (columns, analyses).
 
     The company is not in the headline, so the story is not about it, but its numbers are used to
-    illustrate a risk (prepaid commissions, bad-debt jump). Returns the evidence sentence or "".
+    illustrate a risk (prepaid commissions, bad-debt jump). The company, the figure and the risk item
+    must share one sentence: a sales figure next to an industry-wide worry is not a company risk.
     """
-    if contains_own_name(original_article_title(article)):
+    title = original_article_title(article)
+    if contains_own_name(title) or is_routine_ga_channel_performance_article(article):
         return ""
-    text = original_article_text(article) or str(article.get("description") or "")
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?다])\s+|\n+", text) if part.strip()]
-    for index, sentence in enumerate(sentences):
-        if not contains_own_name(sentence):
-            continue
-        window = " ".join(sentences[index:index + 2])
-        if re.search(r"\d", sentence) and _OWN_FINANCIAL_RISK.search(window) and not _IMPROVEMENT_PHRASE.search(window):
-            return sentence
+    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+    for source in (article, raw):
+        for key in ("description", "body", "content"):
+            for sentence in re.split(r"(?<=[.!?다])\s+|\n+", str(source.get(key) or "")):
+                if (contains_own_name(sentence) and re.search(r"\d", sentence)
+                        and _OWN_FINANCIAL_RISK.search(sentence)
+                        and not _OWN_GOOD_FIGURE.search(sentence) and not _IMPROVEMENT_PHRASE.search(sentence)):
+                    return sentence.strip()
     return ""
+
+
+_ADVERSE_TITLE = re.compile(
+    r"제재|과징금|과태료|위반|적발|사기|횡령|배임|유출|해킹|논란|의혹|피해|부실|불법|환수|징계|미흡|취약(?!\s*계층)|"
+    r"손실|편취|자작극|영업\s*정지|날리|휴지|질타|뭇매|호갱|소송|분쟁|구속|기소|허점|경고|주의보|하락|급락|적자")
+_OWN_GIVING = re.compile(
+    r"성금|기부(?!채납)|기탁|이웃\s*돕기|나눔(?!헬스)|봉사|사회\s*공헌|지역\s*사회\s*상생|장학금")
+_INVESTOR_BUYING = re.compile(
+    r"(?:운용|기관|펀드|투자자|피델리티|머스트).{0,30}(?:매수|사들|담았|주목|러브콜)|"
+    r"(?:매수|사들|주목|러브콜).{0,16}(?:운용|기관|펀드)")
+_GOOD_HEADLINE = re.compile(
+    r"['‘’\"“”]\s*(?:양호|우수|최우수)\s*['‘’\"“”]|(?:양호|우수|최우수)\s*등급|호평|공모전|최고상|"
+    r"(?:대상|최우수상|우수상|표창|금감원장상)\s*(?:수상|선정|\d관왕|$)")
+_BREACH_HEADLINE = re.compile(r"유출|해킹|침해\s*사고")
+_BREACH_NOT_INCIDENT = re.compile(
+    r"예방|방지|차단|막는|대비|보상|훈련|교육|캠페인|주문|우려부터|낮춘|미발생|사실무근|"
+    r"(?:유출|피해)\s*(?:사실|정황)?(?:은|이)?\s*(?:없|아니)")
+_COVERAGE_TITLE = re.compile(
+    r"보험|GA|설계사|수수료|금감원|금융감독원|금융위|금융당국|당국|금융|은행|증권|카드|펀드|예보|예금|대출|"
+    r"생명|화재|손보|생보|라이프|실손|연금|약관|K-?ICS|킥스|분급|1200|승환|모집|판매|배당|주가|금리|"
+    r"회계|감독|검사|규제|법안|개정|국회|국감|의원|계약\s*체결\s*비용|사업비|준비금|해약|FAQ|"
+    r"코리안리|현대해상|인슈어|CSM|민원|나이롱|합의금|환자|비급여|상품설명서", re.I)
+
+
+def reviewed_tone_correction(article: dict, category: str, tone: str, provider: str = "") -> tuple[str, str, str] | None:
+    """Headline-level corrections from the 2026-12-22 review of a month of edition stories.
+
+    Returns (category, tone, reason) or None. Never called for an alert or a manual decision.
+    """
+    title = source_headline(article)
+    adverse = bool(_ADVERSE_TITLE.search(title))
+    if contains_own_name(title) and not adverse:
+        text = title + " " + original_article_lead(article)
+        own_giving = any(contains_own_name(part) and _OWN_GIVING.search(part)
+                         for part in re.split(r"(?<=[.!?다])\s+|\n+|◆", text))
+        if tone != "positive" and own_giving:
+            return "own", "positive", "당사가 기부·나눔 활동의 주체로 다뤄진 보도입니다."
+        if tone != "positive" and _INVESTOR_BUYING.search(title) and not _STOCK_RISE_RISK_CAUSE.search(text):
+            return "own", "positive", "경영 개입 목적이 아닌 기관투자자의 당사 주식 매수 보도입니다."
+    if not contains_own_name(title) and category == "own" and tone in {"neutral", "positive"}:
+        lead = original_article_lead(article)
+        partner = re.search(r"(?:인카금융서비스|인카금융)(?:와|과)\s", lead)
+        if partner and re.search(r"협약|제휴|공동\s*개발|MOU", lead) and not re.match(r"^\W*인카", lead):
+            return "industry", "neutral", "당사는 다른 회사 기사의 협약 상대방으로만 언급됐습니다."
+    if category == "own":
+        return None
+    insurer = category == "competitor" or bool(_GA_SUBJECT.search(title)) or any(n in title for n in _INSURER_SUBJECTS)
+    if tone == "neutral" and insurer and _BREACH_HEADLINE.search(title) and not _BREACH_NOT_INCIDENT.search(title):
+        return category, "caution", "보험사·GA의 정보 유출 또는 침해사고 보도입니다."
+    if tone == "caution" and not adverse:
+        if _GOOD_HEADLINE.search(title):
+            return category, "neutral", "수상·우수 평가를 알리는 보도입니다."
+        if category != "competitor" and provider != "rules:insurance-headline" and not _COVERAGE_TITLE.search(title):
+            return category, "neutral", "제목이 보험·금융감독과 무관하고 본문에서만 관련 단어가 언급됐습니다."
+    return None
 
 
 def apply_context_safety_guardrails(article: dict, context: dict | None = None) -> dict:
@@ -1364,6 +1436,14 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
         result.update(category="own", tone="caution", own_mentioned=True, own_role="secondary",
                       negative_target="none", provider="rules:own-financial-risk-citation-v1",
                       evidence=citation[:500], reason="당사 재무 지표가 업계 위험 사례로 인용됐습니다.")
+
+    correction = (None if article.get("_feedback_applied") or result["tone"] == "negative"
+                  or quality_decision["alert_eligible"] or quality_decision["review_required"]
+                  else reviewed_tone_correction(article, result["category"], result["tone"], result.get("provider") or ""))
+    if correction:
+        category, tone, reason = correction
+        result.update(category=category, tone=tone, negative_target="none", reason=reason,
+                      provider="rules:reviewed-headline-v1", evidence=source_headline(article)[:500])
 
     capacity_evidence = deterministic_risk.security_capacity_evidence(article)
     if capacity_evidence and not deterministic_risk.classify(article).get("alert_eligible"):

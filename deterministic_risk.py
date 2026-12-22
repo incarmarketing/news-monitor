@@ -112,7 +112,7 @@ REVIEW_PATTERN = re.compile(
 PENDING_SANCTION_PATTERN = re.compile(
     r"(?:제재|행정\s*처분|징계)(?:\s*(?:여부|수위|수준|규모))?"
     r"(?:\s*(?:와|과|및|·)\s*(?:여부|수위|수준|규모))?(?:는|은|가|이|도)?\s*"
-    r"(?:아직\s*)?(?:미정|미확정|검토(?:\s*중)?|정해지지\s*않|결정되지\s*않|확정되지\s*않|"
+    r"(?:아직\s*)?(?:전운|미정|미확정|검토(?:\s*중)?|정해지지\s*않|결정되지\s*않|확정되지\s*않|"
     r"추후\s*(?:결정|확정|정해)|결정\s*전|확정\s*전)",
     re.I,
 )
@@ -787,7 +787,9 @@ def _event_context(sentence: str) -> str:
             return "closed"
     if PENDING_SANCTION_PATTERN.search(sentence):
         # 검사 착수·종료 뒤 제재 여부·수위가 정해지지 않은 단계는 주의(검토)이지 부정이 아니다.
-        if not re.search(r"적발|위반|사기|횡령|배임|허위|확인|불법|조작|혐의|피해", sentence):
+        # "피해 최소화 한목소리" asks for protection; it does not report harm done by the company.
+        if not re.search(r"적발|위반|사기|횡령|배임|허위|확인|불법|조작|혐의|피해",
+                         re.sub(r"피해\s*(?:최소화|방지|예방|구제)", " ", sentence)):
             return "pending"
     tail = sentence[own.end():]
     if own.start() > 15:
