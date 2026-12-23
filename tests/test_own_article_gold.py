@@ -64,6 +64,21 @@ class OwnArticleGoldTests(unittest.TestCase):
         real = classify("금감원, 인카금융서비스에 과태료 53억 부과", "금융위원회는 인카금융서비스에 과태료 53억원을 부과했다.")
         self.assertEqual((real["tone"], real["alert_eligible"]), ("negative", True))
 
+    def test_reading_the_body_does_not_change_the_tone_of_a_company_announcement(self):
+        # 2026-12-23: 같은 사내강사 보도자료 5건이 본문의 '1200%룰' 유무로 긍정·주의로 갈렸다.
+        policy = "이번 선발은 1200%룰 확대 적용과 판매수수료 개편에 대응하기 위한 것이다.\n금융당국의 내부통제 강화 요구도 커졌다."
+        own_check = "인카금융서비스는 완전판매와 유지율 등 영업지표를 체계적으로 점검하고 불완전판매 예방에 힘쓸 계획이다."
+        for item in GOLD:
+            if "사내강사" in item["description"] or "조직개편" in item["title"]:
+                body = item["description"] + "\n" + policy + "\n" + own_check
+                self.assertEqual(classify(item["title"], item["description"], body)["tone"], item["tone"], item["title"])
+
+    def test_body_that_names_a_company_risk_is_still_caution(self):
+        lead = "인카금융서비스가 신인 교육 과정을 개편했다."
+        for risk in ("금융감독원은 인카금융서비스의 내부통제가 미흡하다고 지적했다.",
+                     "인카금융서비스는 3분기 정착지원금으로 119억원을 지급했다."):
+            self.assertEqual(classify("인카금융서비스, 신인 교육 과정 개편", lead, lead + "\n" + risk)["tone"], "caution", risk)
+
 
 class OwnBodyCollectionTests(unittest.TestCase):
     BODY = "인카금융서비스의 대손상각비가 3분기 56억원으로 뛰었다. " * 8

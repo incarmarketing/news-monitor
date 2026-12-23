@@ -428,7 +428,7 @@ DIRECT_ALERT_RISK_EVENTS = {
     "reputational",
 }
 CONTEXT_RULES: list[dict] = []
-CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v19-own-body-review-2026-12-22-r91"
+CLASSIFICATION_RULESET_BASE_VERSION = "classification-contract-v19-own-body-review-2026-12-23-r92"
 
 
 def configure_context_rules(rows: list[dict] | None) -> None:
@@ -1151,6 +1151,26 @@ _COVERAGE_TITLE = re.compile(
     r"코리안리|현대해상|인슈어|CSM|민원|나이롱|합의금|환자|비급여|상품설명서", re.I)
 
 
+# One release is copied by many outlets with different excerpts. For these company
+# announcements the headline topic decides, not a word that a longer excerpt happens to hold.
+_OWN_TRAINING_NEWS = re.compile(r"사내\s*강사|(?:설계사|인재|내부|신인).{0,8}육성|전문성\s*강화")
+_OWN_PERSONNEL_NEWS = re.compile(
+    r"조직\s*(?:개편|재편|신설)|(?:영업|경영진|조직)\S{0,6}\s*(?:개편|재정비)|임원\s*(?:인사|재배치)|정기\s*인사|"
+    r"각자\s*대표|(?:부회장|사장|대표이?사?)\s*(?:승진|선임)|^\W*인사\W")
+
+
+def own_announcement_tone(article: dict, provider: str = "") -> tuple[str, str] | None:
+    title = source_headline(article)
+    if (not contains_own_name(title) or _ADVERSE_TITLE.search(title) or provider.startswith("rules:governance")
+            or re.search(r"숙제|과제|우려|부담|비판|갈등|경질|사임|해임", title) or _body_names_own_risk(article)):
+        return None
+    if _OWN_PERSONNEL_NEWS.search(title):
+        return "neutral", "당사의 조직개편·인사를 알리는 보도입니다."
+    if _OWN_TRAINING_NEWS.search(title):
+        return "positive", "당사의 설계사 교육·인재 육성을 알리는 보도입니다."
+    return None
+
+
 def reviewed_tone_correction(article: dict, category: str, tone: str, provider: str = "") -> tuple[str, str, str] | None:
     """Headline-level corrections from the 2026-12-22 review of a month of edition stories.
 
@@ -1166,6 +1186,9 @@ def reviewed_tone_correction(article: dict, category: str, tone: str, provider: 
             return "own", "positive", "당사가 기부·나눔 활동의 주체로 다뤄진 보도입니다."
         if tone != "positive" and _INVESTOR_BUYING.search(title) and not _STOCK_RISE_RISK_CAUSE.search(text):
             return "own", "positive", "경영 개입 목적이 아닌 기관투자자의 당사 주식 매수 보도입니다."
+        announcement = own_announcement_tone(article, provider) if category == "own" else None
+        if announcement and announcement[0] != tone and not own_giving:
+            return "own", *announcement
     if not contains_own_name(title) and category == "own" and tone in {"neutral", "positive"}:
         lead = original_article_lead(article)
         partner = re.search(r"(?:인카금융서비스|인카금융)(?:와|과)\s", lead)
@@ -1440,6 +1463,11 @@ def apply_context_safety_guardrails(article: dict, context: dict | None = None) 
     correction = (None if article.get("_feedback_applied") or result["tone"] == "negative"
                   or quality_decision["alert_eligible"] or quality_decision["review_required"]
                   else reviewed_tone_correction(article, result["category"], result["tone"], result.get("provider") or ""))
+    if (result["category"] == "own" and result["tone"] == "positive" and quality_decision["review_required"]
+            and not article.get("_feedback_applied")):
+        # An unclear risk word never makes a personnel notice good news; a caution is left as it is.
+        announcement = own_announcement_tone(article, result.get("provider") or "")
+        correction = ("own", *announcement) if announcement and announcement[0] == "neutral" else None
     if correction:
         category, tone, reason = correction
         result.update(category=category, tone=tone, negative_target="none", reason=reason,
@@ -3274,6 +3302,8 @@ def tone_view(article: dict) -> dict:
     title = str(article.get("title") or "")
     description = str(article.get("description") or "")
     strip_fee = fee_mention_is_background(title, description)
+    # A fee rule that appears only deep in the body is background as well.
+    strip_fee = strip_fee or not _FEE_TERM.search(title + " " + description)
     new_title = _tone_text(title, strip_fee)
     new_description = _tone_text(description, strip_fee)
     view = {**article, "title": new_title, "description": new_description}
@@ -3891,18 +3921,39 @@ def is_own_supervisory_sanction_article(article: dict) -> bool:
     return any(re.search(pattern, text, re.I | re.S) for pattern in patterns)
 
 
+_OWN_CAUTION_TERM = re.compile(
+    r"금감원|금융감독원|금융위원회|금융위|1200%|정착지원금|부당승환|불완전판매|점검|검사|주가|최저가|하락|목표가\s*하향|VI\s*발동", re.I)
+_REGULATOR = re.compile(r"금감원|금융감독원|금융위|금융당국|감독당국|국정감사|국감")
+_SUPERVISORY_ACTION = re.compile(r"점검|검사|지적|제재|조사|적발|미흡|위반|시정|개선\s*(?:요구|명령|계획)")
+_OWN_BODY_RISK = re.compile(
+    r"정착지원금|부당\s*승환|불완전\s*판매|(?:주가|주식).{0,30}(?:하락|급락|약세)|최저가|목표가\s*하향|VI\s*발동|소송|민원|논란")
+_RISK_PREVENTION = re.compile(r"예방|방지|근절|최소화|차단|줄이|낮추")
+
+
+def _body_names_own_risk(article: dict) -> bool:
+    """A body sentence that ties the company itself to supervision or a sales/market risk."""
+    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+    body = article.get("content") or article.get("body") or raw.get("content") or raw.get("body") or ""
+    for sentence in re.split(r"(?<=[.!?다])\s+|\n+", str(body)):
+        if not contains_own_name(sentence) or _RISK_PREVENTION.search(sentence):
+            continue
+        if _OWN_BODY_RISK.search(sentence) or (_REGULATOR.search(sentence) and _SUPERVISORY_ACTION.search(sentence)):
+            return True
+    return False
+
+
 def is_own_caution_article(article: dict) -> bool:
     """Own mention with market/supervisory context is caution, not negative."""
     if not is_own_article(article):
         return False
-    text = article_summary_text(article)
-    return bool(
-        re.search(
-            r"금감원|금융감독원|금융위원회|금융위|1200%|정착지원금|부당승환|불완전판매|점검|검사|주가|최저가|하락|목표가\s*하향|VI\s*발동",
-            text,
-            re.I,
-        )
-    )
+    title = source_headline(article)
+    if contains_own_name(title) and not _ADVERSE_TITLE.search(title):
+        # The company's own announcement: how much of the text was collected must not decide the
+        # tone, and "checking sales indicators" is its own work, not an inspection of the company.
+        raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+        preview = title + " " + str(article.get("description") or raw.get("description") or "")
+        return bool(_OWN_CAUTION_TERM.search(preview)) or _body_names_own_risk(article)
+    return bool(_OWN_CAUTION_TERM.search(article_summary_text(article)))
 
 
 def has_own_evidence(article: dict) -> bool:
