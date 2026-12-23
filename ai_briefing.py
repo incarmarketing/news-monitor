@@ -963,6 +963,80 @@ _COMPANY_LEAD = re.compile(r"""^(?:\[[^\]]+\]\s*)*["'“‘]?인카금융""")
 _EDITION_SERIES = re.compile(r"^\[([^]\n]{3,70}(?:M/S|점유율)[^]\n]{0,30})\]", re.I)
 
 
+_RELEASE_TOPICS = (re.compile(r"사내\s*강사|내부\s*육성|(?:설계사|인재).{0,10}육성|(?:설계사|사내)\s*교육\s*(?:체계\s*)?(?:강화|정비)"), analyzer._OWN_PERSONNEL_NEWS)
+_RELEASE_PLAIN = set("보험 손해 생명 금융 평균 내년 올해 지난 전년 인상 인하 상승 하락 증가 감소 최대 업계 가입 소비 기록 달라".split())
+_RELEASE_SERIES = re.compile(r"M/S|점유율|마스터즈|KLPGA", re.I)
+_RELEASE_WORD = re.compile(r"[가-힣A-Za-z0-9%]+")
+_RELEASE_COMMON = re.compile(r"인카금융|보험|설계사|대리점|서비스|밝혔|이번|위해|대한|통해|지난|관련|강화|예정")
+
+
+def _release_words(article: dict) -> set[str]:
+    raw = article.get("raw") if isinstance(article.get("raw"), dict) else {}
+    text = re.sub(r"<[^>]+>|&\w+;", " ", str(article.get("description") or raw.get("description") or ""))
+    words = {issue_events._JOSA.sub("", word.lower()) for word in _RELEASE_WORD.findall(text)}
+    return {word for word in words if len(word) >= 2 and not _RELEASE_COMMON.search(word)}
+
+
+def group_report_stories(articles: list[dict]) -> list[list[dict]]:
+    """Same-event groups, then join copies of one company release whose headlines were all rewritten.
+
+    Outlets change the headline but keep the opening paragraph, so for the company's own routine
+    news the opening paragraph and the announcement topic are compared too. Risk stories never join.
+    """
+    groups = issue_events.group_same_events(articles)
+    seeds = {id(article): issue_events.evidence(article) for article in articles}
+
+    def subjects(article: dict) -> set[str]:
+        """실손의료보험 and 실손보험료 are one subject: compare how the headline words begin."""
+        words = re.findall(r"[가-힣]{3,}", publisher_identity.display_headline(article))
+        return {word[:2] for word in words} - _RELEASE_PLAIN
+
+    def routine(article: dict) -> bool:
+        seed = seeds[id(article)]
+        return (edition_own(article) and "인카금융서비스" in seed["named"] and seed["timestamp"] is not None
+                and classification_normalizer.article_tone(article) not in {"negative", "caution"}
+                and not (seed["risk"] or seed["notice"] or seed["brand"] or seed["daily"] or seed["shares"]
+                         or seed["report_subject"] or _RELEASE_SERIES.search(article.get("title") or "")))
+
+    def announced_figure(a: dict, b: dict) -> bool:
+        """An industry release without a company name keeps its exact decimal rate ("9.2%")."""
+        first, second = seeds[id(a)], seeds[id(b)]
+        if (edition_own(a) or edition_own(b) or first["named"] or second["named"] or first["daily"] or second["daily"]
+                or any(_RELEASE_SERIES.search(article.get("title") or "") for article in (a, b))
+                or first["timestamp"] is None or second["timestamp"] is None
+                or abs(first["timestamp"] - second["timestamp"]) > issue_events.DAY):
+            return False
+        rates = [set(re.findall(r"\d+\.\d+%", publisher_identity.display_headline(article))) for article in (a, b)]
+        return bool(rates[0] & rates[1]) and bool(subjects(a) & subjects(b))
+
+    def copies(a: dict, b: dict) -> bool:
+        first, second = seeds[id(a)], seeds[id(b)]
+        if abs(first["timestamp"] - second["timestamp"]) > 2 * issue_events.DAY:
+            return False
+        if first["facts"] and second["facts"] and not first["facts"] & second["facts"]:
+            return False
+        titles = publisher_identity.display_headline(a), publisher_identity.display_headline(b)
+        if any(all(topic.search(title) for title in titles) for topic in _RELEASE_TOPICS):
+            return True
+        words = _release_words(a), _release_words(b)
+        shared = len(words[0] & words[1])
+        return shared >= 6 and shared >= 0.4 * min(map(len, words))
+
+    merged: list[list[dict]] = []
+    for group in groups:
+        hosts = [host for host in merged if any(
+            announced_figure(a, b) or (routine(a) and routine(b) and copies(a, b)) for a in host for b in group)]
+        if not hosts:
+            merged.append(list(group))
+            continue
+        for extra in hosts[1:]:
+            hosts[0].extend(extra)
+            merged.remove(extra)
+        hosts[0].extend(group)
+    order = {id(article): index for index, article in enumerate(articles)}
+    return [sorted(group, key=lambda article: order[id(article)]) for group in merged]
+
+
 def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tuple[list[dict], list[dict]]:
     """Pick direct company stories first; keep remaining eligible originals in the report."""
     ensure_report_ids(clustered)
@@ -1011,7 +1085,7 @@ def edition_stories(clustered: list[dict], sections: dict, limit: int = 4) -> tu
 
     # One report rewritten by several outlets is one story: the best-ranked copy represents it and
     # the other outlets are listed under it instead of taking further priority slots.
-    leads = {id(group[0]): group[1:] for group in issue_events.group_same_events([row[0] for row in ordered])}
+    leads = {id(group[0]): group[1:] for group in group_report_stories([row[0] for row in ordered])}
     picked, further = [], []
     for article, title, own in ordered:
         if id(article) not in leads:

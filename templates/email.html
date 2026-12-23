@@ -103,7 +103,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
   </li>{% endmacro %}
   <div class="cols">
     <div class="stories">
-      {% if own %}<section class="sec"><h2 class="own">당사 보도<span>{{ own|length }}건</span><small class="report-only">원문·논조 확인</small></h2>
+      {% if own %}<section class="sec"><h2 class="own">당사 보도<span>{{ own|length + own|sum(attribute="extra") }}건</span><small class="report-only">원문·논조 확인</small></h2>
         <ol>{% for a in own %}{{ story(a) }}{% endfor %}</ol></section>{% endif %}
       {% if check or not own %}<section class="sec"><h2 class="chk">확인 필요 기사<span>{{ check|length }}건</span><small class="report-only">당사 외 보도 · 중요도순</small></h2>
         {% if check %}<ol>{% for a in check %}{{ story(a) }}{% endfor %}</ol>{% else %}<p class="empty">확인이 필요한 기사가 없습니다.</p>{% endif %}</section>{% endif %}

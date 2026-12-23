@@ -104,5 +104,47 @@ class EditionGroupingTests(unittest.TestCase):
         self.assertIsNone(re.search(r"data-cover", nested))
 
 
+class ReportReleaseGroupTests(unittest.TestCase):
+    """2026-12-23 18시: 같은 사내강사 보도자료 8건이 당사 보도를 채웠다."""
+
+    LEAD = "제5기 사내강사 공개 선발에 나섰다. 25명 안팎을 선발할 이번 모집에는 현직 설계사와 관리자 등 정원의 4배가 넘는 지원자가 몰렸다."
+
+    def row(self, number, title, lead="", tone="positive", category="own"):
+        return {"title": title, "source": f"매체{number}", "link": f"https://e{number}.invalid/a", "description": lead,
+                "pub_date": "2026-12-23T09:00:00+09:00", "category": category, "tone": tone,
+                "_category": category, "_tone": tone}
+
+    def groups(self, *rows):
+        return [[item["source"] for item in group] for group in ai_briefing.group_report_stories(list(rows))]
+
+    def test_rewritten_headlines_of_one_company_release_are_one_story(self):
+        titles = ["인카금융서비스, 수수료 개편 앞두고 설계사 교육 강화…사내강사 공개 모집",
+                  "인카금융서비스, 제5기 사내강사 공개 선발… 설계사 전문성 강화",
+                  "인카금융서비스, 내부 인재로 GA 경쟁력 높인다…사내강사 육성",
+                  "[카드] 인카금융서비스,내부 육성 강화로 영업환경 변화 대응",
+                  "[기업경쟁력]인카금융서비스, 영업 경쟁력 ‘강화’…현장 노하우 표준화"]
+        self.assertEqual(len(self.groups(*(self.row(i, title, self.LEAD) for i, title in enumerate(titles)))), 1)
+
+    def test_a_company_risk_story_is_never_folded(self):
+        good = self.row(1, "인카금융서비스, 제5기 사내강사 공개 선발", self.LEAD)
+        for title, tone in (("인카금융서비스, 사내강사 수수료 환수 논란", "caution"),
+                            ("인카금융서비스, 사내강사 선발 과정 의혹", "positive"),
+                            ("인카금융서비스, 사내강사 제도 운영 현황", "negative")):
+            self.assertEqual(len(self.groups(good, self.row(2, title, self.LEAD, tone))), 2, title)
+
+    def test_different_company_news_and_series_stay_apart(self):
+        self.assertEqual(len(self.groups(
+            self.row(1, "인카금융서비스, 제5기 사내강사 공개 선발", self.LEAD),
+            self.row(2, "인카금융서비스, 마이데이터 자산관리 서비스 확대", "아이지넷과 데이터 기반 자산관리 서비스를 함께 만든다."),
+            self.row(3, "[11월 GA 생보사 실적 M/S] 교보생명…인카금융서비스 11.2% 선두", self.LEAD),
+            self.row(4, "[11월 GA 생보사 실적 M/S] 신한라이프…인카금융서비스 11.2% 선두", self.LEAD))), 4)
+
+    def test_an_industry_release_is_joined_by_its_exact_rate_and_subject(self):
+        rows = [self.row(1, "2027년 실손의료보험 평균 9.2% 인상…2~4세대 9%대", category="industry", tone="caution"),
+                self.row(2, "보험업계, 내년 실손보험료 9.2% 인상..가입자별 인상률 달라", category="industry", tone="caution"),
+                self.row(3, "자동차보험 손해율 9.2% 상승", category="industry", tone="caution"),
+                self.row(4, "실손보험료 7.8% 인상", category="industry", tone="caution")]
+        self.assertEqual(self.groups(*rows), [["매체1", "매체2"], ["매체3"], ["매체4"]])
+
 if __name__ == "__main__":
     unittest.main()
