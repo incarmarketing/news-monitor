@@ -503,9 +503,11 @@ jobs:
           REQUIRE_DASHBOARD_HISTORY: "true"
 
       - name: Persist run archive
-        if: needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        # A published edition is archived even when Telegram failed: the operator resend reads it from main.
+        # Only a confirmed delivery marks the slot as done.
+        if: always() && needs.deliver.result == 'success' && needs.build-and-send.outputs.should_run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: |
-          if [ "${{ needs.build-and-send.outputs.should_mark }}" = "true" ] && [ "${{ needs.build-and-send.outputs.notify }}" = "true" ]; then
+          if [ "${{ job.status }}" = "success" ] && [ "${{ needs.build-and-send.outputs.should_mark }}" = "true" ] && [ "${{ needs.build-and-send.outputs.notify }}" = "true" ]; then
             python schedule_guard.py mark "${{ needs.build-and-send.outputs.marker_path }}"
           fi
           git switch -C main

@@ -61,6 +61,24 @@ jobs:
       - name: Use only the selected edition from the current run
         if: inputs.marker != ''
         run: cp "$RUNNER_TEMP/briefing-state/data/daily/$EDITION.json" "data/daily/$EDITION.json"
+      - name: Restore an edition whose run stopped before archiving it
+        if: inputs.marker == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$RUNNER_TEMP/briefing-state"
+          if [[ ! -f "data/daily/$EDITION.json" ]]; then
+            for run in $(gh run list --workflow news-briefing.yml --branch main --limit 15 --json databaseId --jq '.[].databaseId'); do
+              rm -rf "$state"
+              gh run download "$run" --name briefing-state --dir "$state" 2>/dev/null || continue
+              if [[ -f "$state/data/daily/$EDITION.json" ]]; then
+                cp "$state/data/daily/$EDITION.json" "data/daily/$EDITION.json"
+                echo "Restored $EDITION from briefing run $run."
+                break
+              fi
+            done
+          fi
+          [[ -f "data/daily/$EDITION.json" ]] || { echo "::error::No generated report found for $EDITION."; exit 1; }
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
