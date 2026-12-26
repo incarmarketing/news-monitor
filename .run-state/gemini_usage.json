@@ -2,12 +2,12 @@
   "status": "success",
   "model": "gemini-2.5-flash",
   "purpose": "issue_summary",
-  "captured_at": "2026-12-25T23:01:11.824850+00:00",
+  "captured_at": "2026-12-26T04:01:01.577544+00:00",
   "model_version": "",
   "response_id": "",
   "usage": {
-    "prompt_token_count": 732,
-    "candidates_token_count": 41,
-    "total_token_count": 773
+    "prompt_token_count": 715,
+    "candidates_token_count": 39,
+    "total_token_count": 754
   }
 }
