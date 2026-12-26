@@ -1,6 +1,17 @@
 {
-  "generated_at": "2026-12-26T13:03:41.841406+09:00",
+  "generated_at": "2026-12-26T19:33:15.080338+09:00",
   "notifications": [
+    {
+      "id": 802,
+      "sent_at": "2026-12-26T10:31:45.211578+00:00",
+      "channel": "telegram",
+      "message_type": "daily_report",
+      "dedupe_key": "telegram:daily_report:언론 동향 2026-12-26 18",
+      "title": "언론 동향 2026-12-26 18",
+      "link_url": "https://incarmarketing.github.io/news-monitor/reports/daily/2026-12-26-18.html",
+      "status": "success",
+      "created_at": "2026-12-26T09:02:39.324382+00:00"
+    },
     {
       "id": 801,
       "sent_at": "2026-12-26T04:03:04.788725+00:00",
@@ -869,23 +880,22 @@
       "link_url": "https://incarmarketing.github.io/news-monitor/reports/daily/2026-12-04-13.html",
       "status": "success",
       "created_at": "2026-12-04T04:12:44.976523+00:00"
-    },
-    {
-      "id": 720,
-      "sent_at": "2026-12-03T23:17:11.756443+00:00",
-      "channel": "slack",
-      "message_type": "daily_report",
-      "dedupe_key": "slack:daily_report:언론 동향 2026-12-04 08",
-      "title": "언론 동향 2026-12-04 08",
-      "link_url": "https://incarmarketing.github.io/news-monitor/reports/daily/2026-12-04-08.html",
-      "status": "success",
-      "created_at": "2026-12-03T23:17:11.947658+00:00"
     }
   ],
   "watch_runs": [
     {
-      "run_key": "negative-watch-2026-12-26T12:53",
-      "scanned_at": "2026-12-26T03:53:26.061178+00:00",
+      "run_key": "negative-watch-2026-12-26T19:23",
+      "scanned_at": "2026-12-26T10:23:49.089659+00:00",
+      "status": "success",
+      "minutes_back": 12,
+      "scanned_count": 0,
+      "negative_count": 0,
+      "new_negative_count": 0,
+      "message": "no_new_negative_articles"
+    },
+    {
+      "run_key": "negative-watch-2026-12-26T19:13",
+      "scanned_at": "2026-12-26T10:13:29.960249+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -894,8 +904,18 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T12:43",
-      "scanned_at": "2026-12-26T03:43:27.433483+00:00",
+      "run_key": "negative-watch-2026-12-26T19:03",
+      "scanned_at": "2026-12-26T10:03:31.16055+00:00",
+      "status": "success",
+      "minutes_back": 12,
+      "scanned_count": 0,
+      "negative_count": 0,
+      "new_negative_count": 0,
+      "message": "no_new_negative_articles"
+    },
+    {
+      "run_key": "negative-watch-2026-12-26T18:53",
+      "scanned_at": "2026-12-26T09:53:26.272691+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -904,28 +924,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T12:33",
-      "scanned_at": "2026-12-26T03:33:38.71512+00:00",
-      "status": "success",
-      "minutes_back": 12,
-      "scanned_count": 0,
-      "negative_count": 0,
-      "new_negative_count": 0,
-      "message": "no_new_negative_articles"
-    },
-    {
-      "run_key": "negative-watch-2026-12-26T12:23",
-      "scanned_at": "2026-12-26T03:23:30.975949+00:00",
-      "status": "success",
-      "minutes_back": 12,
-      "scanned_count": 0,
-      "negative_count": 0,
-      "new_negative_count": 0,
-      "message": "no_new_negative_articles"
-    },
-    {
-      "run_key": "negative-watch-2026-12-26T12:13",
-      "scanned_at": "2026-12-26T03:13:30.380858+00:00",
+      "run_key": "negative-watch-2026-12-26T18:43",
+      "scanned_at": "2026-12-26T09:43:28.574868+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -934,8 +934,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T12:03",
-      "scanned_at": "2026-12-26T03:03:46.10815+00:00",
+      "run_key": "negative-watch-2026-12-26T18:33",
+      "scanned_at": "2026-12-26T09:33:48.948207+00:00",
       "status": "success",
       "minutes_back": 12,
       "scanned_count": 0,
@@ -944,18 +944,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T11:53",
-      "scanned_at": "2026-12-26T02:53:32.318195+00:00",
-      "status": "success",
-      "minutes_back": 12,
-      "scanned_count": 0,
-      "negative_count": 0,
-      "new_negative_count": 0,
-      "message": "no_new_negative_articles"
-    },
-    {
-      "run_key": "negative-watch-2026-12-26T11:43",
-      "scanned_at": "2026-12-26T02:43:29.607596+00:00",
+      "run_key": "negative-watch-2026-12-26T18:23",
+      "scanned_at": "2026-12-26T09:23:28.547132+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -964,8 +954,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T11:33",
-      "scanned_at": "2026-12-26T02:33:30.954108+00:00",
+      "run_key": "negative-watch-2026-12-26T18:13",
+      "scanned_at": "2026-12-26T09:13:32.529232+00:00",
       "status": "success",
       "minutes_back": 12,
       "scanned_count": 0,
@@ -974,8 +964,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T11:23",
-      "scanned_at": "2026-12-26T02:23:25.595153+00:00",
+      "run_key": "negative-watch-2026-12-26T18:03",
+      "scanned_at": "2026-12-26T09:03:26.864654+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -984,8 +974,18 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T11:13",
-      "scanned_at": "2026-12-26T02:13:30.390665+00:00",
+      "run_key": "negative-watch-2026-12-26T17:53",
+      "scanned_at": "2026-12-26T08:53:35.489249+00:00",
+      "status": "success",
+      "minutes_back": 12,
+      "scanned_count": 0,
+      "negative_count": 0,
+      "new_negative_count": 0,
+      "message": "no_new_negative_articles"
+    },
+    {
+      "run_key": "negative-watch-2026-12-26T17:43",
+      "scanned_at": "2026-12-26T08:43:28.771713+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -994,8 +994,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T11:03",
-      "scanned_at": "2026-12-26T02:03:38.723988+00:00",
+      "run_key": "negative-watch-2026-12-26T17:33",
+      "scanned_at": "2026-12-26T08:33:32.726882+00:00",
       "status": "success",
       "minutes_back": 12,
       "scanned_count": 0,
@@ -1004,18 +1004,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T10:53",
-      "scanned_at": "2026-12-26T01:53:35.826829+00:00",
-      "status": "success",
-      "minutes_back": 12,
-      "scanned_count": 0,
-      "negative_count": 0,
-      "new_negative_count": 0,
-      "message": "no_new_negative_articles"
-    },
-    {
-      "run_key": "negative-watch-2026-12-26T10:43",
-      "scanned_at": "2026-12-26T01:43:29.261387+00:00",
+      "run_key": "negative-watch-2026-12-26T17:23",
+      "scanned_at": "2026-12-26T08:23:27.039398+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -1024,8 +1014,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T10:33",
-      "scanned_at": "2026-12-26T01:33:32.790336+00:00",
+      "run_key": "negative-watch-2026-12-26T17:13",
+      "scanned_at": "2026-12-26T08:13:41.984768+00:00",
       "status": "success",
       "minutes_back": 12,
       "scanned_count": 0,
@@ -1034,8 +1024,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T10:23",
-      "scanned_at": "2026-12-26T01:23:24.60805+00:00",
+      "run_key": "negative-watch-2026-12-26T17:03",
+      "scanned_at": "2026-12-26T08:03:29.339556+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -1044,8 +1034,28 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T10:13",
-      "scanned_at": "2026-12-26T01:13:27.618244+00:00",
+      "run_key": "negative-watch-2026-12-26T16:53",
+      "scanned_at": "2026-12-26T07:53:44.752826+00:00",
+      "status": "success",
+      "minutes_back": 12,
+      "scanned_count": 0,
+      "negative_count": 0,
+      "new_negative_count": 0,
+      "message": "no_new_negative_articles"
+    },
+    {
+      "run_key": "negative-watch-2026-12-26T16:43",
+      "scanned_at": "2026-12-26T07:43:41.192454+00:00",
+      "status": "success",
+      "minutes_back": 12,
+      "scanned_count": 0,
+      "negative_count": 0,
+      "new_negative_count": 0,
+      "message": "no_new_negative_articles"
+    },
+    {
+      "run_key": "negative-watch-2026-12-26T16:33",
+      "scanned_at": "2026-12-26T07:33:29.947889+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -1054,8 +1064,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T10:03",
-      "scanned_at": "2026-12-26T01:03:30.839221+00:00",
+      "run_key": "negative-watch-2026-12-26T16:23",
+      "scanned_at": "2026-12-26T07:23:29.982219+00:00",
       "status": "success",
       "minutes_back": 12,
       "scanned_count": 0,
@@ -1064,18 +1074,8 @@
       "message": "no_new_negative_articles"
     },
     {
-      "run_key": "negative-watch-2026-12-26T09:53",
-      "scanned_at": "2026-12-26T00:53:27.89422+00:00",
-      "status": "success",
-      "minutes_back": 12,
-      "scanned_count": 0,
-      "negative_count": 0,
-      "new_negative_count": 0,
-      "message": "no_new_negative_articles"
-    },
-    {
-      "run_key": "negative-watch-2026-12-26T09:43",
-      "scanned_at": "2026-12-26T00:43:27.491926+00:00",
+      "run_key": "negative-watch-2026-12-26T16:13",
+      "scanned_at": "2026-12-26T07:13:29.666007+00:00",
       "status": "success",
       "minutes_back": 11,
       "scanned_count": 0,
@@ -1085,6 +1085,41 @@
     }
   ],
   "report_runs": [
+    {
+      "run_key": "2026-12-26-18",
+      "report_date": "2026-12-26",
+      "report_slot": "18",
+      "timestamp": "2026-12-26T09:00:45.920026+00:00",
+      "window_label": "당일 13:00~18:00",
+      "risk_level": "LOW",
+      "dashboard_metrics": {
+        "total_collected": 11,
+        "total_after_cluster": 11,
+        "own_negative": 0,
+        "own_total": 0,
+        "by_category": {
+          "own": 0,
+          "other": 0,
+          "industry": 6,
+          "competitor": 0,
+          "regulation": 5,
+          "sponsorship": 0
+        },
+        "by_tone": {
+          "caution": 4,
+          "exclude": 0,
+          "neutral": 7,
+          "negative": 0,
+          "positive": 0
+        },
+        "own_by_tone": {
+          "caution": 0,
+          "neutral": 0,
+          "negative": 0,
+          "positive": 0
+        }
+      }
+    },
     {
       "run_key": "2026-12-26-13",
       "report_date": "2026-12-26",
@@ -18549,44 +18584,21 @@
           "positive": 0
         }
       }
-    },
-    {
-      "run_key": "2026-07-13-08",
-      "report_date": "2026-07-13",
-      "report_slot": "08",
-      "timestamp": "2026-07-12T23:06:23.397675+00:00",
-      "window_label": "전일 18:00~당일 08:00",
-      "risk_level": "MEDIUM",
-      "dashboard_metrics": {
-        "total_collected": 89,
-        "total_after_cluster": 49,
-        "own_negative": 1,
-        "own_total": 4,
-        "by_category": {
-          "own": 2,
-          "other": 0,
-          "industry": 30,
-          "competitor": 3,
-          "regulation": 14,
-          "sponsorship": 0
-        },
-        "by_tone": {
-          "caution": 10,
-          "exclude": 0,
-          "neutral": 37,
-          "negative": 1,
-          "positive": 1
-        },
-        "own_by_tone": {
-          "caution": 0,
-          "neutral": 0,
-          "negative": 1,
-          "positive": 1
-        }
-      }
     }
   ],
   "job_runs": [
+    {
+      "run_key": "daily_report:2026-12-26:18:generated",
+      "job_type": "daily_report",
+      "report_date": "2026-12-26",
+      "report_slot": "18",
+      "workflow": "AI News Briefing",
+      "status": "success",
+      "finished_at": "2026-12-26T09:01:15.481896+00:00",
+      "last_seen_at": "2026-12-26T09:01:15.481896+00:00",
+      "created_at": "2026-12-26T09:01:15.597369+00:00",
+      "updated_at": "2026-12-26T09:01:15.597369+00:00"
+    },
     {
       "run_key": "daily_report:2026-12-26:13:generated",
       "job_type": "daily_report",
@@ -20974,21 +20986,73 @@
       "last_seen_at": "2026-10-21T23:10:23.702584+00:00",
       "created_at": "2026-10-21T23:10:24.0889+00:00",
       "updated_at": "2026-10-21T23:10:24.0889+00:00"
-    },
-    {
-      "run_key": "daily_report:2026-10-21:18:generated",
-      "job_type": "daily_report",
-      "report_date": "2026-10-21",
-      "report_slot": "18",
-      "workflow": "AI News Briefing",
-      "status": "success",
-      "finished_at": "2026-10-21T09:11:49.732712+00:00",
-      "last_seen_at": "2026-10-21T09:11:49.732712+00:00",
-      "created_at": "2026-10-21T09:11:49.89837+00:00",
-      "updated_at": "2026-10-21T09:11:49.89837+00:00"
     }
   ],
   "articles": [
+    {
+      "id": "6bb797c71ae7c8f01f8873cf32f7902a18cfe33d3c1d5bfc41bf444ce43b488d",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "금감원, 보험사 '분쟁 민원 관리' 현장점검…KB·DB손보 첫 타자 - 매일경제 마켓",
+      "link": "https://stock.mk.co.kr/news/view/1156585",
+      "source": "매일경제 마켓",
+      "keyword": "보험사",
+      "summary": "보험사 관련 정책·규제 흐름 기사로, 적용 대상과 영업 영향 여부를 확인합니다.",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T02:48:13+00:00",
+      "score": 19,
+      "category": "regulation",
+      "category_label": "규제/정책",
+      "tone": "caution",
+      "tone_label": "주의",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "61c6275425360a3eb4df13ae4f12e954783c3378734457137cc56116e7ccb058",
+          "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFB2bldTWlNUR2psT0h5cE1uNkRQLURnVnhic3djb2loQlUwS3VfaHdIZnF5LWQyVnpPTXhTUERMcUREeWZuUVdWaUJ0THZNRm9QbHc?oc=5"
+        }
+      ]
+    },
+    {
+      "id": "0bffd6cd5899f553d40f8a5f7845c783c04473e9d9a11926f968cecd774be5bb",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "삼성생명·현대해상, 보험업법 위반으로 금융당국 제재",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111130",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "전체 금전적 제재 규모",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T07:08:00+00:00",
+      "score": 16,
+      "category": "regulation",
+      "category_label": "규제/정책",
+      "tone": "caution",
+      "tone_label": "주의",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "88793e4310ef2663af1c4cd8900c5b001c9c419db7857f4d8c9bb5f1dbd1a820",
+          "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFA3T0I2TjBGUURXVU1wcnNLSTY2SkxGamswS2hubHRMZVlBMHFGZVJWSU4wYUpIT3gtNjF2eGdoZ0FsYVg2UFp2OEgyb1duT0dKaC1pRjlwckpMdzBTTXRBMjFmVUFtdGlz?oc=5"
+        },
+        {
+          "articleHash": "e343c2cd30217a3abeccaab214b6f83267e791aecaaafd7f24bf7b014ad6945d",
+          "link": "http://www.fins.co.kr/news/articleView.html?idxno=111130"
+        }
+      ]
+    },
     {
       "id": "13badd23a398db284c72b17ed990107e30bfbb0f07c0061e0bb553366624cfed",
       "date": "2026-12-26",
@@ -21061,6 +21125,30 @@
       "category_label": "규제/정책",
       "tone": "neutral",
       "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new"
+    },
+    {
+      "id": "ad28099d46a95666cd3bbd91eb0ebd7095198b62c46567e83e541bd615f4c444",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "“보험 설계사 바뀌더니 신경을 안쓰네요”…수수료 바꾸면 ‘고아계약...",
+      "link": "https://www.mk.co.kr/article/12243213",
+      "source": "매일경제",
+      "keyword": "보험설계사",
+      "summary": "가입할 때 몰아주던 수수료…나눠서 지급 보험설계사는 보험계약을 체결하면 판매수수료를 받는다 그동안 수수료 상당 부분이 계약 초기에 집중되면서 설계사가 기존 계약을 관리하기보다 새로운 계약을 체결하는 데 GA 정착지원금과 설계사 조직 경쟁 흐름을 다룬 판매채널 관찰 기사입니다",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T08:02:45+00:00",
+      "score": 12,
+      "category": "regulation",
+      "category_label": "규제/정책",
+      "tone": "caution",
+      "tone_label": "주의",
       "own_mentioned": false,
       "negative_target": "none",
       "classification_reason": "",
@@ -21174,6 +21262,36 @@
       "classification_reason": "",
       "cluster_size": 1,
       "status": "new"
+    },
+    {
+      "id": "1d1d5a689c584bca08b63a03868045226f562ff4e857a572bf937ae34f617857",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "우리 집 댕댕이도 나이 들면 보험 가입이 어려울까",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111128",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T06:10:00+00:00",
+      "score": 8,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "33461a2dfaebf796619cd1a5f0390007189588f879b191b2a621b5e71fe70c4c",
+          "link": "http://www.fins.co.kr/news/articleView.html?idxno=111128"
+        }
+      ]
     },
     {
       "id": "2c2019fff0a6bcf3a26a041716b9c7462962b8f28c77c750c2e2b1e6cd583361",
@@ -21367,6 +21485,30 @@
       "category_label": "규제/정책",
       "tone": "caution",
       "tone_label": "주의",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new"
+    },
+    {
+      "id": "7263460a0b0a9de5bc76ec584c9faf2e464ee23eb7c93c86bba7cb658103cd26",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "李, '지방이전' 입사 포기에…\"6명 대거 포기 아니라 나머지가 대거 출...",
+      "link": "https://news.tvchosun.com/site/data/html_dir/2026/12/26/2026122690081.html",
+      "source": "TV조선",
+      "keyword": "금융감독원",
+      "summary": "금융감독원 관련 정책·규제 흐름 기사로, 적용 대상과 영업 영향 여부를 확인합니다.",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T08:35:28+00:00",
+      "score": 8,
+      "category": "regulation",
+      "category_label": "규제/정책",
+      "tone": "neutral",
+      "tone_label": "중립",
       "own_mentioned": false,
       "negative_target": "none",
       "classification_reason": "",
@@ -21650,6 +21792,36 @@
       "status": "new"
     },
     {
+      "id": "d1f5bf6d96f58f2ad6bd0467c8c3471901f3d7711172d0776f6553e3da1caa2f",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "[별별 보험의 세계] 외계인에 납치돼도 보험금 받는다?",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111127",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "외계인에게 납치되는 사고도 보험으로 대비할 수 있을까 공상과학 영화에서나 등장할 법한 이야기지만 실제 미국에서는 외계인 납치보험이라는 이름의 상품이 수천 건 판매됐다 보장금액도 무려 1000만달러다",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T05:11:00+00:00",
+      "score": 8,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "ab9d6a7cd361b56987849f9b573e9847a823152c2329dc320865ac27960b11ad",
+          "link": "http://www.fins.co.kr/news/articleView.html?idxno=111127"
+        }
+      ]
+    },
+    {
       "id": "d260fa29caa1a983745b7598bb770045e4b2e6908dd6a2f1f8f57daa0e4f0dcb",
       "date": "2026-12-26",
       "window": "전일 18:00~당일 08:00",
@@ -21742,6 +21914,30 @@
       "own_mentioned": false,
       "negative_target": "none",
       "classification_reason": "제목이 보험·금융감독과 무관하고 본문에서만 관련 단어가 언급됐습니다.",
+      "cluster_size": 1,
+      "status": "new"
+    },
+    {
+      "id": "e2cc629e8e4149b5bed7d615ea9b449918817b87c00373a17eccfada80eea4bb",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "이번주 국내 주요 금융일정(12.28~1.1)",
+      "link": "https://www.newspim.com/news/view/20261224001029",
+      "source": "뉴스핌",
+      "keyword": "보험대리점",
+      "summary": "법인보험대리점(GA) 내부통제 실태 평가 결과(2025년 기준) 및 소비자 유의사항(12시) 권민수 한국은행 부총재, 금융위원회 참석(10시) 한국은행, 2026년 11월중 거주자외화예금 동향(12시) 12월 29일(화) 이억원",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T08:00:00+00:00",
+      "score": 8,
+      "category": "regulation",
+      "category_label": "규제/정책",
+      "tone": "caution",
+      "tone_label": "주의",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
       "cluster_size": 1,
       "status": "new"
     },
@@ -22328,6 +22524,70 @@
       "status": "new"
     },
     {
+      "id": "a19a01a108943c835ca57a0d2ff5865d186ca19211f0d0cd6046927a70580fe6",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "동양생명, '2026년 1사1교 금융교육' 성료",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111126",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "동양생명이 1사1교 금융교육을 진행한 것은",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T04:38:00+00:00",
+      "score": 4,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "196f80ed9ffc75062e1a2693a47b67d67c2aa3d7ade14158b14cb70469abee5f",
+          "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBLbFM0cEdDM2VyNnBORHhhZkIzT05BRlpaTExDUkw3YUNuRzZ0XzVVSEdIc2w4RFpZb3JaN0hhczI2X19pMmtvcUVVM0JhSzNyTHZPMk40VXQ0T1ZQTjY3VnRNX0hRdi1q?oc=5"
+        }
+      ]
+    },
+    {
+      "id": "a605ba2c7c72207205fc37ea2d54ae7616dcc4b11261484853d787e3a6eaddef",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "'실손24 대국민 홍보영상 공모전' 10개 수상작 선정",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111125",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "실손24 전산화 이후에도 팩스 청구가 병행되는 현장 불편과 제도 안착 과제를 다룬 기사입니다",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T04:33:00+00:00",
+      "score": 4,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "85b0d98938a6c6a68c94eed1a0573d3c5431f598330ec9a1f1d8379827097b9f",
+          "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9pT1N3a1Fkc2ZEQ3dKRDlVaF9Xd05YWlY4NzZJTjBCTExBLTZCQmFLTm1WMTFjWGJMNjhmSlFyT1ZmaFBIdXR1WXBycHlmNldab3ZpS0YzU0xQR1JvQjFQVEVsazdnWlBM?oc=5"
+        },
+        {
+          "articleHash": "8aaf8664c0d91e01760a6521ef76914f335ec406139f11118abdc47424869c28",
+          "link": "http://www.fins.co.kr/news/articleView.html?idxno=111125"
+        }
+      ]
+    },
+    {
       "id": "a87a654ccd40efdf501121d0886a21dcde28c35c04b5f6716c5ca763732af25a",
       "date": "2026-12-26",
       "window": "official regulator releases archive (45 days)",
@@ -22350,6 +22610,40 @@
       "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
       "cluster_size": 1,
       "status": "new"
+    },
+    {
+      "id": "b6baa90f13d5c349a86fae17f2d1131c05f5d599e5a384743bf6c8164ff78e5b",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "롯데손보, '금융권 장애인 고용 JOB아라 아이디어 챌린지' 최우수상",
+      "link": "https://www.fins.co.kr/news/articleView.html?idxno=111124",
+      "source": "보험매일",
+      "keyword": "보험",
+      "summary": "보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T04:27:00+00:00",
+      "score": 4,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
+      "cluster_size": 1,
+      "status": "new",
+      "articleAliases": [
+        {
+          "articleHash": "12a80f2da8e3b4c56fa113a1ddf7de475c050e570a3ac07163c559d0fcd422de",
+          "link": "http://www.fins.co.kr/news/articleView.html?idxno=111124"
+        },
+        {
+          "articleHash": "534d42964ae5eb4b5018ea3e6ee6818f10305aab3f94d26f278663d70eec8dca",
+          "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5VcFplR0w0MGZsWk0xaXJHd3RvY09hdkVJT2lTd2k4NFhINmVKMlZpZTRSdGthRzA0UVlGV0wzWkFkMEhCY1ZWUnFkdWJ0cGE0Ql9QMVIwU05vdWlnSkdhRkhQMjI1WGww?oc=5"
+        }
+      ]
     },
     {
       "id": "b9e5202c5bfa5ebd0631092b0c03afb507c537443a9bb3d27f559504ad12bd4f",
@@ -22436,6 +22730,30 @@
       "summary": "생명보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
       "discovered_at": "2026-12-26T04:00:44.229572+00:00",
       "pub_date": "2026-12-26T00:30:00+00:00",
+      "score": 4,
+      "category": "industry",
+      "category_label": "업계 동향",
+      "tone": "neutral",
+      "tone_label": "중립",
+      "own_mentioned": false,
+      "negative_target": "none",
+      "classification_reason": "",
+      "cluster_size": 1,
+      "status": "new"
+    },
+    {
+      "id": "ea0ff5080ded14d347f1ee8394e67b964f1708a936230ab81c3299a52cff1c75",
+      "date": "2026-12-26",
+      "window": "당일 13:00~18:00",
+      "slot": "18",
+      "risk": "LOW",
+      "title": "'해피 산타걸' 김연정 치어리더, 행복한 크리스마스 되세요 [치얼UP영상...",
+      "link": "https://www.mydaily.co.kr/page/view/2026122413062913340",
+      "source": "마이데일리",
+      "keyword": "손해보험",
+      "summary": "OK저축은행 김연정 치어리더가 16일 부산 강서실내체육관에서 열린 'HK흥국금융 2026-2027 V-리그' 남자부, OK저축은행과 KB손해보험의 경기에서 응원하고 있다 2007년 데뷔한 김연정 치어리더는 대한민국 4대",
+      "discovered_at": "2026-12-26T09:00:45.714156+00:00",
+      "pub_date": "2026-12-26T07:00:00+00:00",
       "score": 4,
       "category": "industry",
       "category_label": "업계 동향",
@@ -59150,295 +59468,9 @@
           "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFA1dWY0Nk9jallsS1hiVG1SdV9lM0xwWkEwMHh0a1F3MnRuV2lKTXZONU1HZHJlSnUwZTdOM1REczBUOWE2VGEySTFVOFZCY0R1TGsyZG5WSzdZTC1wM3dhVU1GN1VQYTE2VUFzcnVzMA?oc=5"
         }
       ]
-    },
-    {
-      "id": "732834fc1cbdc82c32ee3073f1505a803d29ff794241490d113e1a93d756969f",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "ABL생명, 1000억 원 후순위채 확정…기본자본 해법은",
-      "link": "https://www.fins.co.kr/news/articleView.html?idxno=110964",
-      "source": "보험매일",
-      "keyword": "보험업계",
-      "summary": "보험업계 관계자는 \"ABL생명의 자본관리 성과는 후순위채 발행 규모보다 수익성 회복과 요구자본 관리, 경과조치 의존도 축소 여부에 따라 평가될 것\"이라고 전망했다 AI가 작성한 인포그래픽",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T22:54:00+00:00",
-      "score": 11,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new",
-      "articleAliases": [
-        {
-          "articleHash": "c8a027d7a98328c9f147f2b6b4f4cf09fe1dfddd4b4568c4e8e4ce6e34355adf",
-          "link": "http://www.fins.co.kr/news/articleView.html?idxno=110964"
-        }
-      ]
-    },
-    {
-      "id": "80bf7a89ae78766599efc1c4b3da6d1ed6a2cc05beaabe6e159618d218153989",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "무보, 반도체·조선·방산 상생금융 9조원…내년 제조AI·지역으로 확대",
-      "link": "https://view.asiae.co.kr/article/2026121507510196712",
-      "source": "아시아경제",
-      "keyword": "금융위원회",
-      "summary": "금융위원회 관련 정책·규제 흐름 기사로, 적용 대상과 영업 영향 여부를 확인합니다.",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T22:51:00+00:00",
-      "score": 11,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "810e500ae5564b3e4c0d993e021f61d079901239b7b032daed99ba568991476e",
-      "date": "2026-12-15",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "아이에프에이, TV조선 경영대상 AI 부문 대상 수상",
-      "link": "http://www.hansbiz.co.kr/news/articleView.html?idxno=894076",
-      "source": "한스경제",
-      "keyword": "보험설계사",
-      "summary": "이를 바탕으로 금융소비자와 보험설계사를 위한 보험 특화 AI 서비스를 운영하고 있다 대표 서비스인 '메디코드 보험설계(MCID)'는 자체 개발한 질병예측모형을 기반으로 건강검진 정보와 현재 가입한 보험의 보장",
-      "discovered_at": "2026-12-15T04:00:42.714289+00:00",
-      "pub_date": "2026-12-15T00:30:00+00:00",
-      "score": 11,
-      "category": "competitor",
-      "category_label": "경쟁사",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "9b9baed0c5dc0407676aed730deb6a39382b13a3b49514d4db6dd98aba36c87e",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "무역보험公, 민간 손잡고 9조원 중소·중견기업 금융지원 기반 마련",
-      "link": "https://biz.heraldcorp.com/article/10969251?ref=naver",
-      "source": "헤럴드경제",
-      "keyword": "금융위",
-      "summary": "한국무역보험공사는 14일 서울 중구 웨스틴 조선 호텔에서 산업부·금융위 및 10개 기금 출연 은행과 제4회 ‘은행나무 포럼’을 열었다 은행나무란 ‘은행과 함께 나누는 무역보험’을 뜻하는 말로, 작년 5월",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T13:08:00+00:00",
-      "score": 11,
-      "category": "regulation",
-      "category_label": "규제/정책",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "a409fcf1eb4454f371fc0bfdfdab7aaf906fc90a0b64f543023d7672bb6aeb03",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "[팀장칼럼] 삼성보험 CEO '데자뷔'",
-      "link": "https://www.fetv.co.kr/news/articleView.html?idxno=315274",
-      "source": "FETV",
-      "keyword": "손해보험",
-      "summary": "국내 생명·손해보험업계 1위사인 삼성그룹 계열사 삼성생명, 삼성화재의 두 최고경영자(CEO)가 내년 3월 연임을 앞두고 있다 지난 2024년 3월 나란히 대표이사로 선임된 홍원학 삼성생명 사장과 이문화 삼성화재 사장은",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T22:00:00+00:00",
-      "score": 11,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "04787c235c93c3e2224730ea676774b170b477bbaffe2f8b2feb4f612170bfc9",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "KB손해보험, 자립준비청년 새출발 응원…‘런런챌린지’ 6기 성료 - 오늘경제",
-      "link": "https://news.google.com/rss/articles/CBMic0FVX3lxTFBxTmN1R09weGU1eV9KQTVhYThPcG56aDNEMUh2YjRvNm41TEtsRm84VmRnWm8zZy1Pd1pJdkxIeXZTb08zMV9MdWJ3ZUNSTnBQT04wdE9HWnlfb2FUbnJDMVByblFWSENCWjhmUjBRdDBBTkE?oc=5",
-      "source": "오늘경제",
-      "keyword": "손해보험",
-      "summary": "손해보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T06:15:00+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 2,
-      "status": "new"
-    },
-    {
-      "id": "05eabac10ed262579359b339d102406e255bbc5d5601edef0d2f4da68570938f",
-      "date": "2026-12-15",
-      "window": "당일 13:00~18:00",
-      "slot": "18",
-      "risk": "LOW",
-      "title": "정부, 의료행위 재분류 착수…보험금 지급체계 영향은",
-      "link": "https://www.fins.co.kr/news/articleView.html?idxno=110976",
-      "source": "보험매일",
-      "keyword": "보험",
-      "summary": "보험 관련 업계 동향 기사로, 보험·GA 시장 흐름과 당사 관련성을 분리해 봅니다.",
-      "discovered_at": "2026-12-15T09:00:45.244798+00:00",
-      "pub_date": "2026-12-15T05:33:40+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "093e11910dee49d8830b2fa40dfd858678a479a7637e880ecfe3bcc5abb63b50",
-      "date": "2026-12-15",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "실손보험 사기 제보 절반은 병원 내부자…의사·간호사도 신고",
-      "link": "https://www.fins.co.kr/news/articleView.html?idxno=110971",
-      "source": "보험매일",
-      "keyword": "보험",
-      "summary": "실손보험 계약, 손해율, 적자폭 변화가 중심인 보험업계 지표 기사입니다",
-      "discovered_at": "2026-12-15T04:00:42.714289+00:00",
-      "pub_date": "2026-12-15T03:17:32+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "caution",
-      "tone_label": "주의",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "검색어가 아닌 원문의 주체와 구체적인 보험·감독 사안으로 구분했습니다.",
-      "cluster_size": 1,
-      "status": "new",
-      "articleAliases": [
-        {
-          "articleHash": "99b2b6f8579b47bafdaf18fa08aef68c646d38b641d1af64c99ed0c8e45fe245",
-          "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9xZ19KZ1FIQ2lxTXNzXzZ2bGN4eWl3SktFbzhCQjd5dVo5Yjd1dFo2SGxoRlZ6RUxxZjIwR0FEZU8xNW5wQ3llRGlGSUNNemNITEYwWlREbGg4NVZreTBTbG5NdEIzckd0?oc=5"
-        },
-        {
-          "articleHash": "c9fe0887123c269b106364eddf76ca337b9c9b7ef6564e9f163cce6a0dcb6145",
-          "link": "http://www.fins.co.kr/news/articleView.html?idxno=110971"
-        }
-      ]
-    },
-    {
-      "id": "17a932c3c52b3ee57c03de093874213fda957aeafb985ddaa0346b0a75e8eaed",
-      "date": "2026-12-15",
-      "window": "당일 13:00~18:00",
-      "slot": "18",
-      "risk": "LOW",
-      "title": "에이플러스에셋, ‘AI 심화 PBL’ 교육 성료",
-      "link": "https://www.insweek.co.kr/news/articleView.html?idxno=73396",
-      "source": "보험신보",
-      "keyword": "보험",
-      "summary": "에이플러스에셋은 임직원의 AI 실무 역량을 높이고 전사적 디지털 전환(DX)을 가속화하기 위한 ‘AI 심화 PBL(Project-Base",
-      "discovered_at": "2026-12-15T09:00:45.244798+00:00",
-      "pub_date": "2026-12-15T07:00:02+00:00",
-      "score": 8,
-      "category": "competitor",
-      "category_label": "경쟁사",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new",
-      "articleAliases": [
-        {
-          "articleHash": "0f00e551ccac0847499e4109566e29c3f9dbd01dd964c6acc3313b6a55c871c7",
-          "link": "https://news.google.com/rss/articles/CBMia0FVX3lxTFBkRHpLMHRqX2xoWTFWU0lPelhOSUR4Y1R0VlQ4UHFMd0RLa0xmS2FTdmhvTl80cWd4RWlneHFZTUM1NXl5OWZvbzJtZU9qQW5Ya0ZQem9lTG9ob3BDcUN2U1VZZlk4M1JROEZr?oc=5"
-        }
-      ]
-    },
-    {
-      "id": "1c0ed72cba1351d53d7c9a7fdc9ff657a9014ca4a3ecdbb59644cfb35ce0ecef",
-      "date": "2026-12-15",
-      "window": "당일 08:00~13:00",
-      "slot": "13",
-      "risk": "LOW",
-      "title": "금융소비자보호 농협은행 등 9곳 '미흡'…DB손보 등 4곳 '양호'",
-      "link": "http://www.newsfc.co.kr/news/articleView.html?idxno=83185",
-      "source": "금융소비자뉴스",
-      "keyword": "손해보험",
-      "summary": "1200%룰 시행을 앞두고 설계사 영입 경쟁과 판매수수료 운영 부담이 함께 거론됐습니다 소비자 피해, 불완전판매, 종신보험 판매 관행처럼 판매채널 관리 리스크를 확인해야 하는 기사입니다",
-      "discovered_at": "2026-12-15T04:00:42.714289+00:00",
-      "pub_date": "2026-12-15T03:20:00+00:00",
-      "score": 8,
-      "category": "industry",
-      "category_label": "업계 동향",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
-    },
-    {
-      "id": "20c046bdd21ed722dbae944253410909f5650928eb4d688efeb2bb0721e666ae",
-      "date": "2026-12-15",
-      "window": "전일 18:00~당일 08:00",
-      "slot": "08",
-      "risk": "LOW",
-      "title": "BNP파리바카디프생명도 고객정보 유출…한국투자금융 인수 앞두고 보안...",
-      "link": "https://www.geconomy.co.kr/news/article.html?no=326923",
-      "source": "지이코노미",
-      "keyword": "글로벌금융판매",
-      "summary": "제휴 법인보험대리점 글로벌금융판매 해킹 여파…고객정보 약 80건 유출 지난 8일 사고 발생, 11일 유출 사실 인지…14일 공식 사과문 게시 고객별 유출 항목과 정확한 피해 규모 조사 중…추가 피해 방지 조치 금융보안과 개인정보 보호 체계 강화 흐름을 확인할 수 있는 보도입니다",
-      "discovered_at": "2026-12-14T23:00:28.370021+00:00",
-      "pub_date": "2026-12-14T22:06:00+00:00",
-      "score": 8,
-      "category": "competitor",
-      "category_label": "경쟁사",
-      "tone": "neutral",
-      "tone_label": "중립",
-      "own_mentioned": false,
-      "negative_target": "none",
-      "classification_reason": "",
-      "cluster_size": 1,
-      "status": "new"
     }
   ],
-  "articles_generated_at": "2026-12-26T13:03:49.307290+09:00",
+  "articles_generated_at": "2026-12-26T19:33:21.359265+09:00",
   "article_lookback_days": 14,
   "articles_refresh_status": "ok"
 }
