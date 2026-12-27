@@ -27,7 +27,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
 .chip dt{font-size:12.5px;font-weight:700}.chip dd{font-size:17px;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
 .chip dd small{font-size:11px;font-weight:600;color:var(--muted);margin-left:1px}
 .chip.own dt{color:var(--own)}.chip.pos dt{color:var(--pos)}.chip.neu dt{color:var(--neu)}.chip.neg dt{color:var(--neg)}.chip.chk dt{color:var(--chk)}
-.chip.on.own dd{color:var(--own)}.chip.on.pos dd{color:var(--pos)}.chip.on.neu dd{color:#374151}.chip.on.chk dd{color:var(--chk)}
+.chip.on.own dd,.chip.on.ind dd{color:var(--own)}.chip.on.pos dd{color:var(--pos)}.chip.on.neu dd{color:#374151}.chip.on.chk dd{color:var(--chk)}
 .chip.on.neg{background:var(--neg)}.chip.on.neg dt,.chip.on.neg dd,.chip.on.neg small{color:white}.chip.zero dd{color:#b3b9c4}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:32px;align-items:start}
 .sec+.sec{margin-top:26px}
@@ -87,7 +87,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
   <header>
     <div class="top"><i class="mark" aria-hidden="true"></i><span class="brand">언론 모니터링</span><span class="sent">{{ sent }} 발송</span></div>
     <h1>{{ title }}<small>{{ window_short }}</small></h1>
-    <dl class="chips" aria-label="당사 보도 논조">{% for key, label, count in chips %}
+    <dl class="chips" aria-label="{{ '당사 보도 논조' if own else '보고서 수록 기사' }}">{% for key, label, count in chips %}
       <div class="chip {{ key }} {{ 'on' if count else 'zero' }}" data-kpi="{{ key }}"><dt>{{ label }}</dt><dd>{{ count }}<small>건</small></dd></div>{% endfor %}
     </dl>
   </header>
@@ -104,9 +104,11 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
   <div class="cols">
     <div class="stories">
       {% if own %}<section class="sec"><h2 class="own">당사 보도<span>{{ own|length + own|sum(attribute="extra") }}건</span><small class="report-only">원문·논조 확인</small></h2>
-        <ol>{% for a in own %}{{ story(a) }}{% endfor %}</ol></section>{% endif %}
+        <ol>{% for a in own %}{{ story(a) }}{% endfor %}</ol></section>{% else %}<section class="sec none"><h2 class="own">당사 보도<span>0건</span></h2><p class="empty">이 시간대에 나온 당사 보도가 없습니다.</p></section>{% endif %}
       {% if check or not own %}<section class="sec"><h2 class="chk">확인 필요 기사<span>{{ check|length }}건</span><small class="report-only">당사 외 보도 · 중요도순</small></h2>
         {% if check %}<ol>{% for a in check %}{{ story(a) }}{% endfor %}</ol>{% else %}<p class="empty">확인이 필요한 기사가 없습니다.</p>{% endif %}</section>{% endif %}
+      {% if reference %}<section class="sec"><h2>참고 기사<span>{{ reference|length }}건</span><small class="report-only">위험 신호 없는 업계 기사</small></h2>
+        <ol>{% for a in reference %}{{ story(a) }}{% endfor %}</ol></section>{% endif %}
       {% if rest %}<section class="sec{% if not rest_on_card %} report-only{% endif %}"><h2>업계 동향<span>{{ rest|length }}건</span><small>참고용</small></h2>
         {% for name, rows in groups %}<p class="sub">{{ name }} {{ rows|length }}</p><ol>{% for a in rows %}{{ story(a) }}{% endfor %}</ol>{% endfor %}</section>{% endif %}
       {% if not rest_on_card %}<p class="card-foot telegram-only"><b>업계 동향 {{ rest|length }}건</b>{% for name, count in industry %} · {{ name }} {{ count }}{% endfor %}</p>{% endif %}

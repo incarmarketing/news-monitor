@@ -858,26 +858,28 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     """Order stories company → needs-check → industry and derive every number the edition shows."""
     own = [story for story in stories if story.get("own")]
     check = [story for story in stories if not story.get("own") and story.get("tone")]
-    # 제목에 위험 신호가 있는 기사가 EDITION_CHECK_MIN건이 안 되면 다른 주의 기사, 그래도 부족하면
-    # 중립 기사로 채운다(각각 보도 순서 유지, 위험 기사 → 주의 → 중립 순).
+    # 제목에 위험 신호가 있는 기사가 EDITION_CHECK_MIN건이 안 되면 다른 주의 기사로 채우고, 그래도 부족하면
+    # 중립 기사를 '참고 기사'로 따로 싣는다(확인 필요 기사와 섞으면 논조 숫자와 목록이 어긋나 보인다).
+    reference: list[dict] = []
     for fill_tone in ("caution", "neutral"):
         if len(check) >= EDITION_CHECK_MIN:
             break
+        target = check if fill_tone == "caution" else reference
         pool = [story for story in stories if not story.get("own") and story not in check
                 and (bool(story.get("caution_tone")) if fill_tone == "caution" else not story.get("caution_tone"))]
         for story in pool[:EDITION_CHECK_MIN - len(check)]:
             story["tone"] = story["caution_tone"] if fill_tone == "caution" else "중립"
-            check.append(story)
-    rest = [story for story in stories if story not in own and story not in check]
+            target.append(story)
+    rest = [story for story in stories if story not in own and story not in check and story not in reference]
     labels = dict(EDITION_GROUPS)
     groups = [(name, [story for story in rest if story.get("category") == key]) for key, name in EDITION_GROUPS]
     groups += [(label, [story for story in rest if story.get("category") == label])
                for label in dict.fromkeys(story.get("category") for story in rest) if label not in labels]
     rest = [story for _, rows in groups for story in rows]
-    ordered = own + check + rest
+    ordered = own + check + reference + rest
     # A quiet edition still shows its leading industry stories on the card instead of an empty list.
     # 카드만 봐도 알 수 있게: 당사 보도 + 확인 필요 기사를 최대 EDITION_CARD_MAX건까지 카드에 싣는다.
-    cover_count = min(len(own) + len(check), EDITION_CARD_MAX) or min(len(rest), 4)
+    cover_count = min(len(own) + len(check) + len(reference), EDITION_CARD_MAX) or min(len(rest), 4)
     for index, story in enumerate(ordered, 1):
         story["no"], story["cover"] = index, index <= cover_count
         story["extra"] = len(story.get("same_story") or []) + len(story.get("same_topic") or [])
@@ -886,7 +888,10 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     own_count = int(by_category.get("own") or 0)
     chips = [("own", "당사", own_count), ("pos", "긍정", int(tone.get("positive") or 0)),
              ("neu", "중립", int(tone.get("neutral") or 0)), ("neg", "부정", int(metrics.get("own_negative") or 0)),
-             ("chk", "주의", sum(story.get("tone") != "중립" for story in check) + int(tone.get("caution") or 0))]
+             ("chk", "주의", len(check) + int(tone.get("caution") or 0))]
+    if not own and not own_count:
+        # 긍정·중립·부정은 당사 보도만 센 값이라 당사 기사가 없으면 모두 0이 된다: 목록에 실린 업계 기사 수로 바꾼다.
+        chips = [chips[0], ("ind", "업계", len(ordered)), chips[-1]]
     fields = [("당사", own_count, "own"), ("정책·감독", int(by_category.get("regulation") or 0), "reg"),
               ("보험업계", int(by_category.get("industry") or 0), "ins"), ("GA업계", int(by_category.get("competitor") or 0), "ga")]
     if by_category.get("sponsorship"):
@@ -895,7 +900,7 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     raw_day = str(window.get("edition_date") or window.get("end") or "")[:10]
     day = date.fromisoformat(raw_day) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_day) else (today or datetime.now(KST).date())
     hour = f" {int(slot)}시" if slot.isdigit() else ""
-    return {"own": own, "check": check, "rest": rest, "rest_on_card": not (own or check), "groups": [group for group in groups if group[1]],
+    return {"own": own, "check": check, "reference": reference, "rest": rest, "rest_on_card": not (own or check or reference), "groups": [group for group in groups if group[1]],
             "cover_count": cover_count, "chips": chips, "fields": fields,
             "field_total": max(int(metrics.get("total_after_cluster") or 0), sum(field[1] for field in fields), 1),
             "industry": [(name, len(rows)) for name, rows in groups[:3]],

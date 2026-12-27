@@ -123,7 +123,7 @@ class DailyEditionTests(unittest.TestCase):
                 self.assertEqual(len(parsed.report), min(n, 12))
                 self.assertEqual(parsed.stories, parsed.report[:5])
                 self.assertNotIn("<details", html)
-                self.assertEqual(html.count("data-kpi="), 5)
+                self.assertEqual(html.count("data-kpi="), 3)  # 당사 기사가 없는 회차: 당사·업계·주의
                 for heading in ("일일 언론 브리핑", "분야별 기사량", "확인 필요 기사"):
                     self.assertIn(heading, html)
                 for retired in ("언론사 보도량", 'class="summary"', "조간", "오전판", "마감판"):

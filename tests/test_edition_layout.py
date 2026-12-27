@@ -44,10 +44,11 @@ class EditionLayoutTests(unittest.TestCase):
                    "own_by_tone": {"positive": 2, "neutral": 0, "caution": 1}, "own_negative": 0, "total_after_cluster": 14}
         layout = ai_briefing.edition_layout(stories, metrics, {"slot": "13", "edition_date": "2026-12-15",
                                                                "label": "당일 08:00~13:00"})
-        self.assertEqual([story["title"] for story in layout["own"] + layout["check"] + layout["rest"]],
+        self.assertEqual([story["title"] for story in layout["own"] + layout["check"] + layout["reference"] + layout["rest"]],
                          ["인카금융서비스, 설계사 교육 확대", "금감원, 보험사기 특별신고 155건 접수", "GA 소식", "보험 제도 개편"])
-        self.assertEqual([story["no"] for story in layout["own"] + layout["check"] + layout["rest"]], [1, 2, 3, 4])
-        # 확인 필요가 5건이 안 돼 중립 기사로 채우므로 네 건 모두 카드에 오른다.
+        self.assertEqual([story["no"] for story in layout["own"] + layout["check"] + layout["reference"] + layout["rest"]], [1, 2, 3, 4])
+        # 확인 필요가 5건이 안 돼 중립 기사를 참고 기사로 함께 실으므로 네 건 모두 카드에 오른다.
+        self.assertEqual([len(layout[key]) for key in ("own", "check", "reference", "rest")], [1, 1, 2, 0])
         self.assertEqual(layout["cover_count"], 4)
         self.assertEqual(dict((key, count) for key, _, count in layout["chips"]),
                          {"own": 3, "pos": 2, "neu": 0, "neg": 0, "chk": 2})
@@ -70,14 +71,28 @@ class EditionLayoutTests(unittest.TestCase):
         finally:
             os.environ["REPORT_RESTORE_HEADLINES"] = "false"
 
-    def test_quiet_edition_fills_the_check_list_with_leading_neutral_stories(self):
+    def test_quiet_edition_lists_leading_neutral_stories_as_reference_not_as_needs_check(self):
         stories = [ai_briefing.edition_story_view(article(f"보험 제도 개편 {i}", tone="neutral")) for i in range(6)]
         layout = ai_briefing.edition_layout(stories, {}, {"slot": "08", "edition_date": "2026-12-15"})
         self.assertFalse(layout["rest_on_card"])
-        self.assertEqual([story["title"] for story in layout["check"]], [f"보험 제도 개편 {i}" for i in range(5)])
-        self.assertEqual({story["tone"] for story in layout["check"]}, {"중립"})
+        self.assertEqual(layout["check"], [])
+        self.assertEqual([story["title"] for story in layout["reference"]], [f"보험 제도 개편 {i}" for i in range(5)])
+        self.assertEqual({story["tone"] for story in layout["reference"]}, {"중립"})
         self.assertEqual(layout["cover_count"], 5)
         self.assertEqual([story["cover"] for story in layout["rest"]], [False])
+
+    def test_an_edition_without_company_news_says_so_and_counts_the_listed_stories(self):
+        # 2026-12-26 13시: 당사 0건이라 긍정·중립·부정이 모두 0으로 나와 보고서가 덜 만들어진 것처럼 보였다.
+        rows = [article("금감원, 보험사기 특별신고 155건 접수"), article("보험 제도 개편", tone="neutral"),
+                article("GA 소식", category="competitor", tone="neutral")]
+        html = ai_briefing.build_html_report("", rows, {}, None)
+        self.assertIn("이 시간대에 나온 당사 보도가 없습니다.", html)
+        self.assertIn("참고 기사<span>2건", html)
+        self.assertIn("확인 필요 기사<span>1건", html)
+        layout = ai_briefing.edition_layout([ai_briefing.edition_story_view(row) for row in rows], {}, {"slot": "13"})
+        self.assertEqual(layout["chips"], [("own", "당사", 0), ("ind", "업계", 3), ("chk", "주의", 1)])
+        own = article("인카금융서비스, 설계사 교육 확대", category="own", tone="positive")
+        self.assertNotIn("당사 보도가 없습니다", ai_briefing.build_html_report("", [own, *rows], {}, None))
 
     def test_cut_headline_is_restored_only_from_the_publisher_page(self):
         row = article("[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투...", link="https://www.fins.co.kr/news/articleView.html?idxno=1",
@@ -118,8 +133,9 @@ class CheckMinimumTests(unittest.TestCase):
         stories = [story("제재 기사", "주의", "주의"), story("일반 1"), story("주의 기사", "", "주의"), story("일반 2"),
                    story("일반 3"), story("일반 4")]
         layout = ai_briefing.edition_layout(stories, {}, {"slot": "13", "edition_date": "2026-12-18"})
-        self.assertEqual([(s["title"], s["tone"]) for s in layout["check"]],
-                         [("제재 기사", "주의"), ("주의 기사", "주의"), ("일반 1", "중립"), ("일반 2", "중립"), ("일반 3", "중립")])
+        self.assertEqual([(s["title"], s["tone"]) for s in layout["check"]], [("제재 기사", "주의"), ("주의 기사", "주의")])
+        self.assertEqual([(s["title"], s["tone"]) for s in layout["reference"]],
+                         [("일반 1", "중립"), ("일반 2", "중립"), ("일반 3", "중립")])
         self.assertEqual(layout["cover_count"], 5)
         self.assertEqual([s["title"] for s in layout["rest"]], ["일반 4"])
 
