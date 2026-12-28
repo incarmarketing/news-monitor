@@ -40,12 +40,13 @@ class ArticleQualityTests(unittest.TestCase):
         self.assertFalse(supabase_store.apply_article_analysis_cache(article, {supabase_store.article_hash(article): stored}))
         self.assertEqual(article["source"], "뉴스1")
 
-    def test_rebuilt_report_keeps_original_korean_generation_time(self):
+    def test_rebuilt_report_keeps_original_korean_date_without_count_note(self):
         payload = {"timestamp": "2026-09-14T04:07:20+00:00", "articles": [], "metrics": {},
                    "window": {"label": "당일 08:00~13:00", "slot": "13"}}
         with patch.object(archiver, "load_day", return_value=None):
             _, _, html = publish_report.render_archive_report(payload)
-        self.assertIn("2026.09.14 13:07 생성", html)
+        self.assertIn("2026.09.14(월) 13:00 발송", html)
+        self.assertNotIn("중복 정리", html)
 
     def test_archive_keeps_verified_classification_without_full_body(self):
         row = {"title": "GA 보안 투자 점검", "link": "https://www.asiae.co.kr/article/123",
