@@ -38,6 +38,8 @@ def alert_text(article: dict, scanned_at: str) -> str:
         source = ""
     stamp = datetime.fromisoformat(scanned_at).strftime("%Y.%m.%d %H:%M")
     meta = " · ".join(filter(None, (source, f"{stamp} 감지 (한국시간)")))
+    if article.get("_repost_of"):
+        meta += f"\n재게시 · 첫 기사 {article['_repost_of']}"
     return f"[인카금융서비스 부정기사 감지]\n\n{title}\n\n{meta}"
 
 

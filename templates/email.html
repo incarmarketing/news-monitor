@@ -44,6 +44,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
 .mt>span+span::before,.mt>em+span::before{content:"·";margin:0 6px;color:#c3c8d1}.mt em{font-style:normal;font-weight:700}
 .t-주의 .mt em{color:var(--chk)}.t-부정 .mt em{color:var(--neg)}.t-긍정 .mt em{color:var(--pos)}.t-중립 .mt em{color:var(--neu)}
 .mt .late{color:#8a92a0}
+.mt .repost{color:#7a4b12;font-weight:600}
 .more,.rel{margin-left:auto;font:700 12.5px var(--sans);color:var(--brand);background:#eef1fb;border:0;border-radius:999px;padding:2px 10px;cursor:pointer;white-space:nowrap}
 .more i{font-style:normal;margin-left:3px;display:inline-block}.more[aria-expanded=true]{background:var(--brand);color:white}
 .more[aria-expanded=true] i{transform:rotate(180deg)}.rel{display:none}
@@ -93,7 +94,7 @@ h1 small{display:inline-flex;align-items:center;font-size:13px;font-weight:600;l
   {% macro story(a) %}
   <li class="item t-{{ a.tone or 'none' }}{% if not a.cover %} report-only{% endif %}">
     <a class="row" data-story="{{ a.no }}"{% if a.cover %} data-cover="true"{% endif %} href="{{ a.link }}" target="_blank" rel="noopener noreferrer"><span class="serial">{{ "%02d"|format(a.no) }}</span><b class="headline">{{ a.title }}</b></a>
-    <div class="mt">{% if a.tone %}<em>{{ a.tone }}</em>{% endif %}<span>{{ a.category }}</span><span class="byline">{{ a.source }}</span>{% if a.late %}<span class="late report-only">지연 수집 {{ a.late }}</span>{% endif %}
+    <div class="mt">{% if a.tone %}<em>{{ a.tone }}</em>{% endif %}<span>{{ a.category }}</span><span class="byline">{{ a.source }}</span>{% if a.repost %}<span class="repost">재게시 · 첫 기사 {{ a.repost }}</span>{% endif %}{% if a.late %}<span class="late report-only">지연 수집 {{ a.late }}</span>{% endif %}
       {% if a.extra %}<button type="button" class="more report-only" aria-expanded="false" aria-controls="bundle-{{ a.no }}">관련 {{ a.extra }}건<i>▾</i></button><span class="rel telegram-only">관련 {{ a.extra }}건</span>{% endif %}</div>
     {% if a.extra %}<div class="bundle report-only" id="bundle-{{ a.no }}" hidden>
       {% if a.same_story %}<p class="bh">같은 보도 {{ a.same_story|length }}</p><ul class="same-story" aria-label="같은 보도 다른 매체">{% for s in a.same_story %}<li><a href="{{ s.link }}" target="_blank" rel="noopener noreferrer"><b>{{ s.source }}</b>{{ s.title }}</a></li>{% endfor %}</ul>{% endif %}

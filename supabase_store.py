@@ -1343,6 +1343,15 @@ def load_article_observation_index(articles: list[dict], chunk_size: int = 40) -
     return index
 
 
+def load_own_headlines(since: datetime) -> list[dict]:
+    """Headline, outlet and publication time of the company stories collected since then."""
+    stamp = quote(since.astimezone(timezone.utc).isoformat(), safe="")
+    return _watch_rows(
+        "news_articles?select=title,source,pub_date,source_published_at&category=eq.own"
+        f"&raw->>_duplicate_of=is.null&created_at=gte.{stamp}&order=created_at.desc&limit=1000"
+    )
+
+
 def article_risk_level(article: dict, metrics: dict | None = None) -> str:
     """Return the direct company-risk level for a single article."""
     category = article.get("_category") or article.get("category") or "other"
@@ -1937,7 +1946,7 @@ def load_articles_for_report_slot(report_date: str, report_slot: str, limit: int
     base_fields = (
         "article_hash,report_date,report_slot,window_label,risk_level,title,link,source,"
         "keyword,summary,pub_date,pub_date_raw,source_published_at,score,category,tone,cluster_size,status,"
-        "_late_publication:raw->>_late_publication"
+        "_late_publication:raw->>_late_publication,_repost_of:raw->>_repost_of"
     )
 
     def fetch(select_fields: str) -> list[dict]:

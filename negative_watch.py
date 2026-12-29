@@ -22,6 +22,7 @@ import requests
 from dotenv import load_dotenv
 
 import analyzer
+import article_aliases
 from article_aliases import article_link_aliases, collapse_portal_article_aliases
 from article_quality import is_feed_post
 import classification_normalizer
@@ -1027,13 +1028,16 @@ def stage_telegram_candidates(articles: list[dict], scanned_at: str) -> None:
             raise RuntimeError("TELEGRAM_CANDIDATES_PATH is required for eligible alerts")
         return
     try:
+        fresh = [row for row in articles if (row.get("_alert_freshness") or {}).get("eligible") is True]
+        reposts = {id(row): copy.get("_repost_of") for row, copy in zip(
+            fresh, article_aliases.mark_reposts([{**row, "_category": "own"} for row in fresh]))}
         candidates = {
             alert_title_for_article(article): {
                 **{field: article.get(field) for field in ("title", "source", "link", "_original_url")},
                 "alias_links": alert_links(article),
+                **({"_repost_of": reposts[id(article)]} if reposts[id(article)] else {}),
             }
-            for article in articles
-            if (article.get("_alert_freshness") or {}).get("eligible") is True
+            for article in fresh
         }
         if candidates:
             payload = {"scanned_at": scanned_at, "candidates": candidates}

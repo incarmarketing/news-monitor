@@ -350,7 +350,7 @@ def supabase_article_to_archive_article(row: dict, index: int) -> dict:
         "description": row.get("summary", ""),
         "_summary": row.get("summary", ""),
         "pub_date": row.get("source_published_at") or row.get("pub_date_raw") or row.get("pub_date") or "",
-        **({"_late_publication": row["_late_publication"]} if row.get("_late_publication") else {}),
+        **{key: row[key] for key in ("_late_publication", "_repost_of") if row.get(key)},
         "_report_id": index,
         "_score": row.get("score", 0),
         "_category": row.get("category", "other"),

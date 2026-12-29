@@ -18,7 +18,7 @@ from pathlib import Path
 import google.generativeai as genai
 import issue_events
 import publisher_identity
-from article_aliases import cached_full_headline, collapse_portal_article_aliases
+from article_aliases import cached_full_headline, collapse_portal_article_aliases, mark_reposts
 from article_quality import is_non_article_result
 from dotenv import load_dotenv
 from jinja2 import Environment, FileSystemLoader
@@ -92,7 +92,7 @@ def run_briefing(articles: list[dict]) -> Path:
     clustered, metrics = analyzer.analyze(articles, top_n=config.TOP_N_FOR_BRIEFING)
     clustered = classification_normalizer.normalize_articles(clustered)
     clustered = [publisher_identity.normalize_article(article) for article in clustered]
-    clustered = check_daily_edition(clustered, report_window.current_window())
+    clustered = mark_reposts(check_daily_edition(clustered, report_window.current_window()))
     metrics = classification_normalizer.recompute_metrics(metrics, clustered)
     assign_report_ids(clustered)
     yesterday = archiver.load_yesterday()
@@ -839,7 +839,7 @@ def edition_story_view(row: dict) -> dict:
     sub = lambda item: {"link": item.get("link") or "", "title": publisher_identity.display_headline(item),
                         "source": report_source_label(item)}
     return {"link": row["link"], "title": title, "related": related,
-            "late": str(row.get("_late_publication") or ""),
+            "late": str(row.get("_late_publication") or ""), "repost": str(row.get("_repost_of") or ""),
             "same_story": [sub(item) for item in same],
             "same_topic": [sub(item) for item in topic],
             "source": report_source_label(row), "own": own,

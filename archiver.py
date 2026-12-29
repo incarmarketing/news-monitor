@@ -131,7 +131,7 @@ def lighten(article: dict) -> dict:
         ),
         "_summary": article.get("_summary", ""),
         "pub_date": article.get("pub_date", ""),
-        **{key: article[key] for key in ("_late_publication", "_original_pub_date", "discovered_at", "articleAliases")
+        **{key: article[key] for key in ("_late_publication", "_repost_of", "_original_pub_date", "discovered_at", "articleAliases")
            if article.get(key)},
         "_report_id": article.get("_report_id"),
         "_score": article.get("_score", 0),

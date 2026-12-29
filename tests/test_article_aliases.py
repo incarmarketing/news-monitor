@@ -2,6 +2,7 @@ import copy
 import hashlib
 import json
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -419,3 +420,35 @@ class ArticleAliasTests(unittest.TestCase):
         self.assertEqual(html, "verified-html")
         self.assertEqual(len(render.call_args.args[1]), 1)
         self.assertEqual(render.call_args.args[1][0]["link"], ORIGINAL["link"])
+
+
+class RepostLabelTests(unittest.TestCase):
+    HISTORY = [
+        {"title": "인카금융서비스, 설계사 교육체계 정비…사내강사 25명 선발", "source": "뉴시스", "pub_date": "2026-12-23T01:04:24+00:00"},
+        {"title": "국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 회사, 자본금 1000만원인데", "source": "뉴스필드",
+         "pub_date": "2026-12-02T04:22:00+00:00"},
+    ]
+
+    def label(self, title, source, stamp, category="own", load=None):
+        row = {"title": title, "source": source, "pub_date": stamp, "_category": category}
+        article_aliases.mark_reposts([row], now=datetime(2026, 12, 29, 9, tzinfo=timezone.utc),
+                                     load=load or (lambda since: self.HISTORY))
+        return row.get("_repost_of")
+
+    def test_another_outlet_days_later_is_labeled_with_the_first_story(self):
+        title = self.HISTORY[0]["title"]
+        self.assertEqual(self.label(title + " - 뉴스통", "뉴스통", "2026-12-29T00:08:12+00:00"), "뉴시스 12.23")
+        self.assertEqual(self.label("국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 - 브런치", "브런치",
+                                    "2026-12-26T20:06:00+00:00"), "뉴스필드 12.02")
+
+    def test_same_day_same_outlet_new_or_industry_story_has_no_label(self):
+        title = self.HISTORY[0]["title"]
+        self.assertIsNone(self.label(title, "데일리안", "2026-12-23T08:00:00+00:00"))
+        self.assertIsNone(self.label(title, "뉴시스", "2026-12-29T00:00:00+00:00"))
+        self.assertIsNone(self.label("인카금융서비스, 인제지점 이웃돕기 성금 기탁", "강원도민일보", "2026-12-29T07:48:39+00:00"))
+        self.assertIsNone(self.label(title, "뉴스통", "2026-12-29T00:08:12+00:00", category="industry"))
+
+    def test_unavailable_history_keeps_the_story_without_a_label(self):
+        def broken(since):
+            raise TimeoutError
+        self.assertIsNone(self.label(self.HISTORY[0]["title"], "뉴스통", "2026-12-29T00:08:12+00:00", load=broken))

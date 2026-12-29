@@ -451,3 +451,48 @@ def collapse_portal_article_aliases(rows: list[dict]) -> list[dict]:
         if TRUNCATED.search(current) and full.startswith(TRUNCATED.sub("", current).rstrip()) and not TRUNCATED.search(full):
             row["title"] = full
     return [replacements.get(index, row) for index, row in enumerate(rows) if index not in targets]
+
+
+REPOST_KEY_LENGTH = 20
+REPOST_LOOKBACK = timedelta(days=120)
+REPOST_MIN_GAP = timedelta(hours=24)
+_UNKNOWN_SOURCE = {"", "언론사 확인 필요", "google", "naver", "daum", "rss"}
+
+
+def _repost_key(row: dict) -> str:
+    title = re.sub(r"\s+[-–—|]\s+[^-–—|]{1,20}$", "", publisher_identity.display_headline(row))
+    return "".join(char for char in title.casefold() if char.isalnum())
+
+
+def mark_reposts(rows: list[dict], *, now: datetime | None = None, load=None) -> list[dict]:
+    """Label a company story another outlet already carried under the same headline a day or more ago.
+
+    A label only: the story is still collected, counted and alerted. A cut headline ("…") may match the
+    start of the full one. If the history cannot be read, the stories simply carry no label.
+    """
+    current = now or datetime.now(timezone.utc)
+    targets = [(row, key) for row in rows if (row.get("_category") or row.get("category")) == "own"
+               and len(key := _repost_key(row)) >= REPOST_KEY_LENGTH]
+    if not targets:
+        return rows
+    try:
+        if load is None:
+            from supabase_store import load_own_headlines as load
+        known = [(stamp, key, str(old.get("source") or "").strip()) for old in load(current - REPOST_LOOKBACK)
+                 if (stamp := publication_timestamp(old)) and len(key := _repost_key(old)) >= REPOST_KEY_LENGTH]
+    except Exception as exc:
+        print(f"::warning::Repost label unavailable ({type(exc).__name__}); stories are shown without it.")
+        return rows
+    for row, key in targets:
+        row.pop("_repost_of", None)
+        source, stamp = str(row.get("source") or "").strip(), publication_timestamp(row) or current
+        earlier = [item for item in known if item[0] <= stamp - REPOST_MIN_GAP and item[2] != source
+                   and (item[1].startswith(key) or key.startswith(item[1]))]
+        if earlier:
+            first = min(earlier, key=lambda item: item[0])
+            day = first[0].astimezone(KST).date()
+            # Outlets carrying it on that same first day: prefer one whose name is known.
+            name = next((item[2] for item in sorted(earlier, key=lambda item: item[0])
+                         if item[0].astimezone(KST).date() == day and item[2].lower() not in _UNKNOWN_SOURCE), "")
+            row["_repost_of"] = " ".join(filter(None, (name, f"{day:%m.%d}")))
+    return rows
