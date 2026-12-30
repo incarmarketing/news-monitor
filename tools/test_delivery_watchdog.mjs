@@ -415,7 +415,7 @@ function ops(t, { telegramOk = true, dbDown = false, editMissing = false } = {})
     }
     if (table === "job_runs" && init.method === "POST") {
       const [row] = JSON.parse(init.body);
-      assert.ok(["ops_alert:state", "ops_status:board"].includes(row.run_key));
+      assert.ok(["ops_alert:state", "ops_status:board", "ops_health:seen"].includes(row.run_key));
       assert.doesNotMatch(JSON.stringify(row), /-100ops/);
       states.set(row.run_key, row);
       return new Response(null, { status: 201 });
@@ -435,7 +435,7 @@ function ops(t, { telegramOk = true, dbDown = false, editMissing = false } = {})
     }));
     return { status: res.status, body: await res.json() };
   }
-  return { call, sent, board, state: () => states.get("ops_alert:state") || null, boardState: () => states.get("ops_status:board") || null };
+  return { call, sent, board, database: (down) => { dbDown = down; }, state: () => states.get("ops_alert:state") || null, boardState: () => states.get("ops_status:board") || null };
 }
 
 test("operators get one Telegram alert per new problem, a reminder while it lasts, and one recovery", async t => {
@@ -451,6 +451,11 @@ test("operators get one Telegram alert per new problem, a reminder while it last
   assert.match(o.sent[0], /시스템 경보\] 12-14 10:17\n- 네이버 수집 3회 연속 실패/);
   assert.doesNotMatch(o.sent[0], /secret/);
   await o.call("2026-12-14T10:27:00", Array(4).fill(["partial", NAVER_ONLY]));
+  assert.equal(o.sent.length, 1);
+  // The checks keep running every ten minutes until the reminder is due.
+  for (let at = Date.parse("2026-12-14T10:37:00Z"); at < Date.parse("2026-12-14T13:15:00Z"); at += 600000) {
+    await o.call(new Date(at).toISOString().slice(0, 19), Array(4).fill(["partial", NAVER_ONLY]));
+  }
   assert.equal(o.sent.length, 1);
   await o.call("2026-12-14T13:18:00", Array(5).fill(["partial", NAVER_ONLY]));
   assert.equal(o.sent.length, 2);
@@ -478,6 +483,37 @@ test("with the database unreachable the operator is told at most once an hour", 
   assert.match(o.sent[0], /Supabase DB 응답 없음/);
   await o.call("2026-12-14T10:17:00", []);
   assert.equal(o.sent.length, 1);
+});
+
+test("a database outage alert is followed by one recovery message", async t => {
+  const o = ops(t);
+  await o.call("2026-12-31T01:57:00", [["success"]]);
+  o.database(true);
+  await o.call("2026-12-31T02:07:00", []);
+  assert.equal(o.sent.length, 1);
+  o.database(false);
+  await o.call("2026-12-31T02:17:00", [["success"]]);
+  assert.equal(o.sent.length, 2);
+  assert.match(o.sent[1], /정상화\] 12-31 02:17\n상태 점검과 Supabase DB 응답이 정상입니다/);
+  await o.call("2026-12-31T02:27:00", [["success"]]);
+  assert.equal(o.sent.length, 2);
+});
+
+test("an outage that never alerted, or ended after several hours, is reported correctly", async t => {
+  const o = ops(t);
+  await o.call("2026-12-31T01:47:00", [["success"]]);
+  o.database(true);
+  await o.call("2026-12-31T01:57:00", []);
+  o.database(false);
+  await o.call("2026-12-31T02:07:00", [["success"]]);
+  assert.equal(o.sent.length, 0);
+  o.database(true);
+  await o.call("2026-12-31T03:07:00", []);
+  await o.call("2026-12-31T04:07:00", []);
+  o.database(false);
+  await o.call("2026-12-31T04:27:00", [["success"]]);
+  assert.equal(o.sent.length, 3);
+  assert.match(o.sent[2], /정상화/);
 });
 
 test("without an operator chat, health behaves exactly as before", async t => {

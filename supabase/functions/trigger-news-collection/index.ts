@@ -58,10 +58,11 @@ Deno.serve(async (req) => {
         const opsAlert = await notifyOpsUnreachable().catch(() => ({ sent: false, reason: "send_failed" }));
         return jsonResponse({ error: "trigger_failed", detail: boundedError(error), ops_alert: opsAlert }, 500);
       }
+      const opsRecovery = await noteDatabaseReachable().catch((error) => ({ sent: false, reason: boundedError(error) }));
       const opsAlert = await notifyOps(health).catch((error) => ({ sent: false, reason: boundedError(error) }));
       // The pinned status message is a convenience: its failure never changes the health answer.
       const opsBoard = await updateOpsBoard(health).catch((error) => ({ updated: false, reason: boundedError(error) }));
-      return jsonResponse({ ...health, ops_alert: opsAlert, ops_board: opsBoard }, health.ok ? 200 : 503);
+      return jsonResponse({ ...health, ops_alert: opsAlert, ops_recovery: opsRecovery, ops_board: opsBoard }, health.ok ? 200 : 503);
     }
     const workflow = sanitizeWorkflow(body.workflow || Deno.env.get("GITHUB_WORKFLOW_FILE") || "news-briefing.yml");
     const inputs = sanitizeWorkflowInputs(workflow, body.inputs);
@@ -775,6 +776,39 @@ async function notifyOpsUnreachable() {
   if (new Date(Date.now()).getUTCMinutes() >= 10) return { sent: false, reason: "hourly_throttle" };
   await sendOpsTelegram(chat, `🚨 [뉴스모니터 시스템 경보] ${kstStamp(Date.now())}\n- Supabase DB 응답 없음: 감시·보고서 상태 확인 불가 (매시 1회 알림)\n\n${ACTIONS_URL}`);
   return { sent: true, problems: ["database_unreachable"] };
+}
+
+const OPS_SEEN_KEY = "ops_health:seen";
+
+async function noteDatabaseReachable() {
+  // An outage alert cannot be recorded in the database it is about. Each good check leaves its time
+  // instead: if the check that sends the hourly alert (minute 0-9) is missing since then, the alert
+  // went out and is now over. The time only advances after Telegram accepted the recovery message.
+  const chat = opsChat();
+  if (!chat) return { sent: false, reason: "ops_chat_not_configured" };
+  const now = Date.now();
+  const rows = await selectRows("job_runs", `select=details&run_key=eq.${encodeURIComponent(OPS_SEEN_KEY)}&limit=1`);
+  const seen = Date.parse(String((rows[0]?.details as Record<string, unknown> | undefined)?.at || ""));
+  const margin = 8 * 60_000;
+  const from = seen + margin;
+  const until = now - margin;
+  const hour = 3600_000;
+  // Does the silent span touch the first ten minutes of any hour?
+  const missed = Number.isFinite(seen) && from <= until && (from % hour < 10 * 60_000 || Math.ceil(from / hour) * hour <= until);
+  if (missed) {
+    await sendOpsTelegram(chat, `✅ [뉴스모니터 시스템 정상화] ${kstStamp(now)}\n상태 점검과 Supabase DB 응답이 정상입니다. (직전 정상 확인 ${kstStamp(seen)})`);
+  }
+  const iso = new Date(now).toISOString();
+  await recordJobRun({
+    run_key: OPS_SEEN_KEY,
+    job_type: "watchdog",
+    provider: "supabase_health",
+    triggered_by: "health",
+    status: "success",
+    last_seen_at: iso,
+    details: { at: iso },
+  });
+  return { sent: missed };
 }
 
 function dueDailySlots() {
