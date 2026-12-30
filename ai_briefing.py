@@ -839,7 +839,8 @@ def edition_story_view(row: dict) -> dict:
     sub = lambda item: {"link": item.get("link") or "", "title": publisher_identity.display_headline(item),
                         "source": report_source_label(item)}
     return {"link": row["link"], "title": title, "related": related,
-            "late": str(row.get("_late_publication") or ""), "repost": str(row.get("_repost_of") or ""),
+            "late": str(row.get("_late_publication") or ""), "earlier": [
+                {**sub(item), "date": str(item.get("date") or "")} for item in row.get("_repost_of") or []],
             "same_story": [sub(item) for item in same],
             "same_topic": [sub(item) for item in topic],
             "source": report_source_label(row), "own": own,
@@ -882,7 +883,9 @@ def edition_layout(stories: list[dict], metrics: dict, window: dict, today: date
     cover_count = min(len(own) + len(check) + len(reference), EDITION_CARD_MAX) or min(len(rest), 4)
     for index, story in enumerate(ordered, 1):
         story["no"], story["cover"] = index, index <= cover_count
-        story["extra"] = len(story.get("same_story") or []) + len(story.get("same_topic") or [])
+        # Stories from earlier days open under the button but are not part of this edition's count.
+        story["folded"] = len(story.get("same_story") or []) + len(story.get("same_topic") or [])
+        story["extra"] = story["folded"] + len(story.get("earlier") or [])
     by_category = metrics.get("by_category") or {}
     tone = metrics.get("own_by_tone") or {}
     own_count = int(by_category.get("own") or 0)

@@ -424,22 +424,23 @@ class ArticleAliasTests(unittest.TestCase):
 
 class RepostLabelTests(unittest.TestCase):
     HISTORY = [
-        {"title": "인카금융서비스, 설계사 교육체계 정비…사내강사 25명 선발", "source": "뉴시스", "pub_date": "2026-12-23T01:04:24+00:00"},
+        {"title": "인카금융서비스, 설계사 교육체계 정비…사내강사 25명 선발", "source": "뉴시스", "link": "https://www.newsis.com/view/1", "pub_date": "2026-12-23T01:04:24+00:00"},
         {"title": "국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 회사, 자본금 1000만원인데", "source": "뉴스필드",
-         "pub_date": "2026-12-02T04:22:00+00:00"},
+         "link": "https://newsfield.net/1", "pub_date": "2026-12-02T04:22:00+00:00"},
     ]
 
     def label(self, title, source, stamp, category="own", load=None):
         row = {"title": title, "source": source, "pub_date": stamp, "_category": category}
         article_aliases.mark_reposts([row], now=datetime(2026, 12, 29, 9, tzinfo=timezone.utc),
                                      load=load or (lambda since: self.HISTORY))
-        return row.get("_repost_of")
+        found = row.get("_repost_of")
+        return found and [(item["source"], item["date"], item["link"]) for item in found]
 
     def test_another_outlet_days_later_is_labeled_with_the_first_story(self):
         title = self.HISTORY[0]["title"]
-        self.assertEqual(self.label(title + " - 뉴스통", "뉴스통", "2026-12-29T00:08:12+00:00"), "뉴시스 12.23")
+        self.assertEqual(self.label(title + " - 뉴스통", "뉴스통", "2026-12-29T00:08:12+00:00"), [("뉴시스", "12.23", "https://www.newsis.com/view/1")])
         self.assertEqual(self.label("국감 뭇매 맞은 인카금융서비스…심두섭 신임 대표 친인척 - 브런치", "브런치",
-                                    "2026-12-26T20:06:00+00:00"), "뉴스필드 12.02")
+                                    "2026-12-26T20:06:00+00:00"), [("뉴스필드", "12.02", "https://newsfield.net/1")])
 
     def test_same_day_same_outlet_new_or_industry_story_has_no_label(self):
         title = self.HISTORY[0]["title"]

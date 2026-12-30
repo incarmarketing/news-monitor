@@ -77,14 +77,17 @@ class TelegramTests(unittest.TestCase):
         self.finish.assert_called_once_with(KEY, "success", "")
 
     def test_reposted_story_still_alerts_and_names_the_first_story(self):
-        old = {"title": "국감 뭇매 맞은 인카금융서비스 대표 친인척 회사 차입", "source": "뉴스필드", "pub_date": "2026-12-02T04:22:00+00:00"}
+        old = {"title": "국감 뭇매 맞은 인카금융서비스 대표 친인척 회사 차입", "source": "뉴스필드", "link": "https://newsfield.net/1", "pub_date": "2026-12-02T04:22:00+00:00"}
         copy = {**ARTICLE, "title": old["title"], "source": "브런치", "pub_date": "2026-12-09T23:00:00+00:00"}
         with tempfile.TemporaryDirectory() as folder, patch.object(store, "load_own_headlines", return_value=[old]):
             path = Path(folder) / "candidates.json"
             with patch.dict(os.environ, {"TELEGRAM_CANDIDATES_PATH": str(path)}):
                 watch.stage_telegram_candidates([copy], STAMP)
             telegram.notify(json.loads(path.read_text(encoding="utf-8"))["candidates"], STAMP)
-        self.assertIn("재게시 · 첫 기사 뉴스필드 12.02", self.post.call_args.kwargs["json"]["text"])
+        sent = self.post.call_args.kwargs["json"]
+        self.assertIn("재게시", sent["text"])
+        self.assertEqual(sent["reply_markup"]["inline_keyboard"][1],
+                         [{"text": "먼저 나온 기사 보기", "url": "https://newsfield.net/1"}])
 
     def test_only_verified_coverage_is_linked_and_no_extra_alert_is_sent(self):
         self.coverage.return_value = [{"title": "a"}, {"title": "b"}]

@@ -39,7 +39,7 @@ def alert_text(article: dict, scanned_at: str) -> str:
     stamp = datetime.fromisoformat(scanned_at).strftime("%Y.%m.%d %H:%M")
     meta = " · ".join(filter(None, (source, f"{stamp} 감지 (한국시간)")))
     if article.get("_repost_of"):
-        meta += f"\n재게시 · 첫 기사 {article['_repost_of']}"
+        meta += "\n재게시: 먼저 나온 같은 제목의 기사가 있습니다."
     return f"[인카금융서비스 부정기사 감지]\n\n{title}\n\n{meta}"
 
 
@@ -71,7 +71,7 @@ def coverage_buttons(candidates: dict[str, dict], scanned_at: str) -> dict[str, 
 
 
 def send_message(token: str, chat_id: str, text: str, link: str, *, button_text: str = "기사 원문 보기",
-                 related: dict | None = None) -> tuple[str, str]:
+                 related: dict | None = None, earlier: str = "") -> tuple[str, str]:
     payload = {"chat_id": chat_id, "text": text, "link_preview_options": {"is_disabled": True}}
     if link:
         buttons = [{"text": button_text, "url": link, "style": "primary"}]
@@ -79,7 +79,8 @@ def send_message(token: str, chat_id: str, text: str, link: str, *, button_text:
             buttons.append(related)
         if link != MONITOR_URL:
             buttons.append({"text": "모니터링 열기", "url": MONITOR_URL})
-        payload["reply_markup"] = {"inline_keyboard": [buttons]}
+        rows = [buttons, [{"text": "먼저 나온 기사 보기", "url": earlier}]] if earlier else [buttons]
+        payload["reply_markup"] = {"inline_keyboard": rows}
     return _deliver(token, chat_id, "sendMessage", json=payload)
 
 
@@ -383,7 +384,8 @@ def notify(candidates: dict[str, dict], scanned_at: str, *, required: bool = Fal
         if link and coverage is None:
             coverage = coverage_buttons(candidates, scanned_at)
         last_send = time.monotonic()
-        status, error = send_message(token, chat_id, text, link, related=(coverage or {}).get(title))
+        status, error = send_message(token, chat_id, text, link, related=(coverage or {}).get(title),
+                                     earlier=article_link((article.get("_repost_of") or [{}])[0]))
         if status != "success":
             failures += 1
             print(f"::warning::Telegram negative alert: {error}")

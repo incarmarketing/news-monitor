@@ -94,6 +94,16 @@ class EditionLayoutTests(unittest.TestCase):
         own = article("인카금융서비스, 설계사 교육 확대", category="own", tone="positive")
         self.assertNotIn("당사 보도가 없습니다", ai_briefing.build_html_report("", [own, *rows], {}, None))
 
+    def test_reposted_story_opens_the_earlier_one_without_counting_it(self):
+        own = {**article("인카금융서비스, 설계사 교육체계 정비", category="own", tone="positive"),
+               "_repost_of": [{"title": "먼저 나온 제목", "link": "https://www.newsis.com/view/1", "source": "뉴시스", "date": "12.23"}]}
+        html = ai_briefing.build_html_report("", [own], {}, None)
+        self.assertIn('<span class="repost">재게시</span>', html)
+        self.assertIn('href="https://www.newsis.com/view/1"', html)
+        self.assertIn("12.23 뉴시스", html)
+        self.assertIn("당사 보도<span>1건", html)
+        self.assertIn("관련 1건", html)
+
     def test_cut_headline_is_restored_only_from_the_publisher_page(self):
         row = article("[Q4 전망] 'CSM 10조 진입, 투자 울던' 현대해상…이석현·정경선 투...", link="https://www.fins.co.kr/news/articleView.html?idxno=1",
                       source="보험매일")

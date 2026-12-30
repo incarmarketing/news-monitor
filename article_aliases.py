@@ -465,7 +465,7 @@ def _repost_key(row: dict) -> str:
 
 
 def mark_reposts(rows: list[dict], *, now: datetime | None = None, load=None) -> list[dict]:
-    """Label a company story another outlet already carried under the same headline a day or more ago.
+    """Link a company story to the ones other outlets already carried under its headline a day or more ago.
 
     A label only: the story is still collected, counted and alerted. A cut headline ("…") may match the
     start of the full one. If the history cannot be read, the stories simply carry no label.
@@ -478,7 +478,7 @@ def mark_reposts(rows: list[dict], *, now: datetime | None = None, load=None) ->
     try:
         if load is None:
             from supabase_store import load_own_headlines as load
-        known = [(stamp, key, str(old.get("source") or "").strip()) for old in load(current - REPOST_LOOKBACK)
+        known = [(stamp, key, str(old.get("source") or "").strip(), old) for old in load(current - REPOST_LOOKBACK)
                  if (stamp := publication_timestamp(old)) and len(key := _repost_key(old)) >= REPOST_KEY_LENGTH]
     except Exception as exc:
         print(f"::warning::Repost label unavailable ({type(exc).__name__}); stories are shown without it.")
@@ -488,11 +488,13 @@ def mark_reposts(rows: list[dict], *, now: datetime | None = None, load=None) ->
         source, stamp = str(row.get("source") or "").strip(), publication_timestamp(row) or current
         earlier = [item for item in known if item[0] <= stamp - REPOST_MIN_GAP and item[2] != source
                    and (item[1].startswith(key) or key.startswith(item[1]))]
-        if earlier:
-            first = min(earlier, key=lambda item: item[0])
-            day = first[0].astimezone(KST).date()
-            # Outlets carrying it on that same first day: prefer one whose name is known.
-            name = next((item[2] for item in sorted(earlier, key=lambda item: item[0])
-                         if item[0].astimezone(KST).date() == day and item[2].lower() not in _UNKNOWN_SOURCE), "")
-            row["_repost_of"] = " ".join(filter(None, (name, f"{day:%m.%d}")))
+        listed: dict[str, dict] = {}
+        for when, _, name, old in sorted(earlier, key=lambda item: item[0]):
+            link = str(old.get("link") or "")
+            name = "" if name.lower() in _UNKNOWN_SOURCE else name
+            if re.match(r"^https?://[^/\s]+", link):
+                listed.setdefault(name or link, {"title": str(old.get("title") or ""), "link": link, "source": name,
+                                                 "date": f"{when.astimezone(KST):%m.%d}"})
+        if listed:
+            row["_repost_of"] = list(listed.values())[:5]
     return rows
