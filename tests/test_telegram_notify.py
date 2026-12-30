@@ -268,8 +268,8 @@ class TelegramTests(unittest.TestCase):
                 telegram.send_period(period, month)
         self.assertEqual(self.post.call_count, 2)
         weekly, monthly = [call.kwargs for call in self.post.call_args_list]
-        self.assertIn("당사 언급 9건", weekly["data"]["caption"])
-        self.assertIn("이전 +3건", weekly["data"]["caption"])
+        # 카드 그림에 기간·요약이 있으므로 사진 아래 글은 보내지 않는다. 그림이 없을 때만 글로 보낸다.
+        self.assertFalse(weekly["data"].get("caption"))
         self.assertIn("photo", weekly["files"])
         buttons = json.loads(weekly["data"]["reply_markup"])["inline_keyboard"][0]
         self.assertTrue(buttons[0]["url"].endswith("/weekly/2026-11-30.html"))

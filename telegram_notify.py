@@ -314,7 +314,8 @@ def send_period(period: str, month: str = "") -> None:
         print("::warning::Period cover unavailable; sending the full summary and headlines as text.")
         photo = None
     caption = edition.caption(cover, include_stories=photo is None)
-    _send_report_once(f"{period}_report", token, chat_id, title, caption, link, photo)
+    # The card already shows the period and summary, and the report holds the next checks: no repeated text.
+    _send_report_once(f"{period}_report", token, chat_id, title, caption, link, photo, photo_caption="")
 
 
 def send_group_test(*, card: Path | None = None) -> None:
